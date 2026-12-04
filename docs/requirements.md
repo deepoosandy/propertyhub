@@ -6,6 +6,19 @@ Business requirements that change scope beyond the original blueprint are record
 |---|---|---|---|
 | REQ-001 | Home & construction service providers marketplace | Confirmed in principle; details open | 2026-12-04 |
 | REQ-002 | Listing posting and moderation rules | Confirmed (broker plan contents open) | 2026-12-04 |
+| REQ-003 | Broker CRM access and leads | Confirmed | 2026-12-05 |
+
+---
+
+## REQ-003 Broker CRM access and leads
+
+### Confirmed (product owner, 2026-12-05)
+1. **CRM access during launch:** every **VERIFIED** broker gets the full CRM (lead pipeline, activities, follow-ups, site visits, dashboard) free until plans are defined. Owners get a simple enquiry inbox (received enquiries), not the pipeline. Access is decided in one place (an entitlement check), so plans can restrict it later.
+2. **Manual leads:** brokers can add leads by hand (sources `MANUAL`, `REFERRAL`, `WALK_IN`) besides leads created from enquiries. The rule "one live lead per contact phone per broker" applies to both.
+3. Existing rules (architecture.md §3.4, database-design `crm`): an enquiry upserts the poster's lead for the buyer's phone; the same buyer phone may enquire about the same property at most once per 24 h; anonymous buyers verify their phone by OTP; pipeline `NEW → CONTACTED → SITE_VISIT_SCHEDULED → NEGOTIATION → WON | LOST`.
+
+### Open
+- Plan limits for CRM (e.g. max leads) — with broker plan contents (milestone 7).
 
 ---
 

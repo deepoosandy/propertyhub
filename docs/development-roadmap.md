@@ -7,10 +7,10 @@ Status: **Draft v0.1 — awaiting approval** · Each milestone ends with a demo 
 | 1 | Environment and project initialization | 🟡 Mostly done: git + GitHub set up; Docker usually off (Colima works) |
 | 2 | Architecture and database design | 🟡 Drafted; listing/moderation rules (REQ-002 1–9) + Spring Boot 4 decided 2026-12-04; plans, payments, Hindi, SEO, ADR-002/006 open |
 | 3 | Backend foundation | 🟡 Mostly done: `shared`, `identity`, `location`, on Spring Boot 4.2.0; password login, coverage report pending |
-| 4 | Property APIs | 🟡 In progress (**current**): schema, photo upload, listing CRUD + lifecycle, moderation done; search/contact/shortlist next |
-| 5 | Web frontend | 🟡 Most screens built on the MSW mock API; needs milestone 4 to go live |
-| 6 | Broker CRM | 🔴 Not started |
-| 7 | Admin and subscriptions | 🟡 Admin cities & localities; moderation + broker verification backend pulled into milestone 4 |
+| 4 | Property APIs | 🟡 Nearly done: schema, photo upload, listing CRUD + lifecycle, moderation, search, shortlist; contact reveal (T-019) + staging left |
+| 5 | Web frontend | 🟡 Runs on the real backend (T-010); enquiries/contact mocked until built; SEO, Playwright suite, CI left |
+| 6 | Broker CRM | 🟡 In progress (**current**): rules decided (REQ-003); T-011 enquiries → leads running |
+| 7 | Admin and subscriptions | 🟡 Admin cities, listing review, broker verification, user search (backend + web); reports, plans, payments left |
 | 8 | Mobile application | 🔴 Not started |
 | 9 | Production deployment | 🔴 Local compose only (staging VPS planned during milestone 4) |
 | — | REQ-001 Service providers | ⚪ Not scheduled: open questions in `docs/requirements.md` |

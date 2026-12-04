@@ -1,6 +1,6 @@
 # PropertyHub — Project Status
 
-**As of:** 2026-12-04 · **Source of truth for milestones:** `docs/development-roadmap.md` · **Requirements:** `docs/requirements.md`
+**As of:** 2026-12-05 · **Source of truth for milestones:** `docs/development-roadmap.md` · **Requirements:** `docs/requirements.md`
 
 Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a decision
 
@@ -11,17 +11,17 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 | 1 | Environment and project initialization | 🟡 | 90% |
 | 2 | Architecture and database design | 🟡 | 90% (listing rules REQ-002 decided) |
 | 3 | Backend foundation | 🟡 | 85% |
-| 4 | Property APIs | 🟡 | 70% (schema, photo upload, listing CRUD + lifecycle, moderation: all QA'd and reviewed); search, details, contact, shortlist next (T-009) |
-| 5 | Web frontend | 🟡 | 65% (on mock API) |
-| 6 | Broker CRM | 🔴 | 0% |
-| 7 | Admin and subscriptions | 🟡 | 25% (admin cities; moderation + broker verification backend pulled forward) |
+| 4 | Property APIs | 🟡 | 85% (schema, photo upload, listing CRUD + lifecycle, moderation, search, shortlist: all QA'd and reviewed); contact reveal (T-019) + staging left |
+| 5 | Web frontend | 🟡 | 80% (runs on the real backend; enquiries/contact still mocked until built) |
+| 6 | Broker CRM | 🟡 | 5% (rules decided, REQ-003; T-011 enquiries → leads running) |
+| 7 | Admin and subscriptions | 🟡 | 40% (admin cities, listing review queue, broker verification, user search: backend + web) |
 | 8 | Mobile application | 🔴 | 0% |
 | 9 | Production deployment | 🔴 | 5% (local compose only) |
 | — | REQ-001 Service providers marketplace | ⚪ | Requirements recorded; 10 open questions |
 
-**Overall:** foundation is in place (auth, locations, web shell). Of the core workflow (**Listing → Moderation → Search → Enquiry → Broker CRM → Follow-up → Site Visit**), the backend now covers **Listing** and **Moderation**; Search, Enquiry and CRM are next. The web app still runs on the MSW mock API (switch in T-010). API coverage: **26 of 55** contract operations implemented in the backend.
+**Overall:** of the core workflow (**Listing → Moderation → Search → Enquiry → Broker CRM → Follow-up → Site Visit**), **Listing, Moderation and Search** run end to end on the real backend and web app; **Enquiry and Broker CRM** are in progress (T-011). API coverage: **31 of 55** contract operations implemented in the backend.
 
-**Git:** all work through T-018 is committed and pushed on `feature/property-apis` (2026-12-04). Not yet merged to `main`: open a PR from that branch (it contains all earlier branches).
+**Git:** PRs #7 (listing part 1) and #8 (moderation + fix rounds) merged to `main`. `feature/search-shortlist` (T-009, T-010, T-020, commit `ef045b9`) pushed, PR pending. `feature/broker-crm` (from `main`, 2026-12-05) holds the CRM work; merge `feature/search-shortlist` first.
 
 Percentages are estimates by scope, not effort.
 
@@ -29,10 +29,12 @@ Percentages are estimates by scope, not effort.
 
 | Suite | Result | Notes |
 |---|---|---|
-| Frontend unit/component (Vitest) | ✅ 37 / 37 passed, stable (16 consecutive runs after the T-016 mock-token fix) | 9 test files |
+| Frontend unit/component (Vitest) | ✅ 77 / 77 passed ×3 (2026-12-05) | 20 test files |
 | Frontend lint (oxlint) | ✅ Clean | |
 | Frontend build (tsc + Vite) | ✅ Builds | |
-| Backend (`mvnw verify`) | ✅ 490 run, 0 failed, 0 skipped | Spring Boot 4.2.0; Colima (Testcontainers MySQL), orchestrator run 2026-12-04; all migrations through `V202612042330` apply cleanly; counted by summing `tests=` in surefire XML |
+| Backend (`mvnw verify`) | ✅ 599 run, 0 failed, 0 skipped | Spring Boot 4.2.0; Colima (Testcontainers MySQL), orchestrator run 2026-12-04; all migrations through `V202612042330` apply cleanly; counted by summing `tests=` in surefire XML |
+| Live web on real backend (2026-12-04) | ✅ Scripted Playwright run | Owner uploads photos + submits → admin rejects in UI with reason → owner sees reason in My listings → resubmit → admin approves in UI → buyer finds it in search → saves → Saved page; sign-in survives reload (refresh cookie via proxy) |
+| Live API smoke (2026-12-04) | ✅ Manual | Local MySQL + backend: owner posts → submit → admin queue → approve (expires +90 days) → public search finds it → buyer shortlists; bad sort → 400 `VALIDATION_FAILED`; address hidden |
 | Playwright end-to-end | 🔴 Not set up as a suite | Manual scripted tour of all web pages passed on mock API |
 | CI | 🟡 `.github/workflows/backend.yml` exists | No frontend workflow; repo pushed 2026-12-04, first CI run not yet checked |
 
@@ -104,14 +106,16 @@ Known gaps
 - Prod Nginx: `client_max_body_size` ≥ 11m and a `/media/` location on the storage volume (milestone 9).
 - Prod must set an absolute `MEDIA_PUBLIC_BASE_URL` (startup fails otherwise) and `ADMIN_PHONES`.
 - Review queue index `(status, city_id, submitted_at)` if the queue grows.
+- Search sort index `(city_id, status, published_at)` and FULLTEXT-before-city-filter cost: revisit when volume grows (ADR-007).
 
 Remaining
-- T-009: public search (filters, sorting, FULLTEXT, pagination, area normalisation), `GET /amenities`, contact reveal (`/properties/{id}/contact`, rate-limited), shortlist (`/me/shortlist*`).
+- T-009 (done 2026-12-04, QA PASS, review APPROVE): `GET /properties` search (active cities and localities only, max 10,000-result window) (city, localities, type, transaction, price, bedrooms, area sq ft, furnishing, poster type, FULLTEXT `q`; sort relevance/newest/price; stable paging; uses `idx_search_main`/`idx_search_locality`/`ft_title_desc`), `GET /amenities`, `/me/shortlist*` (cap 500, `SHORTLIST_FULL`), `isShortlisted`.
+- T-019: contact reveal (`/properties/{id}/contact`, rate-limited).
 - Sitemap endpoint, `EntitlementApi` stub (owner paid plan beyond the free listing).
 - Staging deployment on the Hostinger VPS.
 
 ### 5. Web frontend: 🟡
-Done (working against the mock API)
+Done
 - Vite + React + TS + Tailwind, TanStack Query, generated API types, MSW mocks.
 - Layout with header and mobile bottom navigation; OTP login; route guards by role.
 - Home: sliding hero photo banner (6 photos), city picker, locality search, property-type photo tiles, popular localities, post-property call to action.
@@ -119,9 +123,10 @@ Done (working against the mock API)
 - Post-property 6-step wizard with photos step; My listings; Account.
 - Admin: Cities & localities (enable/disable).
 
+- Real backend (2026-12-05, T-010 + T-020): web runs on the real API (dev default; MSW only for enquiries/contact, never in prod builds); admin Listing review (queue, review page, approve/reject/suspend/reinstate with reasons), Broker verification (`GET /admin/users`), Shortlist page, My listings statuses and actions, wizard photo upload + submit, readable validation errors; live Playwright run on the real backend passed.
+
 Remaining
-- Switch from mock API to real backend (blocked on milestone 4).
-- Saved properties / shortlist page (currently "Coming soon").
+- Enquiry flow on the real API once T-011 is built; contact reveal (T-019).
 - Owner enquiry inbox (received/sent enquiries).
 - City and locality landing pages (SEO).
 - SEO per ADR-008 (undecided); analytics hook.
@@ -130,15 +135,19 @@ Remaining
 - Frontend CI workflow.
 
 Known issues
-- Home locality search placeholder says "e.g. Gomti Nagar" even when Balrampur is selected (hardcoded Lucknow example; violates the "cities are data" rule).
 - Hero photos add about 1.9 MB; consider responsive sizes for phones.
 - Hero/tile photos are generic stock (Unsplash), not Lucknow/Balrampur.
 
-### 6. Broker CRM: 🔴
-Remaining (all)
-- `crm` module: enquiry → lead upsert, pipeline stages, activities, follow-ups, site visits, dashboard.
-- `notification` module: outbox, SMS/email adapters, follow-up reminders, new-enquiry alerts.
-- `/crm` web area.
+### 6. Broker CRM: 🟡
+Decided (2026-12-05, REQ-003): every VERIFIED broker gets the full CRM free during launch (one entitlement check, plans can restrict later); owners get an enquiry inbox; brokers can add leads manually (MANUAL, REFERRAL, WALK_IN); one live lead per contact phone per broker.
+
+In progress
+- T-011 (running): all `crm` tables, enquiries (logged in or OTP), lead upsert per (poster, buyer phone), same phone + property max once per 24 h, `/me/enquiries/received|sent`, `EnquiryCreated` event.
+
+Remaining
+- T-012 `crm` pipeline: leads list/detail, stages, activities, follow-ups, site visits, dashboard, manual leads, `EntitlementApi` stub.
+- T-013 `notification` module: outbox, SMS/email adapters, new-enquiry alerts, follow-up reminders.
+- T-014 `/crm` web area (design + build) and owner enquiry inbox on the real API.
 - Contract paths: `/properties/{id}/enquiries`, `/me/enquiries/*`, `/crm/*`.
 
 ### 7. Admin and subscriptions: 🟡
@@ -172,15 +181,15 @@ Remaining
 Architects, civil engineers, building material suppliers, advocates (registry), plumbers, electricians, contractors, labour. Recorded in `docs/requirements.md` with a proposed `provider` module. **Blocked** on 10 product-owner questions (onboarding/verification, business model, user journey, contact flow, provider tools, profile fields, supplier catalogue, labour model, reviews, roadmap priority).
 
 ## 5. Decisions needed from the product owner
-1. Answered 2026-12-04: listing review, broker verification, owner free limit, live edits, 90-day validity, renew → review, area units, no self-moderation, reinstate (REQ-002 rules 1–9); Spring Boot 4 (ADR-013). Still open: broker/owner plan contents, payment gateway, Hindi UI, REQ-001.
+1. Answered 2026-12-04: listing review, broker verification, owner free limit, live edits, 90-day validity, renew → review, area units, no self-moderation, reinstate (REQ-002 rules 1–9); Spring Boot 4 (ADR-013). Answered 2026-12-05: CRM access and manual leads (REQ-003). Still open: broker/owner plan contents, payment gateway, Hindi UI, REQ-001.
 2. Docs vs code to confirm: ADR-002 (doc proposes Spring Modulith; code uses ArchUnit), ADR-006 (OTP + JWT built; doc still "proposed"). Open: ADR-008 (SEO), ADR-011 (payments).
 3. Where REQ-001 fits in the roadmap.
 4. Answered 2026-12-04: bigha/biswa sizes (1 bigha = 20 biswa, 1 biswa = 437 sq ft).
 5. Add the PropertyHub blueprint to the repo (e.g. `docs/blueprint.md`) so agents can read it; today it exists only outside the repo.
 
 ## 6. Recommended next steps
-1. Commit and push the uncommitted work on `feature/property-apis` (when the product owner asks), then open a PR to `main`.
-2. T-009: search, details, contact reveal, shortlist, `/amenities` (completes milestone 4 backend).
-3. T-010: switch the web app to the real API and add the admin moderation screens (fixes the home locality placeholder).
-4. Broker CRM: T-011 enquiries → lead, T-012 CRM backend, T-013 notifications, T-014 `/crm` web.
+1. Merge the `feature/search-shortlist` PR to `main`, then merge `main` into `feature/broker-crm`.
+2. Broker CRM: T-011 (running) → T-012 pipeline → T-013 notifications → T-014 `/crm` web.
+3. T-021 contract additions (summary rejection/expiry fields, broker request date); T-019 contact reveal (needs product-owner rules: who can reveal, daily limit).
+4. Add `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` to `infra/.env` so the local database starts with one command.
 5. Review and extend the provisional amenity list; check the first GitHub Actions run.
