@@ -39,7 +39,7 @@ Percentages are estimates by scope, not effort.
 ### 1. Environment and project initialization: 🟡
 Done
 - JDK 25 via toolchains, Maven, Node; `.editorconfig`, `.gitignore`; root and per-app `CLAUDE.md`; Claude Code agents/skills/rules (synced with the docs 2026-12-04).
-- Git initialised and pushed to `github.com/deepoosandy/propertyhub` (`main`), 2026-12-04.
+- Git initialised and pushed to `github.com/deepoosandy/propertyhub` (`main`), 2026-12-04. Merged PR branches are deleted automatically (`.github/workflows/delete-merged-branch.yml`).
 - Agent team (2026-12-04): main session runs as `orchestrator` (`.claude/settings.json`); specialists `database-architect`, `backend-developer`, `frontend-developer` (now also UI/UX; `ui-ux-designer` merged in), `qa-tester`, `code-reviewer` (new), `mobile-developer` (dormant). Skills `lean-feature`, `update-status`, `adr`, `contract-change`; rules for status, security, migrations, API contract; task tracking in `docs/work-board.md`.
 
 Remaining

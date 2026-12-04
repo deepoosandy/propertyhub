@@ -1,0 +1,29 @@
+name: delete-merged-branch
+
+# Deletes a pull request's branch after the PR is merged (CLAUDE.md §12).
+# Never deletes main, and ignores PRs from forks (their branches are not in this repo).
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: write
+
+jobs:
+  delete-branch:
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref != 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete merged branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          if gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${BRANCH}"; then
+            echo "Deleted branch ${BRANCH}"
+          else
+            echo "Branch ${BRANCH} already gone or protected; nothing to do"
+          fi
