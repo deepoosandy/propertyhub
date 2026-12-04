@@ -9,8 +9,9 @@ Verdicts: QA = PASS / FAIL / NOT VERIFIED / not run · Review = APPROVE / CHANGE
 
 | ID | Task | Milestone | Agent | State | Started | Notes |
 |---|---|---|---|---|---|---|
-| T-004 | Listing CRUD + lifecycle (create/edit/submit, photos, amenities) | 4 | backend-developer | PLANNED | | Next slice after the agent team is set up |
+| T-004 | Listing CRUD + lifecycle (create/edit/submit, photos, amenities) | 4 | backend-developer | PLANNED | | Must follow REQ-002: submit → PENDING_REVIEW; brokers must be VERIFIED; owners 1 free active listing |
 | T-005 | QA + code review of T-001/T-002 (media upload, schema) | 4 | qa-tester, code-reviewer | PLANNED | | Never reviewed: built before QA/review was part of the pipeline |
+| T-006 | Upgrade backend to Spring Boot 4 (ADR-013) | 3 | backend-developer | PLANNED | | Decided 2026-12-04; do before T-004 so new code targets Boot 4 |
 
 ## Recent (last 15)
 

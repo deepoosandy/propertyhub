@@ -9,7 +9,7 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 | # | Milestone | Status | Approx. completion |
 |---|---|---|---|
 | 1 | Environment and project initialization | 🟡 | 90% |
-| 2 | Architecture and database design | 🟡 | 75% |
+| 2 | Architecture and database design | 🟡 | 85% |
 | 3 | Backend foundation | 🟡 | 85% |
 | 4 | Property APIs | 🟡 | 25% (schema, photo upload) |
 | 5 | Web frontend | 🟡 | 65% (on mock API) |
@@ -157,8 +157,8 @@ Remaining
 Architects, civil engineers, building material suppliers, advocates (registry), plumbers, electricians, contractors, labour. Recorded in `docs/requirements.md` with a proposed `provider` module. **Blocked** on 10 product-owner questions (onboarding/verification, business model, user journey, contact flow, provider tools, profile fields, supplier catalogue, labour model, reviews, roadmap priority).
 
 ## 5. Decisions needed from the product owner
-1. Answers to `architecture.md` §6 questions 1–7 (incl. REQ-001).
-2. ADR-002, ADR-006, ADR-008, ADR-011, ADR-013.
+1. Answered 2026-12-04: listing review, broker verification, owner free limit (REQ-002), Spring Boot 4 (ADR-013). Still open: broker/owner plan contents, payment gateway, Hindi UI, REQ-001.
+2. Docs vs code to confirm: ADR-002 (doc proposes Spring Modulith; code uses ArchUnit), ADR-006 (OTP + JWT built; doc still "proposed"). Open: ADR-008 (SEO), ADR-011 (payments).
 3. Where REQ-001 fits in the roadmap.
 4. Add the PropertyHub blueprint to the repo (e.g. `docs/blueprint.md`) so agents can read it; today it exists only outside the repo.
 
