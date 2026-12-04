@@ -1,10 +1,15 @@
 package com.propertyhub.identity.application;
 
 import com.propertyhub.identity.api.IdentityApi;
+import com.propertyhub.identity.api.UserRef;
+import com.propertyhub.identity.domain.BrokerProfile;
+import com.propertyhub.identity.domain.BrokerProfileRepository;
+import com.propertyhub.identity.domain.Role;
 import com.propertyhub.identity.domain.User;
 import com.propertyhub.identity.domain.UserRepository;
 import com.propertyhub.identity.domain.UserStatus;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,9 +18,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class IdentityApiService implements IdentityApi {
 
   private final UserRepository users;
+  private final BrokerProfileRepository brokerProfiles;
 
-  public IdentityApiService(UserRepository users) {
+  public IdentityApiService(UserRepository users, BrokerProfileRepository brokerProfiles) {
     this.users = users;
+    this.brokerProfiles = brokerProfiles;
   }
 
   @Override
@@ -24,5 +31,22 @@ public class IdentityApiService implements IdentityApi {
         .findByPublicId(publicId)
         .filter(user -> user.getStatus() == UserStatus.ACTIVE)
         .map(User::getId);
+  }
+
+  @Override
+  public Optional<UserRef> findUser(Long userId) {
+    return users.findById(userId).map(this::toRef);
+  }
+
+  private UserRef toRef(User user) {
+    Optional<BrokerProfile> broker = brokerProfiles.findById(user.getId());
+    return new UserRef(
+        user.getId(),
+        user.getPublicId(),
+        user.getFullName(),
+        user.getStatus() == UserStatus.ACTIVE,
+        user.getRoles().stream().map(Role::name).collect(Collectors.toUnmodifiableSet()),
+        broker.map(b -> b.getVerificationStatus().name()).orElse(null),
+        broker.map(BrokerProfile::getAgencyName).orElse(null));
   }
 }

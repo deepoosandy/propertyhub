@@ -11,7 +11,7 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 | 1 | Environment and project initialization | 🟡 | 90% |
 | 2 | Architecture and database design | 🟡 | 85% |
 | 3 | Backend foundation | 🟡 | 85% |
-| 4 | Property APIs | 🟡 | 25% (schema, photo upload) |
+| 4 | Property APIs | 🟡 | 45% (schema, photo upload, listing CRUD + lifecycle) |
 | 5 | Web frontend | 🟡 | 65% (on mock API) |
 | 6 | Broker CRM | 🔴 | 0% |
 | 7 | Admin and subscriptions | 🟡 | 10% (admin cities only) |
@@ -30,7 +30,7 @@ Percentages are estimates by scope, not effort.
 | Frontend unit/component (Vitest) | ✅ 37 / 37 passed | 9 test files |
 | Frontend lint (oxlint) | ✅ Clean | |
 | Frontend build (tsc + Vite) | ✅ Builds | |
-| Backend (`mvnw verify`) | ✅ 142 run, 0 failed, 0 skipped | Spring Boot 4.2.0; run with Colima (Testcontainers MySQL), 2026-12-04 (earlier "121" was an undercount by the counting script); migrations through `V202612041710` apply cleanly |
+| Backend (`mvnw verify`) | ✅ 314 run, 0 failed, 0 skipped | Spring Boot 4.2.0; run with Colima (Testcontainers MySQL), 2026-12-04 (earlier "121" was an undercount by the counting script); migrations through `V202612041710` apply cleanly |
 | Playwright end-to-end | 🔴 Not set up as a suite | Manual scripted tour of all web pages passed on mock API |
 | CI | 🟡 `.github/workflows/backend.yml` exists | No frontend workflow; repo pushed 2026-12-04, first CI run not yet checked |
 
@@ -83,6 +83,13 @@ Done
 
 - Amenities: provisional starter list of 31 seeded (`R__listing_amenity_seed.sql`); product owner will add more later.
 - `media` module (2026-12-04): `POST /api/v1/media` (JPEG/PNG/WebP ≤ 10 MB, EXIF orientation applied, metadata stripped, JPEG variants 320/640/1280 px, duplicate uploads reused), `StoragePort` + local disk storage, `MediaApi` for other modules; `IdentityApi` (user lookup facade). TwelveMonkeys ImageIO added (approved). 28 new tests.
+
+- `listing` module part 1 (2026-12-04, T-004, in QA/review): POST /properties, GET/PUT/DELETE /properties/{id}, submit (→ PENDING_REVIEW), status (pause/resume/sold/rented), PUT photos (own assets only, ≤30, one cover), amenities by applicable type, GET /me/properties; REQ-002 rules (broker must be VERIFIED, owner 1 free active listing via `app.listing.owner-free-active-limit`, non-price edits of live listings re-reviewed); area normalisation; migration `V202612042000__listing_widen_address_line`. Contract: additive error responses, pincode pattern tightened.
+- QA of media (T-005): PASS, 70 edge-case tests added. Review: changes requested → T-015.
+
+Known gaps (listing)
+- BIGHA/BISWA rejected until per-city conversion factors are supplied (`cities.bigha_in_sqft`, `biswa_in_sqft`).
+- Optimistic-lock conflicts return 500 instead of 409 (T-015). Moderation approve/reject, publish/expiry dates: T-008. Search, contact, shortlist, /amenities: T-009.
 
 Known gaps (media)
 - Prod Nginx: `client_max_body_size` ≥ 11m and a `/media/` location on the storage volume (milestone 9 / staging).
@@ -160,7 +167,8 @@ Architects, civil engineers, building material suppliers, advocates (registry), 
 1. Answered 2026-12-04: listing review, broker verification, owner free limit (REQ-002), Spring Boot 4 (ADR-013). Still open: broker/owner plan contents, payment gateway, Hindi UI, REQ-001.
 2. Docs vs code to confirm: ADR-002 (doc proposes Spring Modulith; code uses ArchUnit), ADR-006 (OTP + JWT built; doc still "proposed"). Open: ADR-008 (SEO), ADR-011 (payments).
 3. Where REQ-001 fits in the roadmap.
-4. Add the PropertyHub blueprint to the repo (e.g. `docs/blueprint.md`) so agents can read it; today it exists only outside the repo.
+4. Bigha and biswa conversion factors (sq ft) for Lucknow and Balrampur, so listings can use those units.
+5. Add the PropertyHub blueprint to the repo (e.g. `docs/blueprint.md`) so agents can read it; today it exists only outside the repo.
 
 ## 6. Recommended next steps
 0. Restart Claude Code in this folder so the session starts as the `orchestrator`; then run T-005 (QA + review of the media slice) before T-004.

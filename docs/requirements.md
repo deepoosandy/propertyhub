@@ -15,10 +15,10 @@ Business requirements that change scope beyond the original blueprint are record
 1. **Every new listing is reviewed.** Submitting a listing moves it to `PENDING_REVIEW`; it becomes `ACTIVE` (public) only after a moderator/admin approves it. Applies to owners and brokers alike.
 2. **Brokers must be verified before posting.** A broker cannot create or submit listings until an admin has verified their RERA number / ID document (`broker_profiles.verification_status = VERIFIED`).
 3. **Owners get 1 free active listing.** More active listings need a paid plan.
+4. **Edits to a live listing (decided 2026-12-04):** a price-only change stays live. Changing title, description, photos, property type, location (city/locality/address) or area sends the listing back to `PENDING_REVIEW`, hidden until a moderator approves it again. Interpretation (orchestrator, consistent with "price-only stays live"): **any** non-price change (incl. bedrooms, amenities, attributes) re-reviews; PAUSED listings follow the same rule; SUSPENDED/SOLD/RENTED/EXPIRED listings cannot be edited.
 
 ### Open
 - What each broker plan includes, and what the paid owner plan costs/includes (milestone 7).
-- Whether edits to an already `ACTIVE` listing go back to review (assumed: material edits re-review; to confirm when building T-004).
 
 ---
 

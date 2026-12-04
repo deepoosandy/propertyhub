@@ -29,8 +29,10 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 class ProfileServiceTest {
 
-  private static final CityRef LUCKNOW = new CityRef(1L, "C1", "lucknow", "Lucknow", true);
-  private static final CityRef BALRAMPUR = new CityRef(2L, "C2", "balrampur", "Balrampur", true);
+  private static final CityRef LUCKNOW =
+      new CityRef(1L, "C1", "lucknow", "Lucknow", true, "Uttar Pradesh", null, null);
+  private static final CityRef BALRAMPUR =
+      new CityRef(2L, "C2", "balrampur", "Balrampur", true, "Uttar Pradesh", null, null);
   private static final Map<String, CityRef> BY_SLUG =
       Map.of("lucknow", LUCKNOW, "balrampur", BALRAMPUR);
 

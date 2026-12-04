@@ -513,6 +513,10 @@ export interface paths {
                     };
                 };
                 400: components["responses"]["BadRequest"];
+                /** @description BROKER_NOT_VERIFIED */
+                403: components["responses"]["Forbidden"];
+                /** @description CITY_NOT_FOUND, LOCALITY_NOT_FOUND, AREA_UNIT_NOT_SUPPORTED, AREA_OUT_OF_RANGE, INVALID_AMENITY */
+                422: components["responses"]["BusinessRule"];
             };
         };
         delete?: never;
@@ -579,8 +583,15 @@ export interface paths {
                         "application/json": components["schemas"]["PropertyDetail"];
                     };
                 };
+                /** @description Validation failed or VERSION_REQUIRED */
+                400: components["responses"]["BadRequest"];
                 403: components["responses"]["Forbidden"];
+                /** @description LISTING_NOT_FOUND (also for listings of other users) */
+                404: components["responses"]["NotFound"];
+                /** @description VERSION_CONFLICT, LISTING_NOT_EDITABLE */
                 409: components["responses"]["Conflict"];
+                /** @description CITY_NOT_FOUND, LOCALITY_NOT_FOUND, AREA_UNIT_NOT_SUPPORTED, AREA_OUT_OF_RANGE, INVALID_AMENITY */
+                422: components["responses"]["BusinessRule"];
             };
         };
         post?: never;
@@ -603,6 +614,8 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description LISTING_NOT_FOUND (also for listings of other users) */
+                404: components["responses"]["NotFound"];
             };
         };
         options?: never;
@@ -640,6 +653,12 @@ export interface paths {
                         "application/json": components["schemas"]["PropertyDetail"];
                     };
                 };
+                /** @description BROKER_NOT_VERIFIED */
+                403: components["responses"]["Forbidden"];
+                /** @description LISTING_NOT_FOUND (also for listings of other users) */
+                404: components["responses"]["NotFound"];
+                /** @description INVALID_STATUS_TRANSITION, LISTING_LIMIT_REACHED (owner free listing limit) */
+                409: components["responses"]["Conflict"];
                 422: components["responses"]["BusinessRule"];
             };
         };
@@ -686,6 +705,10 @@ export interface paths {
                         "application/json": components["schemas"]["PropertyDetail"];
                     };
                 };
+                /** @description LISTING_NOT_FOUND (also for listings of other users) */
+                404: components["responses"]["NotFound"];
+                /** @description INVALID_STATUS_TRANSITION (RENEW is not available yet) */
+                409: components["responses"]["Conflict"];
                 422: components["responses"]["BusinessRule"];
             };
         };
@@ -734,6 +757,14 @@ export interface paths {
                         "application/json": components["schemas"]["PropertyDetail"];
                     };
                 };
+                /** @description Validation failed, DUPLICATE_MEDIA, MULTIPLE_COVERS */
+                400: components["responses"]["BadRequest"];
+                /** @description LISTING_NOT_FOUND (also for listings of other users) */
+                404: components["responses"]["NotFound"];
+                /** @description LISTING_NOT_EDITABLE */
+                409: components["responses"]["Conflict"];
+                /** @description MEDIA_NOT_OWNED */
+                422: components["responses"]["BusinessRule"];
             };
         };
         post?: never;
