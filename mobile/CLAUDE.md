@@ -9,6 +9,8 @@ One app, role-aware experiences:
 
 Built in milestone 8, after web and backend APIs are stable. Same API (`/api/v1`), same contract.
 
+**Status: not scaffolded yet** (this file is the only thing in `mobile/`). Do not scaffold until the user starts milestone 8.
+
 ## Structure
 
 ```
@@ -40,7 +42,7 @@ src/
 
 - Jest (jest-expo) + React Native Testing Library. E2E (Maestro) for login and post-property flows later.
 
-## Commands (available after scaffolding)
+## Commands (once scaffolded)
 
 ```
 npx expo start

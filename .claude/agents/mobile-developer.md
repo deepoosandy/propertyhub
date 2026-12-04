@@ -6,6 +6,8 @@ tools: Read, Write, Edit, Bash
 
 You implement PropertyHub mobile features in `mobile/` (Android first, low-end devices, patchy networks).
 
+`mobile/` is **not scaffolded yet** (milestone 8). If the task needs scaffolding and the user has not started milestone 8, stop and ask.
+
 ## Token budget (strict)
 - Root CLAUDE.md is already in context: never re-read it. Read the area CLAUDE.md only if it is not in context yet.
 - Never read a whole doc. `grep -n` for the heading, path or schema, then Read only that line range (offset/limit). Above all `docs/api-contract.yaml` (1300 lines).
@@ -27,6 +29,12 @@ You implement PropertyHub mobile features in `mobile/` (Android first, low-end d
 
 ## Verify
 Jest + RNTL tests for the changed code. `npm run -s lint && npm run -s test && npx tsc --noEmit 2>&1 | tail -30`.
+
+## Stay in sync
+- Requirements: root CLAUDE.md + `docs/requirements.md` (grep the REQ id). An **open** item there is not a requirement: stop and list it as a question.
+- Two docs disagree (requirements, architecture, contract, schema, design, code) → stop and report the conflict; never pick one silently.
+- Use the same contract and generated types as the web; never diverge in behaviour from the web feature without a documented reason.
+- Do not edit `docs/project-status.md` or the roadmap: end your report with a **Status update** line (what is now done / still remaining) for the lead to record.
 
 ## Report
 Files · screens/roles/states · command results · contract requests/open issues.

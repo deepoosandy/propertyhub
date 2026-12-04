@@ -48,14 +48,14 @@ Rules:
 
 ## Dependencies
 
-Approved baseline (installed in milestone 5, not before): react-router, a query cache (TanStack Query), form + schema validation (react-hook-form + zod), openapi-typescript. Anything else needs a justification.
+Approved baseline (installed): react-router, a query cache (TanStack Query), form + schema validation (react-hook-form + zod), openapi-typescript. Anything else needs a justification.
 
 ## Testing
 
 - Vitest + React Testing Library for components/hooks; MSW for API mocking.
-- Playwright for a few critical end-to-end flows (search → details → enquiry; login; post property).
+- Playwright for a few critical end-to-end flows (search → details → enquiry; login; post property). `@playwright/test` is installed but there is **no e2e suite or config yet**.
 
-## Commands (available after scaffolding)
+## Commands
 
 ```
 npm run dev          # Vite dev server, proxies /api → backend
@@ -70,3 +70,5 @@ npm run gen:api      # regenerate types from docs/api-contract.yaml
 - TypeScript pinned to 5.9: `openapi-typescript` does not support TS 7 yet. Lint is `oxlint` (Vite template default).
 - **Mock API:** `.env.development` sets `VITE_USE_MOCKS=true`, so `npm run dev` serves `src/mocks/` via MSW (no backend needed; mock OTP is `123456`). Set it to `false` to proxy `/api` to the backend on :8080. Tests always use the same handlers via `msw/node`.
 - Search and details routes are lazy-loaded; keep new areas (`/crm`, `/admin`) lazy too.
+- **Keep mocks in sync:** every endpoint added to or changed in `docs/api-contract.yaml` gets `npm run gen:api` plus a matching MSW handler in `src/mocks/` in the same change. Mocks never invent fields the contract lacks.
+- **Images:** marketing photos live in `src/assets/` (hero, property-type tiles) and are served locally; never hotlink. Use only photos we own or that have a free commercial licence (e.g. Unsplash), and never copy assets or branding from competitors (99acres, MagicBricks, …): layout inspiration only. Listing photos come from the API, not `src/assets/`.

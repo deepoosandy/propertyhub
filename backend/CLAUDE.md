@@ -35,7 +35,7 @@ Inside every module:
 └── web/          # @RestController, request/response records, mappers
 ```
 
-## Module boundary rules (enforced by an architecture test from milestone 3)
+## Module boundary rules (enforced by `ModuleBoundaryTest`, ArchUnit)
 
 1. A module may import only **its own packages**, `shared`, and **other modules' `api` packages**.
 2. **No JPA relationships across modules.** Reference other modules' data by ID (`Long cityId`), never `@ManyToOne City`.
@@ -86,7 +86,7 @@ The machine default JDK may be newer (e.g. 27). The backend must always compile,
 - Unit: JUnit 5 + AssertJ + Mockito for application services.
 - Integration: `@SpringBootTest` / `@DataJpaTest` against **MySQL via Testcontainers** (not H2 — dialect differences).
 - Web: `@WebMvcTest` + Spring Security test for authz rules on every endpoint.
-- Architecture test enforcing the boundary rules above.
+- Architecture test enforcing the boundary rules above (`src/test/java/com/propertyhub/ModuleBoundaryTest.java`): add each new module to it.
 - Contract: responses must match `docs/api-contract.yaml`.
 
 ## Configuration
@@ -94,10 +94,15 @@ The machine default JDK may be newer (e.g. 27). The backend must always compile,
 - Profiles: `local`, `test`, `prod`. All secrets via env vars (`DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID`, …).
 - `application.yml` holds non-secret defaults only.
 
-## Commands (available after milestone 3 scaffolding)
+## Commands
 
 ```
 ./mvnw spotless:apply        # format
 ./mvnw verify                # build + all tests
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
+
+Testcontainers tests are skipped when Docker is not running; a skipped suite is **NOT VERIFIED**, never a pass. Docker Desktop is often off on the dev machine; Colima works instead:
+`colima start` then `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock TESTCONTAINERS_RYUK_DISABLED=true ./mvnw -q verify`.
+
+Implemented modules so far: `shared`, `identity`, `location`. Current progress: `docs/project-status.md`.
