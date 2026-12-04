@@ -198,4 +198,5 @@ Rules:
 
 - Repository: `github.com/deepoosandy/propertyhub` (SSH remote `origin`, default branch `main`). The `gh` CLI is not installed.
 - Work on a feature branch (`feature/<short-name>`); commit and push only when the user asks.
+- **Merged branches are deleted.** On GitHub, `.github/workflows/delete-merged-branch.yml` deletes a PR's branch when it is merged (never `main`). Locally, `fetch.prune` is on; after a merge run `git switch main && git pull && git branch -d <branch>`.
 - Never commit secrets: `infra/.env` and other `.env*` files stay ignored (only `.env.example` and `frontend/.env.development`, which holds no secrets, are tracked).
