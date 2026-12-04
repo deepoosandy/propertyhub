@@ -5,6 +5,20 @@ Business requirements that change scope beyond the original blueprint are record
 | ID | Requirement | Status | Added |
 |---|---|---|---|
 | REQ-001 | Home & construction service providers marketplace | Confirmed in principle; details open | 2026-12-04 |
+| REQ-002 | Listing posting and moderation rules | Confirmed (broker plan contents open) | 2026-12-04 |
+
+---
+
+## REQ-002 Listing posting and moderation rules
+
+### Confirmed (product owner, 2026-12-04; answers architecture.md §6 Q1–Q3)
+1. **Every new listing is reviewed.** Submitting a listing moves it to `PENDING_REVIEW`; it becomes `ACTIVE` (public) only after a moderator/admin approves it. Applies to owners and brokers alike.
+2. **Brokers must be verified before posting.** A broker cannot create or submit listings until an admin has verified their RERA number / ID document (`broker_profiles.verification_status = VERIFIED`).
+3. **Owners get 1 free active listing.** More active listings need a paid plan.
+
+### Open
+- What each broker plan includes, and what the paid owner plan costs/includes (milestone 7).
+- Whether edits to an already `ACTIVE` listing go back to review (assumed: material edits re-review; to confirm when building T-004).
 
 ---
 

@@ -137,8 +137,8 @@ Domain events go through an outbox/publication registry, so a crash between comm
 ### ADR-012 Deployment (accepted)
 Single Hostinger VPS with Docker Compose services `nginx`, `backend`, `mysql`. The frontend is built into static files that Nginx serves. TLS via Let's Encrypt (certbot). Nightly `mysqldump` plus media sync to off-site storage, and a restore drill each milestone. Containers log to stdout with rotated json-file logs. Spring Actuator health is exposed only internally. Uptime monitoring is external.
 
-### ADR-013 Framework versions (open: needs decision)
-The brief specifies **Spring Boot 3**. Spring Boot 4 has been released, and open-source support for the 3.x line is ending or has ended. Before scaffolding we should choose between: (a) latest Spring Boot 3.5.x as specified, accepting a planned upgrade later, or (b) Spring Boot 4.x now. Recommendation: (b) for a greenfield project, but it is your call. **Java: decided 2026-12-03, Java 25 LTS** (replacing 21, which the brief specified). Either Spring Boot option runs on it.
+### ADR-013 Framework versions (accepted)
+The brief specifies **Spring Boot 3**. Spring Boot 4 has been released, and open-source support for the 3.x line is ending or has ended. Before scaffolding we should choose between: (a) latest Spring Boot 3.5.x as specified, accepting a planned upgrade later, or (b) Spring Boot 4.x now. Recommendation: (b) for a greenfield project, but it is your call. **Decided 2026-12-04 by the product owner: (b) upgrade to Spring Boot 4 now** (code was on 3.5.16; upgrade task T-006). **Java: decided 2026-12-03, Java 25 LTS** (replacing 21, which the brief specified). Either Spring Boot option runs on it.
 
 ## 5. Non-functional targets (launch)
 
@@ -153,10 +153,10 @@ The brief specifies **Spring Boot 3**. Spring Boot 4 has been released, and open
 
 ## 6. Open questions for product owner
 
-1. Do all new listings need manual approval, or only first-time posters? (Moderation load.)
-2. Is broker verification (RERA number / ID document) mandatory before brokers can post?
-3. Can owners post for free, and how many listings? What does each broker plan include?
+1. ~~Do all new listings need manual approval?~~ **Decided 2026-12-04: all listings are reviewed** (REQ-002).
+2. ~~Is broker verification mandatory before posting?~~ **Decided 2026-12-04: yes** (REQ-002).
+3. ~~Can owners post for free?~~ **Decided 2026-12-04: 1 free active listing** (REQ-002). Still open: what each broker plan (and the paid owner plan) includes.
 4. Payment gateway preference (existing accounts?). SMS provider decided: **MSG91** (Flow API, DLT-approved OTP template; `Msg91OtpSender` in `identity`, to move behind `notification` when that module lands).
 5. Hindi UI at launch or later?
-6. ADR-008 (SEO approach) and ADR-013 (Spring Boot 3 vs 4).
+6. ADR-008 (SEO approach). ADR-013 decided 2026-12-04 (Spring Boot 4).
 7. Service providers marketplace (REQ-001): onboarding, business model, user journey and priority. See the open questions in `docs/requirements.md`.
