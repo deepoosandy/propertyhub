@@ -7,7 +7,7 @@ Status: **Draft v0.1 — awaiting approval** · Each milestone ends with a demo 
 | 1 | Environment and project initialization | 🟡 Mostly done: git + GitHub set up; Docker usually off (Colima works) |
 | 2 | Architecture and database design | 🟡 Drafted; product-owner questions and ADR-002/006/008/011/013 open |
 | 3 | Backend foundation | 🟡 Mostly done: `shared`, `identity`, `location`; password login, coverage report pending |
-| 4 | Property APIs | 🔴 Not started (**next**) |
+| 4 | Property APIs | 🟡 In progress: schema done (**current**) |
 | 5 | Web frontend | 🟡 Most screens built on the MSW mock API; needs milestone 4 to go live |
 | 6 | Broker CRM | 🔴 Not started |
 | 7 | Admin and subscriptions | 🟡 Only admin cities & localities |

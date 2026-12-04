@@ -123,6 +123,12 @@ Indexes:
 
 **shortlists**: (`user_id`, `property_id` FK) PK, `created_at`.
 
+Implemented in `V202612041700__media_init.sql` and `V202612041710__listing_init.sql` (2026-12-04). Notes:
+- `area_sqft` is computed by the application, not a generated column: bigha/biswa factors live on `cities` (another module).
+- `slug` is not unique; URLs carry `{slug}-{publicId}`.
+- `property_media`, `property_amenities`, `shortlists` cascade on property delete (hard deletes only; normal deletes are soft).
+- `amenities` is seeded by `R__listing_amenity_seed.sql` with a **provisional** starter list of 31 amenities in 5 categories (UTILITIES, SECURITY, BUILDING, LIFESTYLE, WORKPLACE). The product owner adds the rest later (approved 2026-12-04: "fill what you can, others will add later"). Never rename or reuse a code once listings use it.
+
 ### crm
 
 **enquiries**: `id`, `public_id`, `property_id` (→ listing), `poster_user_id`, `buyer_user_id` (nullable), `buyer_name`, `buyer_phone`, `buyer_email`, `message`, `channel` (`FORM`, `CALL_CLICK`, `WHATSAPP_CLICK`), `source` (`WEB`, `ANDROID`, `IOS`), `lead_id` FK, `created_at`. Index (`poster_user_id`, `created_at`); a uniqueness/rate rule stops the same buyer phone + property more than once per 24 h.
