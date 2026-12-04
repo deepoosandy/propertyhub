@@ -6,6 +6,40 @@ Business requirements that change scope beyond the original blueprint are record
 |---|---|---|---|
 | REQ-001 | Home & construction service providers marketplace | Confirmed in principle; details open | 2026-12-04 |
 | REQ-002 | Listing posting and moderation rules | Confirmed (broker plan contents open) | 2026-12-04 |
+| REQ-003 | Broker CRM access and leads | Confirmed | 2026-12-05 |
+| REQ-004 | Notifications at launch | Confirmed (SMS templates to register) | 2026-12-05 |
+
+---
+
+## REQ-004 Notifications at launch
+
+### Confirmed (product owner, 2026-12-05)
+1. **Channels:** SMS (MSG91, the provider already used for OTP) and in-app notifications (bell icon). Email, WhatsApp and push come later.
+2. **New enquiry:** the poster gets an SMS and an in-app notification; the buyer gets an SMS confirmation (and in-app if logged in).
+3. **Follow-up reminders (brokers):** in-app reminder when a follow-up becomes due, plus one morning summary at 08:00 IST of today's follow-ups and site visits.
+4. SMS uses approved transactional templates (DLT registration in India); template ids are configuration, never hardcoded.
+
+### Open
+- SMS template texts and DLT registration (product owner/ops, before production).
+- Whether reminders and the morning summary also go by SMS (cost) — in-app only for now.
+
+---
+
+## REQ-003 Broker CRM access and leads
+
+### Confirmed (product owner, 2026-12-05)
+1. **CRM access during launch:** every **VERIFIED** broker gets the full CRM (lead pipeline, activities, follow-ups, site visits, dashboard) free until plans are defined. Owners get a simple enquiry inbox (received enquiries), not the pipeline. Access is decided in one place (an entitlement check), so plans can restrict it later.
+2. **Manual leads:** brokers can add leads by hand (sources `MANUAL`, `REFERRAL`, `WALK_IN`) besides leads created from enquiries. The rule "one live lead per contact phone per broker" applies to both.
+3. Existing rules (architecture.md §3.4, database-design `crm`): an enquiry upserts the poster's lead for the buyer's phone; the same buyer phone may enquire about the same property at most once per 24 h; anonymous buyers verify their phone by OTP; pipeline `NEW → CONTACTED → SITE_VISIT_SCHEDULED → NEGOTIATION → WON | LOST`.
+
+4. **Stage moves (decided 2026-12-05):** brokers can move a lead to any stage, forward or back, and reopen a WON or LOST lead. Every change is logged in the lead's activity timeline.
+5. **Site visit moves the stage:** scheduling a visit moves a NEW or CONTACTED lead to SITE_VISIT_SCHEDULED automatically (never backwards from NEGOTIATION, WON or LOST), logged as a stage change.
+6. **Lost reason:** marking a lead LOST requires a reason from a fixed list (Budget mismatch, Bought elsewhere, Not interested, Not reachable, Location mismatch, Other) plus an optional note. The list is configuration, not hardcoded.
+7. **Archive, not delete:** brokers can archive a lead (soft delete). It leaves all lists, its history is kept, and a new enquiry from the same phone starts a fresh lead.
+8. **Orchestrator interpretations (2026-12-05):** every lead is city-aware (CLAUDE.md §6): a lead from an enquiry takes the listing's city; a manual lead must pick one of the broker's operating cities. A lead's phone can be edited (the one-live-lead-per-phone rule still applies). The unverified-broker screen does not promise a review time; it links to the Account page's broker profile.
+
+### Open
+- Plan limits for CRM (e.g. max leads) — with broker plan contents (milestone 7).
 
 ---
 

@@ -1,0 +1,192 @@
+# Screens: Broker CRM (360px first)
+
+Flow: `flows/crm.md`. Tokens/components: `design-system.md`. Brokers use phones outdoors: big targets (≥44px, primary row actions 48px), high contrast, one-hand reach (primary actions bottom), no hover-only affordances.
+
+## CRM shell and navigation
+- **Phone:** inside `/crm/*` the bottom tab bar becomes the CRM bar: **Today · Leads · (+) Add · Visits · Me**. `(+)` is a raised primary circle 56px → `/crm/leads/new`. Header: `←`/logo (back to marketplace) · page title · search icon (Leads only).
+- **Desktop (`lg`):** left rail 240px: Today · Leads · Visits · Enquiries received · (My listings, Subscription later). Content max 1200px. Header shows `CRM` link for BROKER users.
+- **Stage badge** (feature component, text + colour, never colour alone):
+  | Stage | Label | Style |
+  |---|---|---|
+  | NEW | New | `primary-50` bg, `primary-700` text |
+  | CONTACTED | Contacted | `line-200` bg, `ink-700` text |
+  | SITE_VISIT_SCHEDULED | Visit scheduled | `accent-50` bg, `accent-700` text |
+  | NEGOTIATION | Negotiation | `primary-100` bg, `primary-900` text |
+  | WON | Won | white bg, `line-200` border, `ink-900` text, ✓ icon `success-600` |
+  | LOST | Lost | white bg, `line-200` border, `danger-600` text |
+- **Source label:** Enquiry · Manual · Referral · Walk-in (text-caption, neutral Badge).
+- **Follow-up time:** Asia/Kolkata. Overdue → `danger-600` "Overdue · Yesterday 5:00 PM"; today → "Today, 5:00 PM"; else "Fri, 4:30 PM" / "12 Dec". None → "No follow-up" `ink-500`.
+- **Phone numbers** shown in full to the broker (`+91 98765 43210`), never masked.
+
+## LeadRow (list item, used on Dashboard and Leads)
+```
+┌──────────────────────────────┐
+│ Rahul Srivastava   [New]     │ text-title 1 line + StageBadge
+│ +91 98765 43210 · Enquiry    │ text-meta
+│ 3 BHK · Gomti Nagar · ₹95 L  │ requirement summary or last enquired property, 1 line
+│ ⏰ Today, 5:00 PM            │ next follow-up (danger if overdue)
+│ [📞 Call] [WhatsApp]      [›]│ 44px buttons; row tap → detail
+└──────────────────────────────┘
+```
+Requirement summary: `{bedrooms} BHK {types} · {localities[0]} +n · ₹{budgetMin}–{budgetMax}` (L/Cr format). Missing parts are dropped.
+
+## Dashboard "Today" `/crm`
+```
+┌──────────────────────────────┐
+│ PropertyHub CRM        [🔔]  │
+│ Good morning, Amit           │ text-display
+├──────────────────────────────┤
+│ ┌Overdue┐┌Due today┐┌Visits┐ │ count tiles 2×2 grid, tap → filtered list
+│ │  3 ⚠  ││    4    ││today 1│ │ overdue tile: danger text when >0
+│ └───────┘└─────────┘└──────┘ │
+│ ┌New leads┐┌Visits this week┐│
+│ │   12    ││       3        ││ (week = GET /crm/site-visits Mon–Sun)
+│ └─────────┘└────────────────┘│
+├──────────────────────────────┤
+│ Overdue follow-ups (3)  All ›│ LeadRow ×3 max (followUpDue=OVERDUE, size 3)
+├──────────────────────────────┤
+│ Today's follow-ups (4)  All ›│ LeadRow ×3 max (followUpDue=TODAY)
+├──────────────────────────────┤
+│ Visits today                 │ VisitRow: 11:00 AM · Priya M. · 2 BHK Indira Nagar
+│                              │  [Navigate*] [Call] [Done ▾]
+├──────────────────────────────┤
+│ New leads (12)          All ›│ LeadRow ×3 (stage=NEW)
+├──────────────────────────────┤
+│ Pipeline                     │ stage count chips: New 12 · Contacted 9 · …
+│ (needs stageCounts, see gaps)│ tap → /crm/leads?stage=
+└──────────────────────────────┘
+  Today · Leads · (+) · Visits · Me
+```
+*Navigate only if the property has an address/map link in the contract (not today) — omit for now.
+Desktop: tiles in one row of 5; sections in two columns (Overdue + Today left, Visits + New right); Pipeline as a horizontal bar of stage counts.
+Empty (all zero, no leads): EmptyState "You're all caught up" / "New enquiries on your listings show up here." + [Add lead].
+
+## Leads list `/crm/leads`
+```
+┌──────────────────────────────┐
+│ ← Leads                 [🔍] │ search expands: "Name or phone" (q, debounce 300ms)
+│ All·New·Contacted·Visit·Neg… │ Tabs h-scroll (role=tablist) → stage
+│ [Due ▾][Source ▾][City ▾]    │ Chip filters; Due = Overdue/Today/Upcoming
+│ (Overdue ✕) (Clear)          │ active chips
+│ 38 leads                     │ text-meta (PageMeta)
+├──────────────────────────────┤
+│ LeadRow                      │
+│ LeadRow                      │ 20 per page
+│ [ Load more ]                │ button, not infinite scroll
+└──────────────────────────────┘
+```
+- Sort: next follow-up soonest first (overdue on top), leads without follow-up last — **requires API ordering** (see gaps); UI shows the label "Sorted by next follow-up".
+- Source and City chips: **shown only once the contract supports them** (gaps); until then hidden, not faked client-side.
+- **Desktop board (`lg`):** 6 columns (one `GET /crm/leads?stage=X&size=20` each), column header "New · 12", compact cards (name, phone, follow-up, Call/WA icons). Moving a lead: card menu **Move to ▾** (keyboard/screen-reader friendly); no drag-and-drop (no approved DnD package). Move to Lost opens the Lost-reason sheet. Toggle **Board / List** (list = table: Name · Phone · Stage · Source · Next follow-up · Last activity · Actions).
+
+## Lead detail `/crm/leads/:id`
+```
+┌──────────────────────────────┐
+│ ←  Rahul Srivastava    [⋮]   │ ⋮ = Edit lead
+│ +91 98765 43210              │ tap-to-copy
+│ [New ▾]  Enquiry · 2 days ago│ stage picker (bottom sheet list of stages)
+├──────────────────────────────┤
+│ ⏰ Next: Today, 5:00 PM       │ next pending follow-up card
+│ "Call after office hours"    │
+│ [✓ Done] [Reschedule] [✕]    │
+│   or  [+ Schedule follow-up] │ when none
+├──────────────────────────────┤
+│ Requirement            Edit ›│ Buy · 2–3 BHK · Flat, House
+│                              │ Gomti Nagar, Indira Nagar · ₹60 L–₹1 Cr
+│                              │ empty → "Add what they're looking for"
+├──────────────────────────────┤
+│ Interested properties        │ mini PropertyCard (thumb 64px, price, title,
+│ [img] ₹95 L 3 BHK Gomti Nagar│  "Enquired 2 days ago") from enquiries[].property
+├──────────────────────────────┤
+│ Site visits      [+ Schedule]│ VisitRow per visit: date · property · status
+│ Sat 11:00 AM · 3 BHK Gomti   │ SCHEDULED: [Completed][No-show][⋯ Reschedule/Cancel]
+├──────────────────────────────┤
+│ Activity        [+ Note][📞+]│ "+📞" = log a call that happened outside the app
+│ ● Today 10:12 Called         │ timeline newest first, icon per type:
+│ ● Yesterday  Stage → Contacted│ NOTE, CALL, WHATSAPP, SMS, EMAIL, STAGE_CHANGE, VISIT
+│ ● 2 Dec  Enquiry: "Is price  │ enquiries interleaved by createdAt (message quoted)
+│   negotiable?"               │
+│ Show older (n)               │ first 10, then expand (client-side; detail returns all)
+└──────────────────────────────┘
+│ [📞 Call] [WhatsApp] [⋯ More]│ sticky contact bar 56px + safe area (replaces CRM bar)
+```
+- **More** sheet: Add note · Log call · Schedule follow-up · Schedule visit · Change stage · Edit lead.
+- **Stage picker:** list of 6 stages with current ticked; selecting LOST opens **Lost reason** sheet (Textarea, required, ≤300, counter, [Mark as lost] danger). WON → confirm "Mark this lead as won?". Others apply immediately (`PATCH {stage, version}`), toast "Stage updated."
+- **"How did it go?" sheet** (after Call/WhatsApp return): title "Call with Rahul"; Textarea "Note (optional)"; checkbox "Mark as Contacted" (only when stage NEW); follow-up quick-pick chips; [Save] / [Skip]. Save posts a NOTE activity with the text (the CALL activity was already logged on tap), then PATCH/POST as chosen.
+- **Desktop:** two columns: left 360px (contact, stage, next follow-up, requirement, interested properties); right (visits + activity timeline with inline note composer at top). Contact actions as buttons in the left header, no sticky bar.
+
+## Add / edit lead `/crm/leads/new`, `/crm/leads/:id/edit`
+```
+┌──────────────────────────────┐
+│ ✕  Add lead          [Save]  │
+│ Name*          [___________] │ ≤100
+│ Mobile*  +91   [__________]  │ PhoneInput (read-only on edit)
+│ Email          [___________] │
+│ Source   (Manual)(Referral)(Walk-in) │ Chip single-select, default Manual;
+│                              │  edit: read-only text (incl. "Enquiry")
+│ ── Requirement (optional) ── │
+│ (Buy)(Rent)                  │ transactionType
+│ Type  (Flat)(House)(Plot)…   │ propertyTypes multi (from contract enum)
+│ BHK   (1)(2)(3)(4)(5)        │ bedrooms multi
+│ Budget ₹[min ▾] – ₹[max ▾]   │ same budget steps as Search filters
+│ Localities [Search locality…]│ autocomplete GET /cities/{city}/localities?q=,
+│ (Gomti Nagar ✕)              │  city picker first (GET /cities; broker's cities)
+│                              │
+│ [        Save lead        ]  │ sticky bottom primary lg
+└──────────────────────────────┘
+```
+react-hook-form + zod mirrors contract limits only (lengths, 10-digit phone, email format). Edit sends `version`. Duplicate phone 409 → error under Mobile + "Open existing lead" link. Desktop: centred card 640px, requirement fields in 2 columns.
+
+## Follow-up sheet (create / reschedule)
+```
+│ Schedule follow-up           │ BottomSheet (md+: modal 480px)
+│ (Later today 6 PM)(Tomorrow 10 AM)
+│ (In 3 days)(Next week)(Pick…)│ Pick… → native date + time inputs
+│ Note  [_____________] 0/500  │
+│ [ Schedule ]                 │
+```
+Complete: [✓ Done] → small sheet "Add a note (optional)" + [Mark done] → `PATCH {status: DONE, note}` → toast "Follow-up done." + prompt "Schedule the next one?" chips. Cancel: confirm "Cancel this follow-up?". Status labels: Pending · Done · Missed (danger) · Cancelled (ink-500, strikethrough time).
+
+## Site visit sheets
+- **Schedule:** date + time (native inputs), Property radio list (lead's enquired properties + "Other / not on PropertyHub"), Note ≤500, [Schedule visit].
+- **Completed:** Outcome note (Textarea ≤1000), Rating "How interested was the buyer?" 1–5 radio stars (44px each, labelled "1 of 5"…) — **hidden until contract adds rating** — [Save].
+- **No-show:** confirm "Mark as no-show?" + optional note → `PATCH {status: NO_SHOW, outcomeNote}`.
+- **Cancel:** confirm + optional reason in `outcomeNote`. **Reschedule:** date/time → `PATCH {scheduledAt}`.
+- Status labels: Scheduled · Completed (✓ success-600 icon) · Cancelled · No-show (danger).
+
+## Visits `/crm/visits`
+```
+│ ← Visits     [‹ This week ›] │ week navigator (Mon–Sun, Asia/Kolkata)
+│ Today, Sat 6 Dec             │ sticky day headers; days without visits hidden
+│ 11:00 AM Priya Mishra [Sched]│ VisitRow → tap opens lead detail
+│  2 BHK · Indira Nagar        │ [Call] [Completed] [⋯]
+```
+Desktop: 7-column week grid with visit chips; click → side panel with VisitRow actions.
+
+## Unverified broker gate (any `/crm/*` 403, or BROKER without VERIFIED)
+```
+┌──────────────────────────────┐
+│        [shield icon]         │
+│ Get verified to use the CRM  │ text-display
+│ Verified brokers get a free  │ text-body
+│ lead pipeline, follow-up     │
+│ reminders and site visit     │
+│ planning.                    │
+│ Status: Under review         │ Badge per status
+│ [ primary CTA ]              │
+│ Enquiries received ›         │ link to /me/enquiries/received (always available)
+└──────────────────────────────┘
+```
+| `verificationStatus` | Status text | Body addition | CTA |
+|---|---|---|---|
+| UNVERIFIED | Not verified | "Complete your broker profile (agency, RERA number, cities) to request verification." | Complete broker profile |
+| PENDING | Under review | "We're checking your details. This usually takes 1–2 working days." (SLA copy needs PO confirmation) | — (only the inbox link) |
+| REJECTED | Not approved | "Your verification was not approved. Update your profile and try again." | Update broker profile |
+| VERIFIED but 403 (plan) | CRM not included | "Your current plan doesn't include the CRM." | View plans (milestone 7) |
+Broker-profile route is not designed yet; CTA target TBD.
+
+## States summary
+Loading = skeletons (no spinners). Errors = `ErrorState` with global copy (design-system §5) + flow codes (`flows/crm.md`). Mutations: button `loading`, success Toast, errors inline in the open sheet. All sheets: focus trapped, Esc/back closes, return focus to trigger.
+
+## Accessibility
+Stage = text + colour; overdue = text "Overdue" + colour; timeline is an ordered list with time in `<time>`; tabs use roving tabindex; star rating is a radio group; icon-only buttons have `aria-label` ("Call Rahul Srivastava").
