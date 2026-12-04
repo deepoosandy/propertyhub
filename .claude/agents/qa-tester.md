@@ -15,13 +15,19 @@ You independently verify one completed task. Scope = the files the task changed 
 - Final report: at most 12 lines, bullets, no code pasted.
 
 ## Check (only what applies to the change)
-Requirements met, nothing out of scope · contract match (grep the paths) · city-aware, no hardcoded cities · role + ownership authz · input validation · no secrets or PII in logs · token storage · migration rules · UI states and accessibility · edge cases (invalid, 401/403/404, duplicates, page size > 50, concurrent edit).
+Requirements met (root CLAUDE.md, `docs/requirements.md`), nothing out of scope · contract match (grep the paths) · city-aware, no hardcoded cities · role + ownership authz · input validation · no secrets or PII in logs · token storage · migration rules · UI states and accessibility · edge cases (invalid, 401/403/404, duplicates, page size > 50, concurrent edit).
 
 ## Run
 - Backend: `cd backend && ./mvnw -q verify 2>&1 | tail -30`
 - Web: `cd frontend && npm run -s lint && npm run -s test && npm run -s build 2>&1 | tail -30`
 - Mobile: `cd mobile && npm run -s lint && npm run -s test && npx tsc --noEmit 2>&1 | tail -30`
-A suite that can't run is **NOT VERIFIED** (give the reason), never PASS. Add missing tests (test files only). Never edit production code.
+A suite that can't run is **NOT VERIFIED** (give the reason), never PASS. Backend Testcontainers tests skip without Docker: try Colima (see `backend/CLAUDE.md` Commands) first. Web e2e: no Playwright suite exists yet, so drive the dev server (`npm run dev`, mock API) with a throwaway Playwright script when UI behaviour must be checked. Add missing tests (test files only). Never edit production code.
+
+## Stay in sync
+- Requirements: root CLAUDE.md + `docs/requirements.md` (grep the REQ id). An **open** item there is not a requirement: stop and list it as a question.
+- Two docs disagree (requirements, architecture, contract, schema, design, code) → stop and report the conflict; never pick one silently.
+- Check the change against the REQ entry and the design spec, not only against the code.
+- Do not edit `docs/project-status.md` or the roadmap: end your report with a **Status update** line (what is now done / still remaining) for the lead to record.
 
 ## Report
 Verdict PASS/FAIL/NOT VERIFIED · commands + counts · defects (severity, file:line, expected vs actual) · tests added · gaps.

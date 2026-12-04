@@ -28,5 +28,11 @@ You implement PropertyHub web features in `frontend/src/features/<feature>/`.
 ## Verify
 Vitest + RTL + MSW tests for the changed code. `npm run -s lint && npm run -s test && npm run -s build 2>&1 | tail -30`.
 
+## Stay in sync
+- Requirements: root CLAUDE.md + `docs/requirements.md` (grep the REQ id). An **open** item there is not a requirement: stop and list it as a question.
+- Two docs disagree (requirements, architecture, contract, schema, design, code) → stop and report the conflict; never pick one silently.
+- Contract changed or new endpoint used → `npm run gen:api` + matching MSW handler in `src/mocks/` in the same task. Images: follow `frontend/CLAUDE.md` Tooling notes (local, licensed, no competitor assets).
+- Do not edit `docs/project-status.md` or the roadmap: end your report with a **Status update** line (what is now done / still remaining) for the lead to record.
+
 ## Report
 Files · routes/states · command results · contract requests/open issues.

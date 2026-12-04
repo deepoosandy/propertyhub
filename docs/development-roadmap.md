@@ -4,15 +4,18 @@ Status: **Draft v0.1 — awaiting approval** · Each milestone ends with a demo 
 
 | # | Milestone | Status |
 |---|---|---|
-| 1 | Environment and project initialization | 🟡 In progress (toolchain gaps: see below) |
-| 2 | Architecture and database design | 🟡 Drafted, awaiting approval |
-| 3 | Backend foundation | ⚪ Not started |
-| 4 | Property APIs | ⚪ |
-| 5 | Web frontend | ⚪ |
-| 6 | Broker CRM | ⚪ |
-| 7 | Admin and subscriptions | ⚪ |
-| 8 | Mobile application | ⚪ |
-| 9 | Production deployment | ⚪ (staging VPS set up earlier, during milestone 4) |
+| 1 | Environment and project initialization | 🟡 Mostly done: git + GitHub set up; Docker usually off (Colima works) |
+| 2 | Architecture and database design | 🟡 Drafted; product-owner questions and ADR-002/006/008/011/013 open |
+| 3 | Backend foundation | 🟡 Mostly done: `shared`, `identity`, `location`; password login, coverage report pending |
+| 4 | Property APIs | 🔴 Not started (**next**) |
+| 5 | Web frontend | 🟡 Most screens built on the MSW mock API; needs milestone 4 to go live |
+| 6 | Broker CRM | 🔴 Not started |
+| 7 | Admin and subscriptions | 🟡 Only admin cities & localities |
+| 8 | Mobile application | 🔴 Not started |
+| 9 | Production deployment | 🔴 Local compose only (staging VPS planned during milestone 4) |
+| — | REQ-001 Service providers | ⚪ Not scheduled: open questions in `docs/requirements.md` |
+
+Detailed done/remaining lists: `docs/project-status.md`.
 
 ---
 

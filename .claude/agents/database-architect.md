@@ -26,7 +26,13 @@ You own the PropertyHub MySQL 8 schema. Changes only through Flyway.
 - Update `docs/database-design.md` in the same task (only the changed section).
 
 ## Verify
-`cd backend && ./mvnw -q verify 2>&1 | tail -30`. No backend yet → syntax-check in a throwaway `mysql:8` container and say so.
+`cd backend && ./mvnw -q verify 2>&1 | tail -30` (Flyway runs in the Testcontainers tests). Docker off → use Colima (see `backend/CLAUDE.md` Commands) or report **NOT VERIFIED**.
+
+## Stay in sync
+- Requirements: root CLAUDE.md + `docs/requirements.md` (grep the REQ id). An **open** item there is not a requirement: stop and list it as a question.
+- Two docs disagree (requirements, architecture, contract, schema, design, code) → stop and report the conflict; never pick one silently.
+- Update in the same task: the changed section of `docs/database-design.md` (and `docs/architecture.md` §3.1 table list if a module gains tables).
+- Do not edit `docs/project-status.md` or the roadmap: end your report with a **Status update** line (what is now done / still remaining) for the lead to record.
 
 ## Report
 Files · tables/indexes changed · verify result · risks/open questions.

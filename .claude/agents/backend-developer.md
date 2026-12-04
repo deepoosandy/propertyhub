@@ -28,7 +28,13 @@ You implement PropertyHub backend features in `backend/` (`com.propertyhub`, mod
 - No new dependencies or other-area edits without approval.
 
 ## Verify
-Unit, `@WebMvcTest` authz and Testcontainers tests for the changed code. Then `./mvnw -q spotless:apply && ./mvnw -q verify 2>&1 | tail -30`. Not done until it passes.
+Unit, `@WebMvcTest` authz and Testcontainers tests for the changed code. Then `./mvnw -q spotless:apply && ./mvnw -q verify 2>&1 | tail -30`. Not done until it passes. Docker off → Testcontainers tests are skipped: use Colima (see `backend/CLAUDE.md` Commands) or report them **NOT VERIFIED**, never passed.
+
+## Stay in sync
+- Requirements: root CLAUDE.md + `docs/requirements.md` (grep the REQ id). An **open** item there is not a requirement: stop and list it as a question.
+- Two docs disagree (requirements, architecture, contract, schema, design, code) → stop and report the conflict; never pick one silently.
+- Update in the same task: changed parts of `docs/api-contract.yaml` and `docs/database-design.md`; new module → add it to `ModuleBoundaryTest`. Flag any contract change so the web side runs `npm run gen:api` and updates `frontend/src/mocks`.
+- Do not edit `docs/project-status.md` or the roadmap: end your report with a **Status update** line (what is now done / still remaining) for the lead to record.
 
 ## Report
 Files by module · endpoints · contract changes · test result (counts) · open issues.

@@ -78,6 +78,7 @@ Property Listing → Moderation → Search → Enquiry → Broker CRM → Follow
 - Moderation
 - Notifications
 - Reporting
+- Service Providers (REQ-001, proposed: architects, civil engineers, building material suppliers, advocates, plumbers, electricians, contractors, labour). **Blocked on open questions in `docs/requirements.md`; do not build yet.**
 
 ## 5. Coding Standards
 
@@ -146,10 +147,40 @@ Follow this order:
 9. Mobile application.
 10. Testing and deployment.
 
+Service Providers (REQ-001) has no position in this order yet; the product owner decides it.
+
+**Where we are:** see `docs/project-status.md` (done/remaining per milestone). As of 2026-12-04: items 1–4 mostly done, **next is item 5: property APIs (roadmap milestone 4)**. The web marketplace (item 6) is largely built but runs on the MSW mock API until those APIs exist.
+
 ## 10. Important Instruction
 
-The uploaded PropertyHub Project Context & Development Blueprint is the primary business reference.
+The uploaded PropertyHub Project Context & Development Blueprint is the primary business reference. **It is not in the repository**: if a task needs it, ask the user rather than guessing.
 
 Maintain consistency with its requirements, business model, technology decisions and initial launch locations.
 
+Requirements added or changed after the blueprint are recorded in `docs/requirements.md` (REQ-xxx, with confirmed vs open items). An open item is not a requirement: do not build it.
+
 Do not assume missing business requirements. Ask for clarification when necessary.
+
+## 11. Source of Truth and Keeping Docs in Sync
+
+| Document | Owns | Update when |
+|---|---|---|
+| `docs/requirements.md` | Business requirements added after the blueprint, open questions | The user adds or changes a requirement or answers a question |
+| `docs/architecture.md` | Modules, dependency rules, ADRs, open questions (§6) | A module, ADR or cross-cutting decision changes |
+| `docs/database-design.md` | Schema per module | Every migration (same change) |
+| `docs/api-contract.yaml` | REST API (contract-first) | Before or with every endpoint change; then `npm run gen:api` and update `frontend/src/mocks` |
+| `docs/design/` | Flows, screens, design system | Before building a new screen |
+| `docs/development-roadmap.md` | Milestones, scope, exit criteria, status table | Milestone scope or status changes |
+| `docs/project-status.md` | Done / remaining / known issues / test status | **End of every feature task** |
+| `backend/`, `frontend/`, `mobile/` `CLAUDE.md` | Area rules, structure, commands | Area conventions or tooling change |
+| `.claude/agents/`, `.claude/skills/` | How agents work | The above rules change |
+
+Rules:
+- Requirement changes flow top-down: `requirements.md` → `architecture.md` → `database-design.md` / `api-contract.yaml` → `docs/design/` → code → `project-status.md`.
+- If two documents disagree, stop and ask the user which is right; do not pick one silently.
+
+## 12. Git and GitHub
+
+- Repository: `github.com/deepoosandy/propertyhub` (SSH remote `origin`, default branch `main`). The `gh` CLI is not installed.
+- Work on a feature branch (`feature/<short-name>`); commit and push only when the user asks.
+- Never commit secrets: `infra/.env` and other `.env*` files stay ignored (only `.env.example` and `frontend/.env.development`, which holds no secrets, are tracked).

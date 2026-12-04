@@ -8,7 +8,7 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 
 | # | Milestone | Status | Approx. completion |
 |---|---|---|---|
-| 1 | Environment and project initialization | 🟡 | 80% |
+| 1 | Environment and project initialization | 🟡 | 90% |
 | 2 | Architecture and database design | 🟡 | 75% |
 | 3 | Backend foundation | 🟡 | 85% |
 | 4 | Property APIs | 🔴 | 0% |
@@ -32,17 +32,17 @@ Percentages are estimates by scope, not effort.
 | Frontend build (tsc + Vite) | ✅ Builds | |
 | Backend (`mvn test`) | 🟡 93 run, 0 failed, **8 skipped** | Skipped: `AuthFlowIntegrationTest`, `LocationIntegrationTest`, `LocationAdminIntegrationTest` (need Docker for Testcontainers MySQL) |
 | Playwright end-to-end | 🔴 Not set up as a suite | Manual scripted tour of all web pages passed on mock API |
-| CI | 🟡 `.github/workflows/backend.yml` exists | No frontend workflow; no git repo yet, so CI has never run |
+| CI | 🟡 `.github/workflows/backend.yml` exists | No frontend workflow; repo pushed 2026-12-04, first CI run not yet checked |
 
 ## 3. Milestone details
 
 ### 1. Environment and project initialization: 🟡
 Done
-- JDK 25 via toolchains, Maven, Node; `.editorconfig`, `.gitignore`; root and per-app `CLAUDE.md`; Claude Code agents/skills/rules.
+- JDK 25 via toolchains, Maven, Node; `.editorconfig`, `.gitignore`; root and per-app `CLAUDE.md`; Claude Code agents/skills/rules (synced with the docs 2026-12-04).
+- Git initialised and pushed to `github.com/deepoosandy/propertyhub` (`main`), 2026-12-04.
 
 Remaining
-- `git init` and first commit (project is **not a git repository**).
-- Docker running and `docker compose version` verified (Docker is usually off on the dev machine).
+- Docker running and `docker compose version` verified (Docker Desktop is usually off; Colima works for Testcontainers).
 
 ### 2. Architecture and database design: 🟡
 Done
@@ -75,7 +75,7 @@ Remaining
 - Boundary/architecture test (ADR-002 undecided).
 - Integration tests verified with Docker running (currently skipped).
 - Coverage report (exit criterion ≥ 80% on identity application services) not measured.
-- CI run (blocked on git repo).
+- Check the first CI run on GitHub.
 
 ### 4. Property APIs: 🔴
 Remaining (all)
@@ -152,11 +152,10 @@ Architects, civil engineers, building material suppliers, advocates (registry), 
 1. Answers to `architecture.md` §6 questions 1–7 (incl. REQ-001).
 2. ADR-002, ADR-006, ADR-008, ADR-011, ADR-013.
 3. Where REQ-001 fits in the roadmap.
-4. Approval to initialise git and make the first commit.
+4. Add the PropertyHub blueprint to the repo (e.g. `docs/blueprint.md`) so agents can read it; today it exists only outside the repo.
 
 ## 6. Recommended next steps
 1. Start Docker; re-run backend tests so the 8 skipped integration tests execute.
-2. `git init` + first commit so CI can run.
+2. Check the first GitHub Actions run.
 3. Milestone 4: Property APIs (`media`, `listing`, search) and switch the web app from mocks to the real API.
 4. Fix the hardcoded locality placeholder on the home page.
-5. Update the status table in `docs/development-roadmap.md` to match this file.
