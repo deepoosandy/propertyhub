@@ -126,7 +126,7 @@ A Vite SPA is weak for SEO, and organic search is the main acquisition channel f
 Either way: server-generated `sitemap.xml` from the backend, canonical URLs, structured data (`schema.org/RealEstateListing`).
 
 ### ADR-009 Media storage (accepted for launch)
-`StoragePort` abstraction. Launch: local Docker volume on the VPS, served by Nginx under `/media/` with long cache headers. Images are resized server-side into fixed variants (thumb, card, large) and stored as WebP plus a JPEG fallback. EXIF and GPS metadata are stripped. Migrate to S3-compatible object storage when disk or bandwidth demands it, which needs no code change outside `media`.
+`StoragePort` abstraction. Launch: local Docker volume on the VPS, served by Nginx under `/media/` with long cache headers. Images are resized server-side into fixed variants (thumb, card, large). EXIF and GPS metadata are stripped. **Amended 2026-12-04 (product owner approved):** image decoding uses TwelveMonkeys ImageIO (pure Java); accepted inputs are JPEG, PNG and WebP; variants are stored as **JPEG only** (WebP output deferred); HEIC is rejected for now (iOS browsers convert HEIC to JPEG on upload, and the mobile app resizes to JPEG on device). Only the variants are stored, never the original upload. Migrate to S3-compatible object storage when disk or bandwidth demands it, which needs no code change outside `media`.
 
 ### ADR-010 Events and notifications (accepted)
 Domain events go through an outbox/publication registry, so a crash between commit and handling does not lose notifications. `notification` renders templates and sends through channel adapters (SMS provider, SMTP/transactional email, Expo push; WhatsApp later). All senders sit behind interfaces with a logging fake in `local`/`test`.

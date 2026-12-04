@@ -26,6 +26,7 @@ mobile/ios/
 
 # Local data
 infra/data/
+backend/data/
 *.log
 
 # Claude Code local settings

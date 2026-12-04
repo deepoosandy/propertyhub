@@ -2,6 +2,7 @@ package com.propertyhub.support;
 
 import com.propertyhub.identity.web.IdentitySecurityRules;
 import com.propertyhub.location.web.LocationSecurityRules;
+import com.propertyhub.media.web.MediaSecurityRules;
 import com.propertyhub.shared.config.ClockConfig;
 import com.propertyhub.shared.security.ProblemSecurityHandlers;
 import com.propertyhub.shared.security.SecurityConfig;
@@ -15,6 +16,7 @@ import org.springframework.context.annotation.Import;
   ProblemSecurityHandlers.class,
   ClockConfig.class,
   IdentitySecurityRules.class,
-  LocationSecurityRules.class
+  LocationSecurityRules.class,
+  MediaSecurityRules.class
 })
 public class WebSecurityTestConfig {}

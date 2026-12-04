@@ -399,7 +399,13 @@ paths:
   /media:
     post:
       tags: [Media]
-      summary: Upload an image (JPEG/PNG/WebP/HEIC, ≤ 10 MB)
+      summary: Upload an image (JPEG/PNG/WebP, ≤ 10 MB)
+      description: >
+        Any authenticated user. The type is detected from the file content (name and Content-Type
+        are ignored). The image is EXIF-oriented, stripped of all metadata and stored only as JPEG
+        variants (thumb 320, card 640, large 1280 px wide, never upscaled); the original is not kept.
+        Re-uploading identical bytes returns the caller's existing asset. Response urls point to the
+        variants; isCover and caption are only set on listing photos.
       requestBody:
         required: true
         content:
@@ -415,8 +421,24 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MediaAsset' }
-        '413': { description: Too large }
-        '415': { description: Unsupported type }
+        '400':
+          description: Missing/empty file (MEDIA_EMPTY) or undecodable image (MEDIA_INVALID_IMAGE)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413':
+          description: >
+            Over 10 MB or over 50 megapixels (MEDIA_TOO_LARGE); PAYLOAD_TOO_LARGE when the
+            multipart limit rejects the request before it reaches the endpoint
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '415':
+          description: Not a JPEG, PNG or WebP image, e.g. HEIC (MEDIA_UNSUPPORTED_TYPE)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
 
   # ---------------------------------------------------------------- Shortlist
   /me/shortlist:

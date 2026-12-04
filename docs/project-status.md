@@ -11,7 +11,7 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 | 1 | Environment and project initialization | 🟡 | 90% |
 | 2 | Architecture and database design | 🟡 | 75% |
 | 3 | Backend foundation | 🟡 | 85% |
-| 4 | Property APIs | 🔴 | 0% |
+| 4 | Property APIs | 🟡 | 25% (schema, photo upload) |
 | 5 | Web frontend | 🟡 | 65% (on mock API) |
 | 6 | Broker CRM | 🔴 | 0% |
 | 7 | Admin and subscriptions | 🟡 | 10% (admin cities only) |
@@ -30,7 +30,7 @@ Percentages are estimates by scope, not effort.
 | Frontend unit/component (Vitest) | ✅ 37 / 37 passed | 9 test files |
 | Frontend lint (oxlint) | ✅ Clean | |
 | Frontend build (tsc + Vite) | ✅ Builds | |
-| Backend (`mvn test`) | 🟡 93 run, 0 failed, **8 skipped** | Skipped: `AuthFlowIntegrationTest`, `LocationIntegrationTest`, `LocationAdminIntegrationTest` (need Docker for Testcontainers MySQL) |
+| Backend (`mvnw verify`) | ✅ 121 run, 0 failed, 0 skipped | Run with Colima (Testcontainers MySQL), 2026-12-04; migrations through `V202612041710` apply cleanly |
 | Playwright end-to-end | 🔴 Not set up as a suite | Manual scripted tour of all web pages passed on mock API |
 | CI | 🟡 `.github/workflows/backend.yml` exists | No frontend workflow; repo pushed 2026-12-04, first CI run not yet checked |
 
@@ -73,17 +73,24 @@ Implemented endpoints (13)
 Remaining
 - `POST /auth/login` (password login) from the contract.
 - Boundary/architecture test (ADR-002 undecided).
-- Integration tests verified with Docker running (currently skipped).
 - Coverage report (exit criterion ≥ 80% on identity application services) not measured.
 - Check the first CI run on GitHub.
 
-### 4. Property APIs: 🔴
-Remaining (all)
-- `media` module: upload, validation, resize variants, local storage.
+### 4. Property APIs: 🟡
+Done
+- Schema (2026-12-04): `media_assets` (`V202612041700__media_init`), `properties`, `property_media`, `amenities`, `property_amenities`, `shortlists` (`V202612041710__listing_init`), verified on MySQL 8 via Testcontainers.
+
+- Amenities: provisional starter list of 31 seeded (`R__listing_amenity_seed.sql`); product owner will add more later.
+- `media` module (2026-12-04): `POST /api/v1/media` (JPEG/PNG/WebP ≤ 10 MB, EXIF orientation applied, metadata stripped, JPEG variants 320/640/1280 px, duplicate uploads reused), `StoragePort` + local disk storage, `MediaApi` for other modules; `IdentityApi` (user lookup facade). TwelveMonkeys ImageIO added (approved). 28 new tests.
+
+Known gaps (media)
+- Prod Nginx: `client_max_body_size` ≥ 11m and a `/media/` location on the storage volume (milestone 9 / staging).
+- No orphaned-upload cleanup job yet; two identical uploads at the same instant can both be stored (no unique index).
+
+Remaining
 - `listing` module: property CRUD, lifecycle (draft → submitted → live → expired/suspended), amenities, shortlist, contact reveal.
 - Search: filters, sorting, FULLTEXT, pagination, area-unit normalization (bigha/biswa).
 - Expiry job, sitemap endpoint, `EntitlementApi` stub.
-- Flyway migrations for these tables.
 - Staging deployment on the Hostinger VPS.
 - Contract paths: `/properties*`, `/media`, `/amenities`, `/me/properties`, `/me/shortlist*`, `/properties/{id}/contact`.
 
@@ -155,7 +162,7 @@ Architects, civil engineers, building material suppliers, advocates (registry), 
 4. Add the PropertyHub blueprint to the repo (e.g. `docs/blueprint.md`) so agents can read it; today it exists only outside the repo.
 
 ## 6. Recommended next steps
-1. Start Docker; re-run backend tests so the 8 skipped integration tests execute.
+1. Review and extend the provisional amenity list in `R__listing_amenity_seed.sql`.
 2. Check the first GitHub Actions run.
 3. Milestone 4: Property APIs (`media`, `listing`, search) and switch the web app from mocks to the real API.
 4. Fix the hardcoded locality placeholder on the home page.

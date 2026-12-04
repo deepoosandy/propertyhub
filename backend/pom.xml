@@ -27,6 +27,7 @@
     <google-java-format.version>2.0.0</google-java-format.version>
     <jacoco.version>0.8.16</jacoco.version>
     <toolchains-plugin.version>3.3.0</toolchains-plugin.version>
+    <twelvemonkeys.version>3.15.3</twelvemonkeys.version>
   </properties>
 
   <dependencies>
@@ -71,6 +72,22 @@
       <groupId>org.springdoc</groupId>
       <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
       <version>${springdoc.version}</version>
+    </dependency>
+    <!-- media: JPEG (incl. CMYK/EXIF) and WebP readers, EXIF metadata for orientation -->
+    <dependency>
+      <groupId>com.twelvemonkeys.imageio</groupId>
+      <artifactId>imageio-jpeg</artifactId>
+      <version>${twelvemonkeys.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.twelvemonkeys.imageio</groupId>
+      <artifactId>imageio-webp</artifactId>
+      <version>${twelvemonkeys.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.twelvemonkeys.imageio</groupId>
+      <artifactId>imageio-metadata</artifactId>
+      <version>${twelvemonkeys.version}</version>
     </dependency>
 
     <!-- test -->
