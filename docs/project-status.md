@@ -40,6 +40,7 @@ Percentages are estimates by scope, not effort.
 Done
 - JDK 25 via toolchains, Maven, Node; `.editorconfig`, `.gitignore`; root and per-app `CLAUDE.md`; Claude Code agents/skills/rules (synced with the docs 2026-12-04).
 - Git initialised and pushed to `github.com/deepoosandy/propertyhub` (`main`), 2026-12-04.
+- Agent team (2026-12-04): main session runs as `orchestrator` (`.claude/settings.json`); specialists `database-architect`, `backend-developer`, `frontend-developer` (now also UI/UX; `ui-ux-designer` merged in), `qa-tester`, `code-reviewer` (new), `mobile-developer` (dormant). Skills `lean-feature`, `update-status`, `adr`, `contract-change`; rules for status, security, migrations, API contract; task tracking in `docs/work-board.md`.
 
 Remaining
 - Docker running and `docker compose version` verified (Docker Desktop is usually off; Colima works for Testcontainers).
@@ -162,6 +163,7 @@ Architects, civil engineers, building material suppliers, advocates (registry), 
 4. Add the PropertyHub blueprint to the repo (e.g. `docs/blueprint.md`) so agents can read it; today it exists only outside the repo.
 
 ## 6. Recommended next steps
+0. Restart Claude Code in this folder so the session starts as the `orchestrator`; then run T-005 (QA + review of the media slice) before T-004.
 1. Review and extend the provisional amenity list in `R__listing_amenity_seed.sql`.
 2. Check the first GitHub Actions run.
 3. Milestone 4: Property APIs (`media`, `listing`, search) and switch the web app from mocks to the real API.

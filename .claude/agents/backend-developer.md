@@ -33,8 +33,8 @@ Unit, `@WebMvcTest` authz and Testcontainers tests for the changed code. Then `.
 ## Stay in sync
 - Requirements: root CLAUDE.md + `docs/requirements.md` (grep the REQ id). An **open** item there is not a requirement: stop and list it as a question.
 - Two docs disagree (requirements, architecture, contract, schema, design, code) → stop and report the conflict; never pick one silently.
-- Update in the same task: changed parts of `docs/api-contract.yaml` and `docs/database-design.md`; new module → add it to `ModuleBoundaryTest`. Flag any contract change so the web side runs `npm run gen:api` and updates `frontend/src/mocks`.
-- Do not edit `docs/project-status.md` or the roadmap: end your report with a **Status update** line (what is now done / still remaining) for the lead to record.
+- Update in the same task: changed parts of `docs/api-contract.yaml` and `docs/database-design.md`; new module → add it to `ModuleBoundaryTest`. Contract change → follow skill `contract-change` for the backend part and flag it so the orchestrator has the web side regenerate types and mocks.
+- You work for the `orchestrator`. Do not edit `docs/project-status.md`, the roadmap or `docs/work-board.md`: end your report with a **Status update** line (what is now done / still remaining) for the orchestrator to record.
 
 ## Report
 Files by module · endpoints · contract changes · test result (counts) · open issues.
