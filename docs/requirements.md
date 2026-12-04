@@ -7,6 +7,21 @@ Business requirements that change scope beyond the original blueprint are record
 | REQ-001 | Home & construction service providers marketplace | Confirmed in principle; details open | 2026-12-04 |
 | REQ-002 | Listing posting and moderation rules | Confirmed (broker plan contents open) | 2026-12-04 |
 | REQ-003 | Broker CRM access and leads | Confirmed | 2026-12-05 |
+| REQ-004 | Notifications at launch | Confirmed (SMS templates to register) | 2026-12-05 |
+
+---
+
+## REQ-004 Notifications at launch
+
+### Confirmed (product owner, 2026-12-05)
+1. **Channels:** SMS (MSG91, the provider already used for OTP) and in-app notifications (bell icon). Email, WhatsApp and push come later.
+2. **New enquiry:** the poster gets an SMS and an in-app notification; the buyer gets an SMS confirmation (and in-app if logged in).
+3. **Follow-up reminders (brokers):** in-app reminder when a follow-up becomes due, plus one morning summary at 08:00 IST of today's follow-ups and site visits.
+4. SMS uses approved transactional templates (DLT registration in India); template ids are configuration, never hardcoded.
+
+### Open
+- SMS template texts and DLT registration (product owner/ops, before production).
+- Whether reminders and the morning summary also go by SMS (cost) — in-app only for now.
 
 ---
 

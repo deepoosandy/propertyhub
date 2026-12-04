@@ -143,6 +143,7 @@ Decided (2026-12-05, REQ-003): every VERIFIED broker gets the full CRM free duri
 
 In progress
 - T-011 (running): all `crm` tables, enquiries (logged in or OTP), lead upsert per (poster, buyer phone), same phone + property max once per 24 h, `/me/enquiries/received|sent`, `EnquiryCreated` event.
+- T-013 notifications (running, isolated worktree; REQ-004: SMS via MSG91 + in-app; follow-up reminder at due time + 08:00 IST daily summary).
 - T-014 design (done 2026-12-05): `docs/design/flows/crm.md`, `screens/crm.md` (dashboard, leads list/board, lead detail, manual lead, follow-ups, site visits, unverified-broker gate), `screens/enquiry-inbox.md`; contract gaps go to T-012. Stage, visit, lost-reason and archive rules decided (REQ-003 rules 4–8).
 
 Remaining
@@ -182,7 +183,7 @@ Remaining
 Architects, civil engineers, building material suppliers, advocates (registry), plumbers, electricians, contractors, labour. Recorded in `docs/requirements.md` with a proposed `provider` module. **Blocked** on 10 product-owner questions (onboarding/verification, business model, user journey, contact flow, provider tools, profile fields, supplier catalogue, labour model, reviews, roadmap priority).
 
 ## 5. Decisions needed from the product owner
-1. Answered 2026-12-04: listing review, broker verification, owner free limit, live edits, 90-day validity, renew → review, area units, no self-moderation, reinstate (REQ-002 rules 1–9); Spring Boot 4 (ADR-013). Answered 2026-12-05: CRM access and manual leads (REQ-003). Still open: broker/owner plan contents, payment gateway, Hindi UI, REQ-001.
+1. Answered 2026-12-04: listing review, broker verification, owner free limit, live edits, 90-day validity, renew → review, area units, no self-moderation, reinstate (REQ-002 rules 1–9); Spring Boot 4 (ADR-013). Answered 2026-12-05: CRM access, manual leads, stage rules (REQ-003); notification channels and reminders (REQ-004). Still open: broker/owner plan contents, payment gateway, Hindi UI, REQ-001.
 2. Docs vs code to confirm: ADR-002 (doc proposes Spring Modulith; code uses ArchUnit), ADR-006 (OTP + JWT built; doc still "proposed"). Open: ADR-008 (SEO), ADR-011 (payments).
 3. Where REQ-001 fits in the roadmap.
 4. Answered 2026-12-04: bigha/biswa sizes (1 bigha = 20 biswa, 1 biswa = 437 sq ft).
