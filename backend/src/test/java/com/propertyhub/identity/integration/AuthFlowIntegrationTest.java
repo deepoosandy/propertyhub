@@ -8,8 +8,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.propertyhub.support.AbstractIntegrationTest;
 import com.propertyhub.support.IntegrationTestConfig.CapturingOtpSender;
 import jakarta.servlet.http.Cookie;
@@ -19,6 +17,8 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /** End-to-end OTP login, /me, token rotation and reuse detection against MySQL. */
 @Testcontainers(disabledWithoutDocker = true)

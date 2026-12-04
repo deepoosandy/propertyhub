@@ -1,6 +1,6 @@
 # Backend — PropertyHub API
 
-Java 25 (LTS) · Spring Boot 3.x · Spring Security · Spring Data JPA (Hibernate) · MySQL 8 · Flyway · Maven (wrapper `./mvnw`).
+Java 25 (LTS) · Spring Boot 4.x · Spring Security 7 · Spring Data JPA (Hibernate 7) · Jackson 3 (`tools.jackson.*`) · MySQL 8 · Flyway · Maven (wrapper `./mvnw`).
 Architecture: **modular monolith** — one deployable JAR, strict internal module boundaries. See `../docs/architecture.md`.
 
 ## Package layout
