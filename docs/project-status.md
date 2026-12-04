@@ -30,7 +30,7 @@ Percentages are estimates by scope, not effort.
 | Frontend unit/component (Vitest) | ✅ 37 / 37 passed | 9 test files |
 | Frontend lint (oxlint) | ✅ Clean | |
 | Frontend build (tsc + Vite) | ✅ Builds | |
-| Backend (`mvnw verify`) | ✅ 121 run, 0 failed, 0 skipped | Run with Colima (Testcontainers MySQL), 2026-12-04; migrations through `V202612041710` apply cleanly |
+| Backend (`mvnw verify`) | ✅ 142 run, 0 failed, 0 skipped | Spring Boot 4.2.0; run with Colima (Testcontainers MySQL), 2026-12-04 (earlier "121" was an undercount by the counting script); migrations through `V202612041710` apply cleanly |
 | Playwright end-to-end | 🔴 Not set up as a suite | Manual scripted tour of all web pages passed on mock API |
 | CI | 🟡 `.github/workflows/backend.yml` exists | No frontend workflow; repo pushed 2026-12-04, first CI run not yet checked |
 
@@ -53,12 +53,12 @@ Done
 
 Remaining
 - Product-owner answers to `architecture.md` §6 (moderation policy, broker verification, owner free-listing limits and broker plans, payment gateway, Hindi UI, REQ-001).
-- Decisions on ADR-002 (boundary enforcement), ADR-006 (auth), ADR-008 (SEO), ADR-011 (payments), ADR-013 (Spring Boot 3 vs 4).
+- Decisions on ADR-002 (boundary enforcement), ADR-006 (auth), ADR-008 (SEO), ADR-011 (payments). ADR-013 decided 2026-12-04: Spring Boot 4.
 - Design flows/screens for CRM, admin, post-property, mobile.
 
 ### 3. Backend foundation: 🟡
 Done
-- Spring Boot app `com.propertyhub`, modules `shared`, `identity`, `location`.
+- Spring Boot app `com.propertyhub`, modules `shared`, `identity`, `location`. **Upgraded to Spring Boot 4.2.0** (2026-12-04, T-006): springdoc 3.2.1, Testcontainers 2, Jackson 3 (`spring.jackson.use-jackson2-defaults: true` keeps JSON output identical), Spring Security 7; no API or schema change.
 - `shared`: Problem Details error handling, request-ID filter, BaseEntity + JPA auditing, paging, Clock, OpenAPI, security config, in-memory rate limiter.
 - `identity`: phone OTP request/verify (MSG91 sender), JWT access + refresh rotation, logout, `/me` (get/update), broker profile, auth rate limits.
 - `location`: public cities and localities; admin enable/disable for cities and localities.

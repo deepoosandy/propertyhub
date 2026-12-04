@@ -1,6 +1,5 @@
 package com.propertyhub.shared.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.propertyhub.shared.web.Problems;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -11,6 +10,7 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
 
 /** 401/403 from the security filter chain as Problem Details. */
 @Component

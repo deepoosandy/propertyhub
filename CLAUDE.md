@@ -19,7 +19,7 @@ Property Listing → Moderation → Search → Enquiry → Broker CRM → Follow
 ### Backend
 
 - Java 25 (LTS)
-- Spring Boot 3.x
+- Spring Boot 4.x (4.2.0; ADR-013, decided 2026-12-04)
 - Spring Security
 - Spring Data JPA
 - MySQL 8

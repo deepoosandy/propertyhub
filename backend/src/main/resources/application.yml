@@ -20,6 +20,8 @@ spring:
   flyway:
     enabled: true
   jackson:
+    # Keep the Jackson 2 defaults Boot 3 used (property order, null primitives, etc.): no API behaviour change.
+    use-jackson2-defaults: true
     default-property-inclusion: non_null
   threads:
     virtual:
@@ -29,14 +31,15 @@ spring:
       # Must match app.media.max-file-size; request size leaves room for multipart overhead.
       max-file-size: 10MB
       max-request-size: 11MB
+  web:
+    error:
+      whitelabel:
+        enabled: false
 
 server:
   tomcat:
     # Read (and discard) oversized uploads so the client receives the 413 Problem response.
     max-swallow-size: 12MB
-  error:
-    whitelabel:
-      enabled: false
 
 springdoc:
   api-docs:

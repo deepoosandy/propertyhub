@@ -6,7 +6,7 @@ Status: **Draft v0.1 — awaiting approval** · Each milestone ends with a demo 
 |---|---|---|
 | 1 | Environment and project initialization | 🟡 Mostly done: git + GitHub set up; Docker usually off (Colima works) |
 | 2 | Architecture and database design | 🟡 Drafted; listing rules + Spring Boot 4 decided 2026-12-04; plans, payments, Hindi, SEO, ADR-002/006 open |
-| 3 | Backend foundation | 🟡 Mostly done: `shared`, `identity`, `location`; password login, coverage report pending |
+| 3 | Backend foundation | 🟡 Mostly done: `shared`, `identity`, `location`, on Spring Boot 4.2.0; password login, coverage report pending |
 | 4 | Property APIs | 🟡 In progress: schema, photo upload done (**current**) |
 | 5 | Web frontend | 🟡 Most screens built on the MSW mock API; needs milestone 4 to go live |
 | 6 | Broker CRM | 🔴 Not started |

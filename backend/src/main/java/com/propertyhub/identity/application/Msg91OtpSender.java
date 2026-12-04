@@ -8,7 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
-import org.springframework.boot.http.client.ClientHttpRequestFactorySettings;
+import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -37,7 +37,7 @@ public class Msg91OtpSender implements OtpSender {
         builder.requestFactory(
             ClientHttpRequestFactoryBuilder.detect()
                 .build(
-                    ClientHttpRequestFactorySettings.defaults()
+                    HttpClientSettings.defaults()
                         .withConnectTimeout(props.connectTimeout())
                         .withReadTimeout(props.readTimeout()))));
   }
