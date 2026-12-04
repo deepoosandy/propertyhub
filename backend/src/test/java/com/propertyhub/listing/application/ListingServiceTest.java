@@ -23,6 +23,7 @@ import com.propertyhub.listing.domain.PropertyPhoto;
 import com.propertyhub.listing.domain.PropertyRepository;
 import com.propertyhub.listing.domain.PropertyStatus;
 import com.propertyhub.listing.domain.PropertyType;
+import com.propertyhub.listing.domain.StatusAction;
 import com.propertyhub.listing.domain.TestStatus;
 import com.propertyhub.listing.domain.TransactionType;
 import com.propertyhub.location.api.CityRef;
@@ -407,6 +408,134 @@ class ListingServiceTest {
     assertThat(p.getStatus()).isEqualTo(PropertyStatus.PENDING_REVIEW);
     verify(properties, never())
         .countByPostedByUserIdAndStatusInAndDeletedAtIsNull(anyLong(), any());
+  }
+
+  @Test
+  void formerBrokerIsLimitedLikeAnOwnerAndPosterTypeIsReevaluated() {
+    Property p = Property.draft(USER_ID, PosterType.BROKER, content(), pricing(), "slug");
+    when(properties.findByPublicIdAndDeletedAtIsNull(LISTING)).thenReturn(Optional.of(p));
+    when(properties.countByPostedByUserIdAndStatusInAndDeletedAtIsNull(
+            USER_ID, Property.COUNTED_FOR_LIMIT))
+        .thenReturn(1L);
+    assertProblem(
+        () -> service.submit(CALLER, LISTING), HttpStatus.CONFLICT, "LISTING_LIMIT_REACHED");
+
+    when(properties.countByPostedByUserIdAndStatusInAndDeletedAtIsNull(
+            USER_ID, Property.COUNTED_FOR_LIMIT))
+        .thenReturn(0L);
+    service.submit(CALLER, LISTING);
+    assertThat(p.getPosterType()).isEqualTo(PosterType.OWNER);
+    assertThat(p.getStatus()).isEqualTo(PropertyStatus.PENDING_REVIEW);
+  }
+
+  @Test
+  void submitLocksThePostersListingsBeforeCounting() {
+    stored(PropertyStatus.DRAFT, USER_ID);
+    service.submit(CALLER, LISTING);
+    var order = org.mockito.Mockito.inOrder(properties);
+    order.verify(properties).lockAllOfPoster(USER_ID);
+    order
+        .verify(properties)
+        .countByPostedByUserIdAndStatusInAndDeletedAtIsNull(USER_ID, Property.COUNTED_FOR_LIMIT);
+  }
+
+  @Test
+  void attributesAreBounded() {
+    java.util.Map<String, Object> tooMany = new java.util.HashMap<>();
+    for (int i = 0; i < 31; i++) {
+      tooMany.put("k" + i, i);
+    }
+    java.util.Map<String, Object> tooDeep =
+        java.util.Map.of(
+            "a", java.util.Map.of("b", java.util.Map.of("c", java.util.Map.of("d", 1))));
+    java.util.Map<String, Object> tooBig = java.util.Map.of("text", "x".repeat(4100));
+    for (var attributes : List.of(tooMany, tooDeep, tooBig)) {
+      assertProblem(
+          () -> service.create(CALLER, withAttributes(attributes)),
+          HttpStatus.BAD_REQUEST,
+          "INVALID_ATTRIBUTES");
+    }
+    service.create(
+        CALLER,
+        withAttributes(
+            java.util.Map.of("roadWidthFt", 30, "corner", true, "sides", List.of("N", "E"))));
+    verify(properties).saveAndFlush(any());
+  }
+
+  private static PropertyInput withAttributes(java.util.Map<String, Object> attributes) {
+    PropertyInput i = input();
+    return new PropertyInput(
+        i.transactionType(),
+        i.propertyType(),
+        i.title(),
+        i.description(),
+        i.citySlug(),
+        i.localitySlug(),
+        i.addressLine(),
+        i.landmark(),
+        i.pincode(),
+        i.latitude(),
+        i.longitude(),
+        i.showExactLocation(),
+        i.price(),
+        i.priceNegotiable(),
+        i.maintenanceMonthly(),
+        i.securityDeposit(),
+        i.area(),
+        i.bedrooms(),
+        i.bathrooms(),
+        i.floorNumber(),
+        i.totalFloors(),
+        i.furnishing(),
+        i.facing(),
+        i.possessionStatus(),
+        i.availableFrom(),
+        i.ownershipType(),
+        i.amenities(),
+        attributes,
+        i.version());
+  }
+
+  // ---- renew (REQ-002 rule 6)
+
+  @Test
+  void renewOfExpiredListingGoesToReviewAfterLockAndLimit() {
+    Property p = stored(PropertyStatus.EXPIRED, USER_ID);
+    service.changeStatus(CALLER, LISTING, StatusAction.RENEW);
+    assertThat(p.getStatus()).isEqualTo(PropertyStatus.PENDING_REVIEW);
+    assertThat(p.getSubmittedAt()).isEqualTo(clock.instant());
+    var order = org.mockito.Mockito.inOrder(properties);
+    order.verify(properties).lockAllOfPoster(USER_ID);
+    order
+        .verify(properties)
+        .countByPostedByUserIdAndStatusInAndDeletedAtIsNull(USER_ID, Property.COUNTED_FOR_LIMIT);
+  }
+
+  @Test
+  void renewIsBlockedByOwnerLimitAndUnverifiedBroker() {
+    Property p = stored(PropertyStatus.EXPIRED, USER_ID);
+    when(properties.countByPostedByUserIdAndStatusInAndDeletedAtIsNull(
+            USER_ID, Property.COUNTED_FOR_LIMIT))
+        .thenReturn(1L);
+    assertProblem(
+        () -> service.changeStatus(CALLER, LISTING, StatusAction.RENEW),
+        HttpStatus.CONFLICT,
+        "LISTING_LIMIT_REACHED");
+    asUser("BROKER", "PENDING");
+    assertProblem(
+        () -> service.changeStatus(CALLER, LISTING, StatusAction.RENEW),
+        HttpStatus.FORBIDDEN,
+        "BROKER_NOT_VERIFIED");
+    assertThat(p.getStatus()).isEqualTo(PropertyStatus.EXPIRED);
+  }
+
+  @Test
+  void renewOfNonExpiredListingIsInvalidTransition() {
+    stored(PropertyStatus.ACTIVE, USER_ID);
+    assertProblem(
+        () -> service.changeStatus(CALLER, LISTING, StatusAction.RENEW),
+        HttpStatus.CONFLICT,
+        "INVALID_STATUS_TRANSITION");
   }
 
   @Test

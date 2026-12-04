@@ -53,6 +53,11 @@ public class LocationService implements LocationApi {
   }
 
   @Override
+  public Optional<Integer> findListingExpiryDays(Long cityId) {
+    return cities.findById(cityId).map(City::getListingExpiryDays);
+  }
+
+  @Override
   public List<CityRef> findCitiesByIds(Collection<Long> ids) {
     if (ids == null || ids.isEmpty()) {
       return List.of();

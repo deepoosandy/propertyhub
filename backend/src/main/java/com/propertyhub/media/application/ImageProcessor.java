@@ -69,8 +69,7 @@ public class ImageProcessor {
       int orientedHeight = swapsAxes ? width : height;
 
       ImageReadParam param = reader.getDefaultReadParam();
-      // Decode no larger than needed: keep at least 2x the largest variant for quality downscaling.
-      int subsampling = Math.max(1, orientedWidth / (2 * properties.variants().large()));
+      int subsampling = subsampling(width, height, properties.variants().large());
       if (subsampling > 1) {
         param.setSourceSubsampling(subsampling, subsampling, 0, 0);
       }
@@ -79,9 +78,10 @@ public class ImageProcessor {
 
       Map<String, byte[]> variants = new LinkedHashMap<>();
       MediaProperties.Variants widths = properties.variants();
-      variants.put("thumb", encodeJpeg(scaleToWidth(oriented, widths.thumb())));
-      variants.put("card", encodeJpeg(scaleToWidth(oriented, widths.card())));
-      variants.put("large", encodeJpeg(scaleToWidth(oriented, widths.large())));
+      double aspect = (double) orientedHeight / orientedWidth;
+      variants.put("thumb", encodeJpeg(scaleToWidth(oriented, widths.thumb(), aspect)));
+      variants.put("card", encodeJpeg(scaleToWidth(oriented, widths.card(), aspect)));
+      variants.put("large", encodeJpeg(scaleToWidth(oriented, widths.large(), aspect)));
       return new ProcessedImage(format.mimeType, orientedWidth, orientedHeight, variants);
     } catch (ApiException e) {
       throw e;
@@ -91,6 +91,17 @@ public class ImageProcessor {
     } finally {
       reader.dispose();
     }
+  }
+
+  /**
+   * Decode no larger than needed: each decoded side stays at most 2x the largest variant width
+   * (quality downscaling headroom). Using the longer side bounds memory for tall or narrow images
+   * too (a 2559x19538 image decodes at 1/8, about 320x2442 px, instead of 50 megapixels).
+   */
+  static int subsampling(int width, int height, int largestVariant) {
+    int budget = 2 * largestVariant;
+    int longest = Math.max(width, height);
+    return Math.max(1, (longest + budget - 1) / budget);
   }
 
   private static ImageReader readerFor(ImageFormat format) {
@@ -176,11 +187,17 @@ public class ImageProcessor {
 
   /** Keeps the aspect ratio and never upscales; halves stepwise for smoother downscaling. */
   static BufferedImage scaleToWidth(BufferedImage source, int maxWidth) {
+    return scaleToWidth(source, maxWidth, (double) source.getHeight() / source.getWidth());
+  }
+
+  /**
+   * @param aspect height/width of the original image, so subsampled decodes keep exact proportions
+   */
+  static BufferedImage scaleToWidth(BufferedImage source, int maxWidth, double aspect) {
     if (source.getWidth() <= maxWidth) {
       return source;
     }
-    int targetHeight =
-        Math.max(1, (int) Math.round((double) source.getHeight() * maxWidth / source.getWidth()));
+    int targetHeight = Math.max(1, (int) Math.round(aspect * maxWidth));
     BufferedImage current = source;
     while (current.getWidth() / 2 >= maxWidth) {
       current =

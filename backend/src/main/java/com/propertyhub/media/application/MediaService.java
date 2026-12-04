@@ -7,8 +7,10 @@ import com.propertyhub.media.api.MediaUrls;
 import com.propertyhub.media.domain.MediaAsset;
 import com.propertyhub.media.domain.MediaAssetRepository;
 import com.propertyhub.media.domain.MediaStatus;
+import com.propertyhub.shared.security.RateLimiter;
 import com.propertyhub.shared.util.Ulid;
 import com.propertyhub.shared.web.BadRequestException;
+import com.propertyhub.shared.web.TooManyRequestsException;
 import com.propertyhub.shared.web.UnauthorizedException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,9 +25,12 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.InputStreamSource;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +41,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MediaService implements MediaApi {
 
+  public static final String RATE_LIMITED = "MEDIA_RATE_LIMITED";
+
   private static final Logger log = LoggerFactory.getLogger(MediaService.class);
 
   private final MediaAssetRepository assets;
@@ -43,7 +50,11 @@ public class MediaService implements MediaApi {
   private final StoragePort storage;
   private final IdentityApi identity;
   private final MediaProperties properties;
+  private final RateLimiter rateLimiter;
   private final Clock clock;
+
+  /** Bounds decode memory: at most this many images are processed at the same time. */
+  private final Semaphore processingSlots;
 
   public MediaService(
       MediaAssetRepository assets,
@@ -51,13 +62,16 @@ public class MediaService implements MediaApi {
       StoragePort storage,
       IdentityApi identity,
       MediaProperties properties,
+      RateLimiter rateLimiter,
       Clock clock) {
     this.assets = assets;
     this.processor = processor;
     this.storage = storage;
     this.identity = identity;
     this.properties = properties;
+    this.rateLimiter = rateLimiter;
     this.clock = clock;
+    this.processingSlots = new Semaphore(properties.maxConcurrentProcessing(), true);
   }
 
   /**
@@ -70,6 +84,12 @@ public class MediaService implements MediaApi {
             .findActiveUserId(userPublicId)
             .orElseThrow(
                 () -> new UnauthorizedException("UNAUTHORIZED", "Authentication required"));
+    RateLimiter.Decision decision =
+        rateLimiter.tryAcquire("media-upload:" + ownerId, properties.uploadRateLimit());
+    if (!decision.allowed()) {
+      throw new TooManyRequestsException(
+          RATE_LIMITED, "Too many uploads; try again later", decision.retryAfterSeconds());
+    }
     if (sizeBytes <= 0) {
       throw new BadRequestException("MEDIA_EMPTY", "The uploaded file is empty");
     }
@@ -89,7 +109,7 @@ public class MediaService implements MediaApi {
       return toRef(existing.get());
     }
 
-    ProcessedImage image = processor.process(bytes);
+    ProcessedImage image = processLimited(bytes);
     String publicId = Ulid.generate(clock.millis());
     ZonedDateTime now = ZonedDateTime.now(clock).withZoneSameInstant(ZoneOffset.UTC);
     String storageKey = "%04d/%02d/%s".formatted(now.getYear(), now.getMonthValue(), publicId);
@@ -106,7 +126,18 @@ public class MediaService implements MediaApi {
             paths.put(name, path);
           });
       asset.markProcessed(image.width(), image.height(), paths);
-      MediaAsset saved = assets.saveAndFlush(asset);
+      MediaAsset saved;
+      try {
+        saved = assets.saveAndFlush(asset);
+      } catch (DataIntegrityViolationException e) {
+        // Same bytes uploaded concurrently by this owner: UNIQUE (owner, checksum) kept the other.
+        storage.deleteAll(storageKey);
+        return assets
+            .findFirstByOwnerUserIdAndChecksumSha256AndStatus(
+                ownerId, checksum, MediaStatus.PROCESSED)
+            .map(this::toRef)
+            .orElseThrow(() -> e);
+      }
       log.info(
           "event=media_uploaded mediaId={} mime={} sizeBytes={}",
           publicId,
@@ -116,6 +147,26 @@ public class MediaService implements MediaApi {
     } catch (RuntimeException e) {
       storage.deleteAll(storageKey);
       throw e;
+    }
+  }
+
+  private ProcessedImage processLimited(byte[] bytes) {
+    boolean acquired;
+    try {
+      acquired =
+          processingSlots.tryAcquire(
+              properties.processingWaitTimeout().toMillis(), TimeUnit.MILLISECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new MediaBusyException();
+    }
+    if (!acquired) {
+      throw new MediaBusyException();
+    }
+    try {
+      return processor.process(bytes);
+    } finally {
+      processingSlots.release();
     }
   }
 

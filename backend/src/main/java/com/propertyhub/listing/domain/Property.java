@@ -20,6 +20,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -57,7 +58,7 @@ public class Property extends BaseEntity {
 
   @Enumerated(EnumType.STRING)
   @JdbcTypeCode(SqlTypes.VARCHAR)
-  @Column(name = "poster_type", nullable = false, length = 32, updatable = false)
+  @Column(name = "poster_type", nullable = false, length = 32)
   private PosterType posterType;
 
   @Enumerated(EnumType.STRING)
@@ -74,6 +75,12 @@ public class Property extends BaseEntity {
   @JdbcTypeCode(SqlTypes.VARCHAR)
   @Column(name = "status", nullable = false, length = 32)
   private PropertyStatus status;
+
+  /** ACTIVE or PAUSED while SUSPENDED (REQ-002 rule 9); null otherwise. */
+  @Enumerated(EnumType.STRING)
+  @JdbcTypeCode(SqlTypes.VARCHAR)
+  @Column(name = "status_before_suspension", length = 32)
+  private PropertyStatus statusBeforeSuspension;
 
   @Column(name = "title", nullable = false, length = 150)
   private String title;
@@ -183,12 +190,25 @@ public class Property extends BaseEntity {
   @Column(name = "deleted_at")
   private Instant deletedAt;
 
+  /** Last moderator rejection, shown to the poster; cleared on resubmit/renew. */
+  @Column(name = "rejection_reason_code", length = 50)
+  private String rejectionReasonCode;
+
+  @Column(name = "rejection_note", length = 1000)
+  private String rejectionNote;
+
+  /** When the listing last entered PENDING_REVIEW (review queue order). */
+  @Column(name = "submitted_at")
+  private Instant submittedAt;
+
   @ElementCollection
+  @BatchSize(size = 50)
   @CollectionTable(name = "property_media", joinColumns = @JoinColumn(name = "property_id"))
   @OrderBy("sortOrder")
   private List<PropertyPhoto> photos = new ArrayList<>();
 
   @ElementCollection
+  @BatchSize(size = 50)
   @CollectionTable(name = "property_amenities", joinColumns = @JoinColumn(name = "property_id"))
   @Column(name = "amenity_id", nullable = false)
   private Set<Long> amenityIds = new HashSet<>();
@@ -241,10 +261,90 @@ public class Property extends BaseEntity {
     backToReviewIfLive();
   }
 
-  /** DRAFT or REJECTED → PENDING_REVIEW; never straight to ACTIVE (REQ-002 rule 1). */
-  public void submit() {
+  /**
+   * DRAFT or REJECTED → PENDING_REVIEW; never straight to ACTIVE (REQ-002 rule 1). The poster type
+   * is re-evaluated from the poster's current roles.
+   */
+  public void submit(PosterType currentPosterType) {
     requireSubmittable();
+    posterType = currentPosterType;
     status = PropertyStatus.PENDING_REVIEW;
+    clearRejection();
+  }
+
+  /** EXPIRED → PENDING_REVIEW (REQ-002 rule 6); approval starts a new validity period. */
+  public void renew(PosterType currentPosterType) {
+    requireRenewable();
+    posterType = currentPosterType;
+    status = PropertyStatus.PENDING_REVIEW;
+    clearRejection();
+  }
+
+  /** Throws unless RENEW is allowed from the current status. */
+  public void requireRenewable() {
+    if (status != PropertyStatus.EXPIRED) {
+      throw invalidTransition(StatusAction.RENEW.name());
+    }
+  }
+
+  /** Records when the listing entered review; call after any transition to PENDING_REVIEW. */
+  public void markSubmitted(Instant now) {
+    if (status == PropertyStatus.PENDING_REVIEW) {
+      submittedAt = now;
+    }
+  }
+
+  // ------------------------------------------------------------ moderator decisions (REQ-002)
+
+  /**
+   * PENDING_REVIEW → ACTIVE: published now, live for {@code expiryDays} (null = no expiry). Clears
+   * an earlier rejection.
+   */
+  public void approve(Instant now, Integer expiryDays) {
+    requireStatus("APPROVE", status == PropertyStatus.PENDING_REVIEW);
+    status = PropertyStatus.ACTIVE;
+    publishedAt = now;
+    expiresAt = expiryDays == null ? null : now.plus(java.time.Duration.ofDays(expiryDays));
+    clearRejection();
+  }
+
+  /** PENDING_REVIEW → REJECTED; the reason is shown to the poster until they resubmit. */
+  public void reject(String reasonCode, String note) {
+    requireStatus("REJECT", status == PropertyStatus.PENDING_REVIEW);
+    status = PropertyStatus.REJECTED;
+    rejectionReasonCode = reasonCode;
+    rejectionNote = note;
+  }
+
+  /** ACTIVE/PAUSED → SUSPENDED (hidden, not editable); remembers the status for reinstate. */
+  public void suspend() {
+    requireStatus("SUSPEND", LIVE.contains(status));
+    statusBeforeSuspension = status;
+    status = PropertyStatus.SUSPENDED;
+  }
+
+  /**
+   * SUSPENDED → the status before the suspension (ACTIVE or PAUSED, REQ-002 rule 9), or EXPIRED
+   * when the validity period has run out.
+   */
+  public void reinstate(Instant now) {
+    requireStatus("REINSTATE", status == PropertyStatus.SUSPENDED);
+    boolean valid = expiresAt == null || expiresAt.isAfter(now);
+    PropertyStatus previous =
+        statusBeforeSuspension == null ? PropertyStatus.ACTIVE : statusBeforeSuspension;
+    status = valid ? previous : PropertyStatus.EXPIRED;
+    statusBeforeSuspension = null;
+  }
+
+  private void requireStatus(String action, boolean allowed) {
+    if (!allowed) {
+      throw invalidTransition(action);
+    }
+  }
+
+  private void clearRejection() {
+    rejectionReasonCode = null;
+    rejectionNote = null;
   }
 
   /** Throws unless {@link #submit()} is allowed from the current status. */
@@ -254,8 +354,14 @@ public class Property extends BaseEntity {
     }
   }
 
-  /** Poster status actions (REQ-002 rule 5). RENEW is not available yet (no expiry flow). */
+  /**
+   * Poster status actions (REQ-002 rules 5 and 6). The service runs the submit checks (broker
+   * verification, owner limit) before RENEW and then calls {@link #renew(PosterType)} directly.
+   */
   public void apply(StatusAction action) {
+    if (action == StatusAction.RENEW) {
+      throw new IllegalArgumentException("RENEW goes through renew(PosterType) via the service");
+    }
     status =
         switch (action) {
           case PAUSE -> transition(action, status == PropertyStatus.ACTIVE, PropertyStatus.PAUSED);
@@ -270,7 +376,7 @@ public class Property extends BaseEntity {
                   action,
                   LIVE.contains(status) && transactionType == TransactionType.RENT,
                   PropertyStatus.RENTED);
-          case RENEW -> throw invalidTransition(action.name());
+          case RENEW -> throw new IllegalStateException("unreachable");
         };
   }
 
@@ -393,6 +499,46 @@ public class Property extends BaseEntity {
     return postedByUserId;
   }
 
+  public String getTitle() {
+    return title;
+  }
+
+  public TransactionType getTransactionType() {
+    return transactionType;
+  }
+
+  public PropertyType getPropertyType() {
+    return propertyType;
+  }
+
+  public long getPrice() {
+    return price;
+  }
+
+  public BigDecimal getAreaValue() {
+    return areaValue;
+  }
+
+  public AreaUnit getAreaUnit() {
+    return areaUnit;
+  }
+
+  public BigDecimal getAreaSqft() {
+    return areaSqft;
+  }
+
+  public Integer getBedrooms() {
+    return bedrooms;
+  }
+
+  public Long getCityId() {
+    return cityId;
+  }
+
+  public Long getLocalityId() {
+    return localityId;
+  }
+
   public PosterType getPosterType() {
     return posterType;
   }
@@ -415,6 +561,22 @@ public class Property extends BaseEntity {
 
   public Instant getDeletedAt() {
     return deletedAt;
+  }
+
+  public String getRejectionReasonCode() {
+    return rejectionReasonCode;
+  }
+
+  public String getRejectionNote() {
+    return rejectionNote;
+  }
+
+  public PropertyStatus getStatusBeforeSuspension() {
+    return statusBeforeSuspension;
+  }
+
+  public Instant getSubmittedAt() {
+    return submittedAt;
   }
 
   /** Photos in display order (read-only). */

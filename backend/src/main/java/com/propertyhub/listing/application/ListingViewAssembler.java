@@ -2,14 +2,14 @@ package com.propertyhub.listing.application;
 
 import com.propertyhub.identity.api.IdentityApi;
 import com.propertyhub.identity.api.UserRef;
+import com.propertyhub.listing.api.ListingSummaryViews.AreaView;
+import com.propertyhub.listing.api.ListingSummaryViews.CityView;
+import com.propertyhub.listing.api.ListingSummaryViews.LocalityView;
+import com.propertyhub.listing.api.ListingSummaryViews.PropertySummaryView;
 import com.propertyhub.listing.application.ListingViews.AmenityView;
-import com.propertyhub.listing.application.ListingViews.AreaView;
-import com.propertyhub.listing.application.ListingViews.CityView;
 import com.propertyhub.listing.application.ListingViews.ImageView;
-import com.propertyhub.listing.application.ListingViews.LocalityView;
 import com.propertyhub.listing.application.ListingViews.PosterView;
 import com.propertyhub.listing.application.ListingViews.PropertyDetailView;
-import com.propertyhub.listing.application.ListingViews.PropertySummaryView;
 import com.propertyhub.listing.application.ListingViews.UrlsView;
 import com.propertyhub.listing.domain.Amenity;
 import com.propertyhub.listing.domain.AmenityRepository;
@@ -132,16 +132,19 @@ class ListingViewAssembler {
             .toList(),
         details,
         posterView(p.getPosterType(), poster),
+        fullDetails ? p.getRejectionReasonCode() : null,
+        fullDetails ? p.getRejectionNote() : null,
         p.getExpiresAt(),
         p.getVersion());
   }
 
+  /** Scalar columns only (no amenity collection); photos are batch-fetched for the cover. */
   List<PropertySummaryView> summaries(List<Property> list) {
     Map<Long, CityRef> cities =
-        location.findCitiesByIds(distinct(list, p -> p.content().cityId())).stream()
+        location.findCitiesByIds(distinct(list, Property::getCityId)).stream()
             .collect(Collectors.toMap(CityRef::id, Function.identity()));
     Map<Long, LocalityRef> localities =
-        location.findLocalitiesByIds(distinct(list, p -> p.content().localityId())).stream()
+        location.findLocalitiesByIds(distinct(list, Property::getLocalityId)).stream()
             .collect(Collectors.toMap(LocalityRef::id, Function.identity()));
     Map<Long, MediaAssetRef> covers =
         assets(
@@ -152,30 +155,29 @@ class ListingViewAssembler {
                 .distinct()
                 .toList());
     return list.stream()
-        .map(p -> {
-          ListingContent c = p.content();
-          return new PropertySummaryView(
-              p.getPublicId(),
-              p.getSlug(),
-              c.title(),
-              c.transactionType(),
-              c.propertyType(),
-              p.getStatus(),
-              p.pricing().price(),
-              area(c),
-              c.bedrooms(),
-              cityView(cities.get(c.cityId())),
-              localityView(c.localityId() == null ? null : localities.get(c.localityId())),
-              coverUrl(p.getPhotos(), covers),
-              p.getPosterType(),
-              p.isFeatured(),
-              p.getPublishedAt());
-        })
+        .map(p ->
+            new PropertySummaryView(
+                p.getPublicId(),
+                p.getSlug(),
+                p.getTitle(),
+                p.getTransactionType().name(),
+                p.getPropertyType().name(),
+                p.getStatus().name(),
+                p.getPrice(),
+                new AreaView(p.getAreaValue(), p.getAreaUnit().name(), p.getAreaSqft()),
+                p.getBedrooms(),
+                cityView(cities.get(p.getCityId())),
+                localityView(p.getLocalityId() == null ? null : localities.get(p.getLocalityId())),
+                coverUrl(p.getPhotos(), covers),
+                p.getPosterType().name(),
+                p.isFeatured(),
+                p.getPublishedAt(),
+                p.getVersion()))
         .toList();
   }
 
   private static AreaView area(ListingContent c) {
-    return new AreaView(c.areaValue(), c.areaUnit(), c.areaSqft());
+    return new AreaView(c.areaValue(), c.areaUnit().name(), c.areaSqft());
   }
 
   private static CityView cityView(CityRef c) {

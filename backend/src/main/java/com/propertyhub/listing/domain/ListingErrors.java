@@ -18,6 +18,8 @@ public final class ListingErrors {
   public static final String MEDIA_NOT_OWNED = "MEDIA_NOT_OWNED";
   public static final String DUPLICATE_MEDIA = "DUPLICATE_MEDIA";
   public static final String MULTIPLE_COVERS = "MULTIPLE_COVERS";
+  public static final String INVALID_ATTRIBUTES = "INVALID_ATTRIBUTES";
+  public static final String SELF_MODERATION_NOT_ALLOWED = "SELF_MODERATION_NOT_ALLOWED";
 
   private ListingErrors() {}
 }

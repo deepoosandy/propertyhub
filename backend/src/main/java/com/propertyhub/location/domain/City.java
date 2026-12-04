@@ -42,6 +42,10 @@ public class City {
   @Column(name = "biswa_in_sqft", precision = 12, scale = 2)
   private BigDecimal biswaInSqft;
 
+  /** Days an approved listing stays live (REQ-002 rule 5); null = no expiry. */
+  @Column(name = "listing_expiry_days")
+  private Integer listingExpiryDays;
+
   protected City() {}
 
   public Long getId() {
@@ -78,6 +82,10 @@ public class City {
 
   public BigDecimal getBiswaInSqft() {
     return biswaInSqft;
+  }
+
+  public Integer getListingExpiryDays() {
+    return listingExpiryDays;
   }
 
   public void activate() {

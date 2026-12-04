@@ -52,7 +52,7 @@ class PropertyTest {
     Property p = Property.draft(7L, PosterType.OWNER, content(tx), PRICING, "slug");
     switch (status) {
       case DRAFT -> {}
-      case PENDING_REVIEW -> p.submit();
+      case PENDING_REVIEW -> p.submit(PosterType.OWNER);
       default -> TestStatus.force(p, status);
     }
     return p;
@@ -70,14 +70,14 @@ class PropertyTest {
   void newListingIsDraftAndSubmitGoesToReviewNeverActive() {
     Property p = Property.draft(7L, PosterType.OWNER, content(TransactionType.SALE), PRICING, "s");
     assertThat(p.getStatus()).isEqualTo(PropertyStatus.DRAFT);
-    p.submit();
+    p.submit(PosterType.OWNER);
     assertThat(p.getStatus()).isEqualTo(PropertyStatus.PENDING_REVIEW);
   }
 
   @Test
   void rejectedCanBeResubmitted() {
     Property p = inStatus(PropertyStatus.REJECTED, TransactionType.SALE);
-    p.submit();
+    p.submit(PosterType.OWNER);
     assertThat(p.getStatus()).isEqualTo(PropertyStatus.PENDING_REVIEW);
   }
 
@@ -88,7 +88,7 @@ class PropertyTest {
       mode = EnumSource.Mode.EXCLUDE)
   void submitFromOtherStatusesIsInvalid(PropertyStatus status) {
     Property p = inStatus(status, TransactionType.SALE);
-    assertThatThrownBy(p::submit)
+    assertThatThrownBy(() -> p.submit(PosterType.OWNER))
         .isInstanceOfSatisfying(
             ConflictException.class,
             e -> assertThat(e.getCode()).isEqualTo("INVALID_STATUS_TRANSITION"));
@@ -210,13 +210,17 @@ class PropertyTest {
   @EnumSource(PropertyStatus.class)
   void everyOtherTransitionIsInvalid(PropertyStatus status) {
     for (StatusAction action : StatusAction.values()) {
+      if (action == StatusAction.RENEW) {
+        continue; // service path only, see renewIsNotAPlainStatusAction
+      }
       Property p = inStatus(status, TransactionType.SALE);
       boolean allowed =
           switch (action) {
             case PAUSE -> status == PropertyStatus.ACTIVE;
             case RESUME -> status == PropertyStatus.PAUSED;
             case MARK_SOLD -> status == PropertyStatus.ACTIVE || status == PropertyStatus.PAUSED;
-            case MARK_RENTED, RENEW -> false;
+            case MARK_RENTED -> false;
+            case RENEW -> throw new IllegalStateException("skipped");
           };
       if (allowed) {
         p.apply(action);
@@ -229,6 +233,15 @@ class PropertyTest {
         assertThat(p.getStatus()).isEqualTo(status);
       }
     }
+  }
+
+  @ParameterizedTest
+  @EnumSource(PropertyStatus.class)
+  void renewIsNotAPlainStatusAction(PropertyStatus status) {
+    Property p = inStatus(status, TransactionType.SALE);
+    assertThatThrownBy(() -> p.apply(StatusAction.RENEW))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(p.getStatus()).isEqualTo(status);
   }
 
   @Test
@@ -256,5 +269,15 @@ class PropertyTest {
     Change(UnaryOperator<ListingContentBuilder> op) {
       this.op = op;
     }
+  }
+
+  @Test
+  void reinstateOfLegacySuspensionWithoutStoredStatusGoesLive() {
+    // rows suspended before V202612042330 have no status_before_suspension
+    Property p = inStatus(PropertyStatus.SUSPENDED, TransactionType.SALE);
+    assertThat(p.getStatusBeforeSuspension()).isNull();
+    p.reinstate(Instant.now());
+    assertThat(p.getStatus()).isEqualTo(PropertyStatus.ACTIVE);
+    assertThat(p.getStatusBeforeSuspension()).isNull();
   }
 }

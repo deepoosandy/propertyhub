@@ -1,8 +1,8 @@
 package com.propertyhub.listing.web;
 
+import com.propertyhub.listing.api.ListingSummaryViews.PropertySummaryView;
 import com.propertyhub.listing.application.ListingService;
 import com.propertyhub.listing.application.ListingViews.PropertyDetailView;
-import com.propertyhub.listing.application.ListingViews.PropertySummaryView;
 import com.propertyhub.listing.application.PropertyInput;
 import com.propertyhub.listing.domain.PropertyStatus;
 import com.propertyhub.shared.security.CurrentUser;

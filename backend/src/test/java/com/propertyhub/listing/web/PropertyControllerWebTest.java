@@ -15,13 +15,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.propertyhub.listing.api.ListingSummaryViews.AreaView;
+import com.propertyhub.listing.api.ListingSummaryViews.CityView;
+import com.propertyhub.listing.api.ListingSummaryViews.PropertySummaryView;
 import com.propertyhub.listing.application.ListingService;
-import com.propertyhub.listing.application.ListingViews.AreaView;
-import com.propertyhub.listing.application.ListingViews.CityView;
 import com.propertyhub.listing.application.ListingViews.PosterView;
 import com.propertyhub.listing.application.ListingViews.PropertyDetailView;
-import com.propertyhub.listing.application.ListingViews.PropertySummaryView;
-import com.propertyhub.listing.domain.AreaUnit;
 import com.propertyhub.listing.domain.PosterType;
 import com.propertyhub.listing.domain.PropertyStatus;
 import com.propertyhub.listing.domain.PropertyType;
@@ -73,7 +72,7 @@ class PropertyControllerWebTest {
           PropertyType.APARTMENT,
           PropertyStatus.DRAFT,
           5_000_000L,
-          new AreaView(new BigDecimal("1200.00"), AreaUnit.SQFT, new BigDecimal("1200.00")),
+          new AreaView(new BigDecimal("1200.00"), "SQFT", new BigDecimal("1200.00")),
           2,
           new CityView("C1", "Lucknow", "lucknow", "Uttar Pradesh"),
           null,
@@ -86,6 +85,8 @@ class PropertyControllerWebTest {
           List.of(),
           null,
           new PosterView("Asha", PosterType.OWNER, null, null),
+          null,
+          null,
           null,
           0);
 
@@ -238,6 +239,16 @@ class PropertyControllerWebTest {
   }
 
   @Test
+  void optimisticLockFailureAtFlushIsVersionConflict() throws Exception {
+    when(listings.update(eq("01USER"), eq(ID), any()))
+        .thenThrow(
+            new org.springframework.orm.ObjectOptimisticLockingFailureException("Property", 1L));
+    mvc.perform(json(put(BASE), BODY).with(as("USER")))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("VERSION_CONFLICT"));
+  }
+
+  @Test
   void conflictsAreReported() throws Exception {
     when(listings.submit("01USER", ID))
         .thenThrow(new ConflictException("LISTING_LIMIT_REACHED", "limit"));
@@ -265,21 +276,8 @@ class PropertyControllerWebTest {
   void myListingsArePagedUpToFifty() throws Exception {
     PropertySummaryView summary =
         new PropertySummaryView(
-            ID,
-            "s",
-            "t",
-            TransactionType.RENT,
-            PropertyType.SHOP,
-            PropertyStatus.ACTIVE,
-            15000L,
-            null,
-            null,
-            null,
-            null,
-            null,
-            PosterType.BROKER,
-            true,
-            null);
+            ID, "s", "t", "RENT", "SHOP", "ACTIVE", 15000L, null, null, null, null, null, "BROKER",
+            true, null, 3);
     when(listings.myListings("01USER", PropertyStatus.ACTIVE, 1, 50))
         .thenReturn(new PageResponse<>(List.of(summary), 1, 50, 51, 2));
 

@@ -9,23 +9,28 @@ Verdicts: QA = PASS / FAIL / NOT VERIFIED / not run · Review = APPROVE / CHANGE
 
 Plan agreed 2026-12-04: finish milestone 4 (property APIs), then milestone 6 (Broker CRM). Moderation approve/reject and broker verification are pulled forward from milestone 7 because REQ-002 makes listings and brokers unusable without them.
 
+**Now (2026-12-04):** nothing running; all work pushed on `feature/property-apis`. Next to assign: T-009.
+
 | ID | Task | Milestone | Agent | State | Started | Notes |
 |---|---|---|---|---|---|---|
-| T-004 | Listing CRUD + lifecycle: create/edit/submit, photos, amenities, my listings | 4 | backend-developer → qa-tester, code-reviewer | IN REVIEW | 2026-12-04 | Built; orchestrator re-run 314 backend tests (0 skipped) incl. 70 QA media tests |
-| T-015 | Media fixes from T-005: decode memory guard (max(w,h) subsampling, concurrency limit), per-user upload rate limit (429 `MEDIA_RATE_LIMITED`, contract), one over-size code, `MEDIA_EMPTY` assert, unused statuses/cleanup follow-up, seed row alias | 4 | backend-developer | PLANNED | | Starts after T-004 review. Also: global 409 for optimistic-lock conflicts (now 500). From QA: case-sensitive enum CHECKs + UNIQUE (owner_user_id, checksum_sha256) via NEW migration; PNG/WebP orientation (low). First copy QA tests from the worktree |
-| T-008 | Moderation (minimal): review queue, approve/reject listings, verify brokers + audit (`moderation_actions`) | 4 (from 7) | database-architect → backend-developer | PLANNED | | Needed so listings can go live and brokers can post |
 | T-009 | Public search + property details + contact reveal + shortlist + `/amenities` | 4 | backend-developer | PLANNED | | FULLTEXT, filters, area normalisation |
-| T-010 | Web: marketplace, post-property wizard, my listings, admin moderation on the real API | 5 | frontend-developer | PLANNED | | After T-004/T-008/T-009; keep MSW mocks in sync |
+| T-010 | Web: marketplace, post-property wizard, my listings, admin moderation on the real API | 5 | frontend-developer | PLANNED | | After T-009; keep MSW mocks in sync; also fix hardcoded "e.g. Gomti Nagar" placeholder on Home |
 | T-011 | Enquiries: `POST /properties/{id}/enquiries`, received/sent lists, enquiry → lead upsert | 6 | database-architect → backend-developer | PLANNED | | Rules from architecture.md §3.4 + database-design crm: one lead per (poster, buyer phone); same phone + property max once per 24 h |
 | T-012 | CRM backend: leads pipeline, activities, follow-ups, site visits, dashboard | 6 | backend-developer | PLANNED | | Contract `/crm/*` |
 | T-013 | Notifications (minimal): outbox, SMS/email adapters, new-enquiry alert, follow-up reminders | 6 | backend-developer | PLANNED | | |
 | T-014 | `/crm` web area: design + build (leads, pipeline, follow-ups, visits, dashboard) | 6 | frontend-developer | PLANNED | | Mockup `mockups/web/crm-leads.dc.html` |
+| T-017 | Orphan-media cleanup job (statuses UPLOADED/FAILED/ORPHANED reserved, only PROCESSED written); optional PNG/WebP orientation | 4 | backend-developer | PLANNED | | From T-015 items 12, 15 + re-review: before prod, check/remove duplicate (owner, checksum) rows before V202612042100 applies; dedup lookup must ignore status once FAILED/ORPHANED are written; document that rejected uploads count toward the rate limit |
 | T-007 | JSON snapshot tests, then drop `spring.jackson.use-jackson2-defaults` | 3 | backend-developer | PLANNED | | Low priority |
 
 ## Recent (last 15)
 
 | ID | Task | Agent | State | Finished | QA | Review | Outcome |
 |---|---|---|---|---|---|---|---|
+| T-016 | Flaky web test `LoginPage.test.tsx` (enquire while signed in) | orchestrator (inline) | DONE | 2026-12-04 | 16/16 web runs green after fix | not run | Root cause: MSW mock accepted only the latest access token, so a refresh/login response race signed the app out; mock now keeps all session tokens like real JWTs |
+| T-018 | Moderation follow-ups (no self-moderation, reinstate restores status, ADMIN_PHONES check, clean listing.api, decision version, RENEW guard, no DRAFT queue, expiry skips deleted) | backend-developer | DONE | 2026-12-04 | PASS (orchestrator re-run 490, 0 skipped) | APPROVE (3 nits fixed by orchestrator) | REQ-002 rules 8–9; migration V202612042330 |
+| T-008 | Moderation: review queue, approve/reject/suspend/reinstate, broker verification, audit, 90-day expiry job, RENEW | backend-developer | DONE | 2026-12-04 | PASS (+10 tests) | APPROVE (minors → T-018) | REQ-002 rules 1–9 enforced |
+| T-015 | Media fixes from T-005 review + QA | backend-developer | DONE | 2026-12-04 | PASS (orchestrator re-run 384, 0 skipped) | APPROVE (2 minor + 1 nit → T-017) | Memory guard, rate limit, strict CHECKs, UNIQUE dedup |
+| T-004 | Listing CRUD + lifecycle (create/edit/submit, photos, amenities, my listings) | backend-developer | DONE | 2026-12-04 | PASS (+55 tests) | APPROVE after fix round | REQ-002 rules 1–4 enforced |
 | T-005 | QA + code review of T-001/T-002 (media upload, schema) | qa-tester, code-reviewer | DONE | 2026-12-04 | PASS (70 tests added, merged) | CHANGES REQUESTED → T-015 | 2 major (decode memory, upload rate limit) |
 | T-006 | Upgrade backend to Spring Boot 4.2.0 (ADR-013) | backend-developer | DONE | 2026-12-04 | PASS (orchestrator re-run: 142 tests, 0 skipped; app starts) | APPROVE (2 doc fixes applied, 2 nits → T-007) | No API/schema change |
 | T-003 | Agent team: orchestrator, code reviewer, skills, rules, work board | orchestrator (inline) | DONE | 2026-12-04 | n/a | not run | Agents, skills and rules in `.claude/`; this board created |

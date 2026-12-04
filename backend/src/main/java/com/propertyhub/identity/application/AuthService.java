@@ -44,6 +44,7 @@ public class AuthService {
   private final RefreshTokenService refreshTokens;
   private final AccessTokenIssuer accessTokens;
   private final ProfileService profiles;
+  private final AdminBootstrap adminBootstrap;
   private final IdentityProperties.Otp otpSettings;
   private final Optional<DevOtpCode> devOtpCode;
   private final Clock clock;
@@ -57,6 +58,7 @@ public class AuthService {
       RefreshTokenService refreshTokens,
       AccessTokenIssuer accessTokens,
       ProfileService profiles,
+      AdminBootstrap adminBootstrap,
       IdentityProperties properties,
       ObjectProvider<DevOtpCode> devOtpCode,
       Clock clock) {
@@ -68,6 +70,7 @@ public class AuthService {
     this.refreshTokens = refreshTokens;
     this.accessTokens = accessTokens;
     this.profiles = profiles;
+    this.adminBootstrap = adminBootstrap;
     this.otpSettings = properties.otp();
     this.devOtpCode = Optional.ofNullable(devOtpCode.getIfAvailable());
     this.clock = clock;
@@ -144,6 +147,7 @@ public class AuthService {
       throw new ForbiddenException(ACCOUNT_BLOCKED, "Account is not active");
     }
     user.recordLogin(now);
+    adminBootstrap.apply(user);
     users.flush();
 
     ClientType effectiveClient = client == null ? ClientType.WEB : client;

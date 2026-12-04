@@ -43,7 +43,14 @@ class MediaServiceTest {
   private final IdentityApi identity = mock(IdentityApi.class);
   private final Clock clock = Clock.fixed(Instant.parse("2026-12-04T10:00:00Z"), ZoneOffset.UTC);
   private final MediaService service =
-      new MediaService(assets, processor, storage, identity, MediaTestProperties.defaults(), clock);
+      new MediaService(
+          assets,
+          processor,
+          storage,
+          identity,
+          MediaTestProperties.defaults(),
+          new com.propertyhub.shared.security.InMemoryRateLimiter(clock),
+          clock);
 
   @BeforeEach
   void knownUser() {

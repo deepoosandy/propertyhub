@@ -512,6 +512,7 @@ export interface paths {
                         "application/json": components["schemas"]["PropertyDetail"];
                     };
                 };
+                /** @description Validation failed or INVALID_ATTRIBUTES */
                 400: components["responses"]["BadRequest"];
                 /** @description BROKER_NOT_VERIFIED */
                 403: components["responses"]["Forbidden"];
@@ -583,7 +584,7 @@ export interface paths {
                         "application/json": components["schemas"]["PropertyDetail"];
                     };
                 };
-                /** @description Validation failed or VERSION_REQUIRED */
+                /** @description Validation failed, VERSION_REQUIRED or INVALID_ATTRIBUTES */
                 400: components["responses"]["BadRequest"];
                 403: components["responses"]["Forbidden"];
                 /** @description LISTING_NOT_FOUND (also for listings of other users) */
@@ -705,9 +706,11 @@ export interface paths {
                         "application/json": components["schemas"]["PropertyDetail"];
                     };
                 };
+                /** @description BROKER_NOT_VERIFIED (RENEW) */
+                403: components["responses"]["Forbidden"];
                 /** @description LISTING_NOT_FOUND (also for listings of other users) */
                 404: components["responses"]["NotFound"];
-                /** @description INVALID_STATUS_TRANSITION (RENEW is not available yet) */
+                /** @description INVALID_STATUS_TRANSITION, LISTING_LIMIT_REACHED (RENEW: EXPIRED → PENDING_REVIEW with the submit checks; approval starts a new validity period) */
                 409: components["responses"]["Conflict"];
                 422: components["responses"]["BusinessRule"];
             };
@@ -901,7 +904,7 @@ export interface paths {
                     };
                 };
                 401: components["responses"]["Unauthorized"];
-                /** @description Over 10 MB or over 50 megapixels (MEDIA_TOO_LARGE); PAYLOAD_TOO_LARGE when the multipart limit rejects the request before it reaches the endpoint */
+                /** @description Over 10 MB or over 50 megapixels (MEDIA_TOO_LARGE), also when the multipart limit rejects the request before it reaches the endpoint */
                 413: {
                     headers: {
                         [name: string]: unknown;
@@ -919,6 +922,10 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
+                /** @description MEDIA_RATE_LIMITED: per-user upload limit (default 30 per hour); see Retry-After */
+                429: components["responses"]["TooManyRequests"];
+                /** @description MEDIA_BUSY: all image-processing slots stayed busy; safe to retry */
+                503: components["responses"]["ServiceUnavailable"];
             };
         };
         delete?: never;
@@ -1805,11 +1812,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Review queue (PENDING_REVIEW by default) */
+        /** Review queue (PENDING_REVIEW by default, oldest submitted first; status DRAFT → 400). MODERATOR or ADMIN. */
         get: {
             parameters: {
                 query?: {
                     status?: components["schemas"]["PropertyStatus"];
+                    /** @description City slug; unknown city gives an empty page */
                     city?: string;
                     page?: components["parameters"]["Page"];
                     size?: components["parameters"]["Size"];
@@ -1829,6 +1837,9 @@ export interface paths {
                         "application/json": components["schemas"]["PropertySummaryPage"];
                     };
                 };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
             };
         };
         put?: never;
@@ -1848,7 +1859,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve, reject, suspend or reinstate a listing */
+        /**
+         * Approve, reject, suspend or reinstate a listing (MODERATOR or ADMIN)
+         * @description APPROVE: PENDING_REVIEW → ACTIVE (published now, expires after the city's listing_expiry_days).
+         *     REJECT: PENDING_REVIEW → REJECTED (reasonCode required; poster sees rejectionReason/rejectionNote).
+         *     SUSPEND: ACTIVE/PAUSED → SUSPENDED (reasonCode required).
+         *     REINSTATE: SUSPENDED → the status before the suspension (ACTIVE or PAUSED), or EXPIRED when expiresAt has passed. VERIFY is not applicable.
+         *     A moderator/admin cannot decide on a listing they posted (403 SELF_MODERATION_NOT_ALLOWED).
+         *     Optional `version`: when it differs from the listing's current version → 409 VERSION_CONFLICT.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -1864,13 +1883,22 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Applied */
+                /** @description Applied (empty body) */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
+                /** @description VALIDATION_FAILED, REASON_CODE_REQUIRED, INVALID_REASON_CODE, ACTION_NOT_APPLICABLE */
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                /** @description FORBIDDEN, SELF_MODERATION_NOT_ALLOWED */
+                403: components["responses"]["Forbidden"];
+                /** @description LISTING_NOT_FOUND */
+                404: components["responses"]["NotFound"];
+                /** @description INVALID_STATUS_TRANSITION, VERSION_CONFLICT */
+                409: components["responses"]["Conflict"];
             };
         };
         delete?: never;
@@ -1888,7 +1916,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Verify or reject a broker profile */
+        /**
+         * Verify or reject a broker profile (ADMIN only; publicId is the broker's user id)
+         * @description VERIFY → VERIFIED (+ verifiedAt). REJECT → REJECTED (reasonCode required, free text up to 50 chars; also revokes a verification). Other actions → 400 ACTION_NOT_APPLICABLE. An admin cannot decide on their own broker profile (403 SELF_MODERATION_NOT_ALLOWED). `version` is ignored here.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -1904,13 +1935,22 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Applied */
+                /** @description Applied (empty body) */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
+                /** @description VALIDATION_FAILED, REASON_CODE_REQUIRED, ACTION_NOT_APPLICABLE */
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                /** @description FORBIDDEN, SELF_MODERATION_NOT_ALLOWED */
+                403: components["responses"]["Forbidden"];
+                /** @description BROKER_PROFILE_NOT_FOUND */
+                404: components["responses"]["NotFound"];
+                /** @description INVALID_STATUS_TRANSITION (already VERIFIED / REJECTED) */
+                409: components["responses"]["Conflict"];
             };
         };
         delete?: never;
@@ -2400,6 +2440,7 @@ export interface components {
             /** @enum {string} */
             ownershipType?: "FREEHOLD" | "LEASEHOLD" | "POWER_OF_ATTORNEY" | "CO_OPERATIVE";
             amenities?: string[];
+            /** @description Type-specific extras. At most 30 keys, nesting depth 3 (this object is level 1) and 4 KB as JSON, else 400 INVALID_ATTRIBUTES. */
             attributes?: {
                 [key: string]: unknown;
             };
@@ -2427,6 +2468,8 @@ export interface components {
             isShortlisted?: boolean;
             /** Format: date-time */
             publishedAt?: string;
+            /** @description Optimistic-lock version (send it back as ModerationDecision.version) */
+            version?: number;
         };
         PropertySummaryPage: components["schemas"]["PageMeta"] & {
             items?: components["schemas"]["PropertySummary"][];
@@ -2442,8 +2485,10 @@ export interface components {
                 brokerVerified?: boolean;
                 agencyName?: string;
             };
-            /** @description Visible to poster only */
+            /** @description Rejection reasonCode (see ModerationDecision). Poster and staff only, while REJECTED */
             rejectionReason?: string;
+            /** @description Moderator note of the rejection. Poster and staff only, while REJECTED */
+            rejectionNote?: string;
             /** Format: date-time */
             expiresAt?: string;
             version?: number;
@@ -2619,8 +2664,16 @@ export interface components {
         ModerationDecision: {
             /** @enum {string} */
             action: "APPROVE" | "REJECT" | "SUSPEND" | "REINSTATE" | "VERIFY";
+            /**
+             * @description Listing REJECT/SUSPEND (required) and APPROVE/REINSTATE (optional): one of the configured
+             *     codes (app.moderation.rejection-reasons, provisional): INCOMPLETE_DETAILS, POOR_PHOTOS,
+             *     DUPLICATE_LISTING, MISLEADING_PRICE, WRONG_LOCATION, PROHIBITED_CONTENT, OTHER.
+             *     Broker REJECT: required, free text.
+             */
             reasonCode?: string;
             note?: string;
+            /** @description Optional expected listing version (PropertySummary/PropertyDetail.version); stale → 409 VERSION_CONFLICT. Ignored for broker verification */
+            version?: number;
         };
     };
     responses: {
