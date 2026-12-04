@@ -114,6 +114,36 @@ app:
       # Moves ACTIVE listings past expires_at to EXPIRED (REQ-002 rule 5). "-" disables it.
       cron: ${LISTING_EXPIRY_CRON:0 7 * * * *}
       batch-size: 500
+  notification:
+    dispatcher:
+      # Delivers due PENDING outbox rows (SMS, scheduled in-app). "-" disables it.
+      cron: ${NOTIFICATION_DISPATCH_CRON:*/15 * * * * *}
+      batch-size: 50
+      # Failed SMS: retry after initial-backoff, doubling, capped at max-backoff; FAILED after max-attempts.
+      max-attempts: 5
+      initial-backoff: 1m
+      max-backoff: 1h
+    # REQ-004 template catalogue. title/body: in-app text, {key} = payload value (rendered on read).
+    # msg91-template-id: DLT-approved MSG91 flow id for SMS (payload keys = flow variables);
+    # empty until registered (SMS rows then fail with SMS_TEMPLATE_NOT_CONFIGURED outside local/test).
+    # Texts are provisional until the product owner approves the SMS/DLT wording.
+    templates:
+      ENQUIRY_RECEIVED:
+        title: "New enquiry"
+        body: "{buyerName} enquired about {propertyTitle}"
+        msg91-template-id: ${MSG91_TEMPLATE_ENQUIRY_RECEIVED:}
+      ENQUIRY_CONFIRMATION:
+        title: "Enquiry sent"
+        body: "Your enquiry about {propertyTitle} was sent to the poster"
+        msg91-template-id: ${MSG91_TEMPLATE_ENQUIRY_CONFIRMATION:}
+      FOLLOW_UP_DUE:
+        title: "Follow-up due"
+        body: "Follow up with {leadName}: {note}"
+        msg91-template-id: ${MSG91_TEMPLATE_FOLLOW_UP_DUE:}
+      DAILY_SUMMARY:
+        title: "Today's plan"
+        body: "{followUps} follow-ups and {siteVisits} site visits today"
+        msg91-template-id: ${MSG91_TEMPLATE_DAILY_SUMMARY:}
   moderation:
     # Provisional rejection/suspension reason codes (REQ-002); clients show their own labels.
     rejection-reasons:

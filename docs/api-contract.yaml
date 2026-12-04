@@ -32,6 +32,7 @@ tags:
   - name: Shortlist
   - name: Enquiries
   - name: CRM
+  - name: Notifications
   - name: Subscriptions
   - name: Reports
   - name: Admin
@@ -530,6 +531,54 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/EnquiryPage' }
+
+  # ---------------------------------------------------------------- Notifications (REQ-004, in-app bell)
+  /me/notifications:
+    get:
+      tags: [Notifications]
+      summary: My in-app notifications, newest first
+      parameters:
+        - name: unreadOnly
+          in: query
+          schema: { type: boolean, default: false }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Notifications
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /me/notifications/unread-count:
+    get:
+      tags: [Notifications]
+      summary: Number of my unread in-app notifications (bell badge)
+      responses:
+        '200':
+          description: Unread count
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationUnreadCount' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /me/notifications/{publicId}/read:
+    post:
+      tags: [Notifications]
+      summary: Mark one of my notifications as read (idempotent)
+      parameters: [{ $ref: '#/components/parameters/PublicId' }]
+      responses:
+        '204': { description: Marked read }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound', description: "NOTIFICATION_NOT_FOUND: unknown id or another user's notification" }
+  /me/notifications/read-all:
+    post:
+      tags: [Notifications]
+      summary: Mark all my notifications as read
+      responses:
+        '204': { description: All marked read }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   # ---------------------------------------------------------------- CRM (role BROKER + plan entitlement)
   /crm/leads:
@@ -1342,6 +1391,32 @@ components:
         - type: object
           properties:
             items: { type: array, items: { $ref: '#/components/schemas/Enquiry' } }
+
+    # ---- notifications
+    Notification:
+      type: object
+      required: [id, type, title, read, createdAt]
+      properties:
+        id: { type: string }
+        type:
+          type: string
+          description: Template code, e.g. ENQUIRY_RECEIVED, ENQUIRY_CONFIRMATION, FOLLOW_UP_DUE, DAILY_SUMMARY (more may be added; show unknown types generically)
+        title: { type: string }
+        body: { type: string }
+        read: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        readAt: { type: string, format: date-time }
+    NotificationPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Notification' } }
+    NotificationUnreadCount:
+      type: object
+      required: [count]
+      properties:
+        count: { type: integer, format: int64 }
     LeadRequirement:
       type: object
       properties:
