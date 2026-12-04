@@ -3,6 +3,7 @@ import type { AdminCity } from '@/shared/api/types'
 import { errorMessage } from '@/shared/lib/errors'
 import { useDocumentTitle } from '@/shared/lib/useDocumentTitle'
 import { Badge, cx, EmptyState, ErrorState, Input, Skeleton, Switch } from '@/shared/ui'
+import { AdminNav } from './AdminNav'
 import { useAdminCities, useAdminLocalities, useToggleCity, useToggleLocality } from './api'
 
 function LoadingRows() {
@@ -82,7 +83,8 @@ export function AdminCitiesPage() {
   const selectedCity = cities.data?.find((c) => c.slug === selected)
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8">
+    <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6">
+      <AdminNav />
       <h1 className="text-display font-bold text-ink-900">Cities &amp; localities</h1>
       <div className="grid gap-6 md:grid-cols-2">
         <section aria-labelledby="cities-heading" className="flex flex-col gap-3">

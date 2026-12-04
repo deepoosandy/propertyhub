@@ -1,22 +1,22 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { FormProvider, useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useCities, useLocalities } from '@/features/locations'
-import { ApiError } from '@/shared/api/http'
 import type { PropertyDetail, PropertyType } from '@/shared/api/types'
 import { errorMessage } from '@/shared/lib/errors'
 import { formatArea, formatHeadline, formatPrice, PROPERTY_TYPE_LABEL } from '@/shared/lib/format'
 import { useDocumentTitle } from '@/shared/lib/useDocumentTitle'
 import { Button, cx, EmptyState, ErrorState, Skeleton } from '@/shared/ui'
 import { useProperty } from '../api'
+import { RejectionNotice } from '../mine/RejectionNotice'
 import { LISTING_ERRORS, listingApi } from './api'
 import { BasicsStep, DescribeStep, DetailsStep, PriceStep } from './FormSteps'
 import { PhotosStep, type Photo } from './PhotosStep'
 import { EMPTY_FORM, fromDetail, postSchema, STEPS, toInput, type PostForm } from './schema'
 
 const DRAFT_KEY = 'ph.postProperty.form'
-const SAVE_ERRORS = { ...LISTING_ERRORS, CONFLICT: 'This listing was changed elsewhere. Reload the page and try again.' }
 const PHOTOS_STEP = STEPS.findIndex((s) => s.key === 'photos')
 const REVIEW_STEP = STEPS.findIndex((s) => s.key === 'review')
 
@@ -29,10 +29,7 @@ function loadLocal(): PostForm {
   }
 }
 
-function saveError(e: unknown): string {
-  if (e instanceof ApiError && e.status === 409) return SAVE_ERRORS.CONFLICT
-  return errorMessage(e, SAVE_ERRORS)
-}
+const saveError = (e: unknown): string => errorMessage(e, LISTING_ERRORS)
 
 export function PostPropertyPage() {
   const { id } = useParams()
@@ -51,6 +48,7 @@ export function PostPropertyPage() {
 
 function Wizard({ existing }: { existing?: PropertyDetail }) {
   const navigate = useNavigate()
+  const qc = useQueryClient()
   const editing = !!existing
   useDocumentTitle(editing ? 'Edit listing' : 'Post property')
 
@@ -130,12 +128,16 @@ function Wizard({ existing }: { existing?: PropertyDetail }) {
   const submit = () =>
     run(async () => {
       if (!draft) return
+      const refresh = () =>
+        Promise.all([qc.invalidateQueries({ queryKey: ['me', 'properties'] }), qc.invalidateQueries({ queryKey: ['property', draft.id] })])
       if (!canSubmit) {
+        await refresh()
         navigate('/account/listings')
         return
       }
       await listingApi.submit(draft.id)
       sessionStorage.removeItem(DRAFT_KEY)
+      await refresh()
       setSubmitted(true)
     })
 
@@ -143,8 +145,8 @@ function Wizard({ existing }: { existing?: PropertyDetail }) {
     return (
       <div className="mx-auto max-w-lg px-4 py-12">
         <EmptyState
-          title="Submitted for review 🎉"
-          hint="Our team checks every listing before it goes live. You'll find its status in My listings."
+          title="Sent for review 🎉"
+          hint="Our team checks every listing before it goes live, usually within a day. You'll find its status in My listings."
           action={
             <div className="flex flex-wrap justify-center gap-2">
               <Link to="/account/listings"><Button>Go to My listings</Button></Link>
@@ -164,6 +166,7 @@ function Wizard({ existing }: { existing?: PropertyDetail }) {
       <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-8">
         <header className="flex flex-col gap-3">
           <h1 className="text-display font-bold text-ink-900">{editing ? 'Edit your listing' : 'Post your property — free'}</h1>
+          {existing?.status === 'REJECTED' && <RejectionNotice reason={existing.rejectionReason} note={existing.rejectionNote} />}
           <div className="h-1.5 overflow-hidden rounded-full bg-primary-100" aria-hidden>
             <div className="h-full rounded-full bg-gradient-to-r from-primary-600 to-accent-500 transition-all duration-300" style={{ width: `${progress}%` }} />
           </div>
@@ -235,13 +238,13 @@ function Wizard({ existing }: { existing?: PropertyDetail }) {
                   ← Back
                 </Button>
                 <Button type="submit" size="lg" loading={busy}>
-                  {current.key === 'review' ? (canSubmit ? 'Submit for review' : 'Save changes') : current.key === 'describe' ? 'Save & continue' : 'Next →'}
+                  {current.key === 'review' ? (canSubmit ? (existing?.status === 'REJECTED' ? 'Resubmit for review' : 'Submit for review') : 'Save changes') : current.key === 'describe' ? 'Save & continue' : 'Next →'}
                 </Button>
               </div>
             </form>
           </FormProvider>
         </section>
-        {draft && <p className="text-center text-caption text-ink-500">Draft saved. You can finish later from My listings.</p>}
+        {draft && !editing && <p className="text-center text-caption text-ink-500">Draft saved. You can finish later from My listings.</p>}
       </div>
     </div>
   )

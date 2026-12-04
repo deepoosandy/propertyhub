@@ -1,6 +1,7 @@
 package com.propertyhub.shared.security;
 
 import com.propertyhub.shared.web.Problems;
+import com.propertyhub.shared.web.UnauthorizedException;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.http.HttpHeaders;
@@ -25,7 +26,9 @@ public class ProblemSecurityHandlers {
   public AuthenticationEntryPoint entryPoint() {
     return (request, response, ex) -> {
       String code =
-          ex instanceof InvalidBearerTokenException ? "ACCESS_TOKEN_INVALID" : "UNAUTHORIZED";
+          ex instanceof InvalidBearerTokenException
+              ? "ACCESS_TOKEN_INVALID"
+              : UnauthorizedException.UNAUTHORIZED;
       response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
       write(response, HttpStatus.UNAUTHORIZED, code, "Authentication required");
     };

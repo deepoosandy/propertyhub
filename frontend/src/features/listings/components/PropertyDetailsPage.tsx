@@ -10,6 +10,7 @@ import { Badge, Button, EmptyState, ErrorState, Skeleton } from '@/shared/ui'
 import { useProperty } from '../api'
 import { ContactActions } from './ContactActions'
 import { Gallery } from './Gallery'
+import { ShortlistButton } from '../shortlist/ShortlistButton'
 
 const CLOSED_STATUS: Partial<Record<NonNullable<PropertyDetail['status']>, string>> = {
   SOLD: 'This property has been sold.',
@@ -99,6 +100,10 @@ export function PropertyDetailsPage() {
   }
 
   const closedMessage = p.status ? CLOSED_STATUS[p.status] : undefined
+  // Address fields are present only when the poster chose to share them; never invented.
+  const address = [p.details?.addressLine, p.details?.landmark && `Near ${p.details.landmark}`, p.details?.pincode]
+    .filter(Boolean)
+    .join(', ')
   const amenities = p.amenities ?? []
   const visibleAmenities = showAllAmenities ? amenities : amenities.slice(0, 6)
   const title = p.title ?? formatHeadline(p)
@@ -127,11 +132,15 @@ export function PropertyDetailsPage() {
             {p.price !== undefined && formatPrice(p.price, p.transactionType)}
             {p.details?.priceNegotiable && <span className="ml-2 text-meta font-normal text-ink-500">Negotiable</span>}
           </p>
-          <h1 className="text-display font-bold text-ink-900">{title}</h1>
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="text-display font-bold text-ink-900">{title}</h1>
+            {p.status === 'ACTIVE' && <ShortlistButton id={publicId} saved={!!p.isShortlisted} variant="inline" className="shrink-0" />}
+          </div>
           <p className="text-meta text-ink-500">
             {formatHeadline(p)} for {purpose} · {place}
           </p>
           {p.publishedAt && <p className="text-caption text-ink-500">{formatPosted(p.publishedAt)}</p>}
+          {address && <p className="text-meta text-ink-700">{address}</p>}
         </section>
 
         <section className="border-t border-line-200 p-4 md:px-0">

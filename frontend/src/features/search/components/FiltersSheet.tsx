@@ -61,6 +61,35 @@ function AreaInput({ label, value, onCommit }: { label: string; value?: number; 
   )
 }
 
+/** Free-text `q` (contract: ≤ 100 chars, full-text on title/description); commits on blur / Enter. */
+function KeywordInput({ value, onCommit }: { value?: string; onCommit: (v?: string) => void }) {
+  const [text, setText] = useState(value ?? '')
+  const [synced, setSynced] = useState(value)
+  if (synced !== value) {
+    setSynced(value)
+    setText(value ?? '')
+  }
+  const commit = () => onCommit(text.trim() || undefined)
+  return (
+    <input
+      type="search"
+      aria-label="Keyword"
+      placeholder="e.g. corner, park facing"
+      maxLength={100}
+      className={selectCls}
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          commit()
+        }
+      }}
+    />
+  )
+}
+
 export function FiltersForm({ city, value: draft, onChange }: FormProps) {
   const [localityQuery, setLocalityQuery] = useState('')
   const localities = useLocalities(city)
@@ -74,6 +103,10 @@ export function FiltersForm({ city, value: draft, onChange }: FormProps) {
 
   return (
   <div className="flex flex-col gap-4">
+      <Group title="Keyword">
+        <KeywordInput value={draft.q} onCommit={(q) => set({ q })} />
+      </Group>
+
       <Group title="Property type">
         <div className="flex flex-wrap gap-2">
           {PROPERTY_TYPES.map((t) => (

@@ -86,7 +86,7 @@ Font: system stack (`Inter` optional later) — zero download cost; Devanagari f
 - **Desktop header:** logo · Buy · Rent · Commercial · Sell — `Post property FREE` · `Login`.
 - **Phone:** header = logo + Login; bottom tab bar (56px + safe area): Home · Search · Saved · Post · Me. Hidden on property details (its contact bar takes the bottom).
 - Search tabs are filter presets: Buy = SALE, Rent = RENT, Commercial = Shop/Office/Warehouse/Showroom, Plot = SALE + Plot/Agricultural land.
-- Not-yet-built targets (Login, Saved, Post, Me) show a "coming soon" page.
+- Not-yet-built targets show a "coming soon" page. Saved shows a coral count badge when logged in (screens/shortlist.md).
 
 ## 5. Global error copy (Problem `code` → message)
 | Code / status | Message |

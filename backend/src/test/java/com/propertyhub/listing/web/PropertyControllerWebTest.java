@@ -88,7 +88,8 @@ class PropertyControllerWebTest {
           null,
           null,
           null,
-          0);
+          0,
+          null);
 
   @Autowired private MockMvc mvc;
   @MockitoBean private ListingService listings;
@@ -277,7 +278,7 @@ class PropertyControllerWebTest {
     PropertySummaryView summary =
         new PropertySummaryView(
             ID, "s", "t", "RENT", "SHOP", "ACTIVE", 15000L, null, null, null, null, null, "BROKER",
-            true, null, 3);
+            true, null, 3, false);
     when(listings.myListings("01USER", PropertyStatus.ACTIVE, 1, 50))
         .thenReturn(new PageResponse<>(List.of(summary), 1, 50, 51, 2));
 
@@ -285,6 +286,7 @@ class PropertyControllerWebTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items[0].id").value(ID))
         .andExpect(jsonPath("$.items[0].isFeatured").value(true))
+        .andExpect(jsonPath("$.items[0].isShortlisted").value(false))
         .andExpect(jsonPath("$.totalItems").value(51))
         .andExpect(jsonPath("$.totalPages").value(2));
 

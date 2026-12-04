@@ -90,7 +90,7 @@ public class ListingService {
     Property property =
         Property.draft(user.id(), posterTypeOf(user), r.content(), pricing(input), r.slug());
     properties.saveAndFlush(property);
-    return views.detail(property, true);
+    return views.detail(property, true, user.id());
   }
 
   /** Full replacement; optimistic locking via {@code version}. Live listings may go to review. */
@@ -109,7 +109,7 @@ public class ListingService {
     property.edit(r.content(), pricing(input), r.slug());
     stampIfSentToReview(property, before);
     properties.flush();
-    return views.detail(property, true);
+    return views.detail(property, true, property.getPostedByUserId());
   }
 
   /** Sets the ordered photos from the caller's own uploads; first image is cover by default. */
@@ -149,7 +149,7 @@ public class ListingService {
     property.replacePhotos(photos);
     stampIfSentToReview(property, before);
     properties.flush();
-    return views.detail(property, true);
+    return views.detail(property, true, property.getPostedByUserId());
   }
 
   /**
@@ -177,7 +177,7 @@ public class ListingService {
     Property property = owned(callerId(callerPublicId), publicId);
     property.apply(action);
     properties.flush();
-    return views.detail(property, true);
+    return views.detail(property, true, property.getPostedByUserId());
   }
 
   private PropertyDetailView enterReview(String callerPublicId, String publicId, boolean renew) {
@@ -212,7 +212,7 @@ public class ListingService {
     }
     property.markSubmitted(clock.instant());
     properties.flush();
-    return views.detail(property, true);
+    return views.detail(property, true, property.getPostedByUserId());
   }
 
   public void delete(String callerPublicId, String publicId) {
@@ -230,13 +230,13 @@ public class ListingService {
     Property property =
         properties.findByPublicIdAndDeletedAtIsNull(publicId).orElseThrow(ListingService::notFound);
     boolean staff = callerRoles.stream().anyMatch(STAFF_ROLES::contains);
-    boolean poster =
-        callerPublicId != null
-            && identity.findActiveUserId(callerPublicId).map(property::isPostedBy).orElse(false);
+    Long viewer =
+        callerPublicId == null ? null : identity.findActiveUserId(callerPublicId).orElse(null);
+    boolean poster = viewer != null && property.isPostedBy(viewer);
     if (property.getStatus() != PropertyStatus.ACTIVE && !staff && !poster) {
       throw notFound();
     }
-    return views.detail(property, staff || poster);
+    return views.detail(property, staff || poster, viewer);
   }
 
   @Transactional(readOnly = true)
@@ -248,7 +248,7 @@ public class ListingService {
         status == null
             ? properties.findByPostedByUserIdAndDeletedAtIsNull(userId, pageable)
             : properties.findByPostedByUserIdAndStatusAndDeletedAtIsNull(userId, status, pageable);
-    List<PropertySummaryView> items = views.summaries(result.getContent());
+    List<PropertySummaryView> items = views.summaries(result.getContent(), userId);
     return new PageResponse<>(
         items,
         result.getNumber(),
@@ -382,6 +382,6 @@ public class ListingService {
   }
 
   private static UnauthorizedException unauthorized() {
-    return new UnauthorizedException("UNAUTHORIZED", "Authentication required");
+    return UnauthorizedException.authenticationRequired();
   }
 }

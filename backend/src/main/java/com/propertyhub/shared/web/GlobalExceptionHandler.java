@@ -6,6 +6,7 @@ import java.util.List;
 import org.hibernate.StaleStateException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -18,10 +19,12 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
@@ -45,6 +48,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   @ExceptionHandler(ApiException.class)
   public ResponseEntity<ProblemDetail> handleApi(ApiException ex) {
     ProblemDetail body = Problems.of(ex.getStatus(), ex.getCode(), ex.getMessage());
+    if (ex instanceof ValidationFailedException invalid) {
+      body.setProperty(Problems.ERRORS, invalid.getErrors());
+    }
     HttpHeaders headers = new HttpHeaders();
     if (ex instanceof TooManyRequestsException tooMany) {
       headers.set(HttpHeaders.RETRY_AFTER, Long.toString(tooMany.getRetryAfterSeconds()));
@@ -93,7 +99,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   @ExceptionHandler(AuthenticationException.class)
   public ResponseEntity<ProblemDetail> handleAuthentication(AuthenticationException ex) {
     return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-        .body(Problems.of(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Authentication required"));
+        .body(
+            Problems.of(
+                HttpStatus.UNAUTHORIZED,
+                UnauthorizedException.UNAUTHORIZED,
+                "Authentication required"));
   }
 
   @ExceptionHandler(Exception.class)
@@ -133,6 +143,30 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                             error.getDefaultMessage())))
             .toList();
     return asObject(validationProblem(errors));
+  }
+
+  /** Unparseable query/path value (number, enum, ...): same shape as constraint failures. */
+  @Override
+  protected ResponseEntity<Object> handleTypeMismatch(
+      TypeMismatchException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+    String field =
+        ex instanceof MethodArgumentTypeMismatchException arg
+            ? arg.getName()
+            : ex.getPropertyName();
+    return asObject(
+        validationProblem(
+            List.of(new FieldError(field, "TYPE_MISMATCH", "Value has the wrong type or format"))));
+  }
+
+  @Override
+  protected ResponseEntity<Object> handleMissingServletRequestParameter(
+      MissingServletRequestParameterException ex,
+      HttpHeaders headers,
+      HttpStatusCode status,
+      WebRequest request) {
+    return asObject(
+        validationProblem(
+            List.of(new FieldError(ex.getParameterName(), "REQUIRED", "Parameter is required"))));
   }
 
   @Override

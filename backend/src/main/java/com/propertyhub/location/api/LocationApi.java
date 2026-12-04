@@ -18,6 +18,9 @@ public interface LocationApi {
   /** Localities by internal id (any status), in no particular order. */
   List<LocalityRef> findLocalitiesByIds(Collection<Long> ids);
 
+  /** Internal ids of the city's inactive localities (listings there are hidden from search). */
+  List<Long> findInactiveLocalityIds(Long cityId);
+
   /**
    * Days an approved listing of this city stays live (REQ-002 rule 5); empty when the city is
    * unknown or has no expiry configured.

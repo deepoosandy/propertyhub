@@ -163,7 +163,8 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
-          <argLine>@{argLine} -XX:+EnableDynamicAgentLoading</argLine>
+          <!-- UTC like the app and MySQL (TZ: UTC); JDBC rows written by tests then match app timestamps -->
+          <argLine>@{argLine} -XX:+EnableDynamicAgentLoading -Duser.timezone=UTC</argLine>
         </configuration>
       </plugin>
       <plugin>

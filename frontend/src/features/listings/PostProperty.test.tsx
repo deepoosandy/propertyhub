@@ -50,13 +50,13 @@ it('requires login, validates each step, saves a draft, uploads a photo and subm
   expect(await screen.findByText('Cover')).toBeInTheDocument()
   // Bypass the picker's accept filter to exercise the app's own type check.
   fireEvent.change(input, { target: { files: [new File(['x'], 'notes.txt', { type: 'text/plain' })] } })
-  expect(await screen.findByText(/notes.txt: use JPG, PNG, WebP or HEIC/)).toBeInTheDocument()
+  expect(await screen.findByText(/notes.txt: use JPG, PNG or WebP/)).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Next →' }))
 
   // Step 6: review & submit
   expect(await screen.findByText('1 photo')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Submit for review' }))
-  expect(await screen.findByText('Submitted for review 🎉')).toBeInTheDocument()
+  expect(await screen.findByText('Sent for review 🎉')).toBeInTheDocument()
 
   await user.click(screen.getByRole('button', { name: 'Go to My listings' }))
   await waitFor(() => expect(router.state.location.pathname).toBe('/account/listings'))

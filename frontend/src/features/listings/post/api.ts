@@ -45,11 +45,38 @@ export function useListingAction() {
       else if (v.action === 'DELETE') await listingApi.remove(v.id)
       else await listingApi.status(v.id, v.action)
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['me', 'properties'] }),
+    onSuccess: (_d, v) =>
+      Promise.all([qc.invalidateQueries({ queryKey: ['me', 'properties'] }), qc.invalidateQueries({ queryKey: ['property', v.id] })]),
   })
 }
 
-/** Messages for listing business-rule codes present in the contract. */
+/** Messages for listing Problem codes from the contract (create, update, submit, status, media). */
 export const LISTING_ERRORS: Record<string, string> = {
   LISTING_QUOTA_EXCEEDED: "You've reached your plan's listing limit. Upgrade your plan to post more.",
+  LISTING_LIMIT_REACHED:
+    "You've reached the free listing limit for owners. Mark a sold or rented property, or delete an old listing, then try again.",
+  BROKER_NOT_VERIFIED: 'Your broker profile is awaiting verification. You can post once our team verifies it.',
+  VERSION_CONFLICT: 'This listing was changed elsewhere. Reload the page and try again.',
+  LISTING_NOT_EDITABLE: "This listing can't be edited in its current status.",
+  INVALID_STATUS_TRANSITION: "That action isn't possible in the listing's current status. Refresh and try again.",
+  LISTING_NOT_FOUND: 'This listing no longer exists.',
+  CITY_NOT_FOUND: 'That city is not available. Choose another city.',
+  LOCALITY_NOT_FOUND: 'That locality is not available. Choose another locality.',
+  AREA_UNIT_NOT_SUPPORTED: "That area unit isn't used in this city. Choose another unit.",
+  AREA_OUT_OF_RANGE: 'The area looks out of range. Check the value and unit.',
+  INVALID_AMENITY: 'One of the amenities is no longer offered. Review the amenities and try again.',
+  INVALID_ATTRIBUTES: 'Some extra details are invalid. Review them and try again.',
+  DUPLICATE_MEDIA: 'The same photo was added twice. Remove the duplicate.',
+  MULTIPLE_COVERS: 'Choose only one cover photo.',
+  MEDIA_NOT_OWNED: 'A photo could not be attached. Remove it and upload it again.',
+}
+
+/** POST /media Problem codes. */
+export const MEDIA_ERRORS: Record<string, string> = {
+  MEDIA_EMPTY: 'the file is empty.',
+  MEDIA_INVALID_IMAGE: "this file isn't a readable image.",
+  MEDIA_TOO_LARGE: 'larger than 10 MB or too many pixels.',
+  MEDIA_UNSUPPORTED_TYPE: 'use JPG, PNG or WebP (HEIC is not supported).',
+  MEDIA_RATE_LIMITED: 'too many uploads right now. Wait a while and try again.',
+  MEDIA_BUSY: 'the server is busy. Try this photo again.',
 }

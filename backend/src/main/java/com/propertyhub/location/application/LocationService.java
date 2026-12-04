@@ -81,6 +81,11 @@ public class LocationService implements LocationApi {
     return localities.findByIdIn(ids).stream().map(LocationService::toRef).toList();
   }
 
+  @Override
+  public List<Long> findInactiveLocalityIds(Long cityId) {
+    return localities.findInactiveIds(cityId);
+  }
+
   static String escapeLike(String value) {
     return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
   }

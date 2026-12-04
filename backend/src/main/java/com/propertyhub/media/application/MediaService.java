@@ -82,8 +82,7 @@ public class MediaService implements MediaApi {
     Long ownerId =
         identity
             .findActiveUserId(userPublicId)
-            .orElseThrow(
-                () -> new UnauthorizedException("UNAUTHORIZED", "Authentication required"));
+            .orElseThrow(UnauthorizedException::authenticationRequired);
     RateLimiter.Decision decision =
         rateLimiter.tryAcquire("media-upload:" + ownerId, properties.uploadRateLimit());
     if (!decision.allowed()) {

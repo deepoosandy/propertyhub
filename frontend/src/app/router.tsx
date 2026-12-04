@@ -1,7 +1,6 @@
-import { createBrowserRouter, Outlet, type RouteObject } from 'react-router'
+import { createBrowserRouter, Navigate, Outlet, type RouteObject } from 'react-router'
 import { RequireAuth, RequireRole } from '@/features/auth'
 import { HomePage } from '@/features/home'
-import { ComingSoon } from './ComingSoon'
 import { Layout } from './Layout'
 import { NotFound } from './NotFound'
 
@@ -13,6 +12,10 @@ const accountPage = () => import('@/features/account').then((m) => ({ Component:
 const postPage = () => import('@/features/listings').then((m) => ({ Component: m.PostPropertyPage }))
 const myListingsPage = () => import('@/features/listings').then((m) => ({ Component: m.MyListingsPage }))
 const adminCitiesPage = () => import('@/features/admin').then((m) => ({ Component: m.AdminCitiesPage }))
+const shortlistPage = () => import('@/features/listings').then((m) => ({ Component: m.ShortlistPage }))
+const moderationPage = () => import('@/features/admin').then((m) => ({ Component: m.ModerationQueuePage }))
+const reviewPage = () => import('@/features/admin').then((m) => ({ Component: m.ReviewPage }))
+const brokersPage = () => import('@/features/admin').then((m) => ({ Component: m.BrokerQueuePage }))
 const detailsPage = () => import('@/features/listings').then((m) => ({ Component: m.PropertyDetailsPage }))
 
 export const routes: RouteObject[] = [
@@ -22,7 +25,8 @@ export const routes: RouteObject[] = [
       { index: true, element: <HomePage /> },
       // Static paths rank above `:city`, so these never collide with a city slug.
       { path: 'login', lazy: loginPage },
-      { path: 'shortlist', element: <ComingSoon title="Saved properties" hint="Properties you save will appear here." /> },
+      // Handles the anonymous state itself (login prompt), so it is outside RequireAuth.
+      { path: 'shortlist', lazy: shortlistPage },
       {
         element: (
           <RequireAuth>
@@ -40,7 +44,22 @@ export const routes: RouteObject[] = [
                 <Outlet />
               </RequireRole>
             ),
-            children: [{ path: 'admin/cities', lazy: adminCitiesPage }],
+            children: [
+              { path: 'admin/cities', lazy: adminCitiesPage },
+              { path: 'admin/brokers', lazy: brokersPage },
+            ],
+          },
+          {
+            element: (
+              <RequireRole role={['MODERATOR', 'ADMIN']}>
+                <Outlet />
+              </RequireRole>
+            ),
+            children: [
+              { path: 'admin', element: <Navigate to="/admin/moderation" replace /> },
+              { path: 'admin/moderation', lazy: moderationPage },
+              { path: 'admin/moderation/:id', lazy: reviewPage },
+            ],
           },
         ],
       },
