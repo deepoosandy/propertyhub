@@ -1,0 +1,81 @@
+# Non-secret defaults only. Secrets come from environment variables.
+spring:
+  application:
+    name: propertyhub
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        type:
+          # Map Instant to DATETIME(6) (stored as UTC), matching docs/database-design.md.
+          preferred_instant_jdbc_type: TIMESTAMP
+  flyway:
+    enabled: true
+  jackson:
+    default-property-inclusion: non_null
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  error:
+    whitelabel:
+      enabled: false
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+logging:
+  pattern:
+    level: "%5p [requestId=%X{requestId:-}]"
+
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+  security:
+    jwt:
+      secret: ${JWT_SECRET:}
+      issuer: propertyhub
+      access-token-ttl: 15m
+  identity:
+    otp:
+      ttl: 5m
+      max-attempts: 5
+      resend-after: 30s
+    refresh-token:
+      ttl: 30d
+    refresh-cookie:
+      name: refresh_token
+      secure: true
+    rate-limit:
+      otp-request-per-phone: { limit: 5, window: 1h }
+      otp-request-per-ip: { limit: 20, window: 1h }
+      otp-verify-per-ip: { limit: 30, window: 15m }
+      refresh-per-ip: { limit: 60, window: 15m }
+  sms:
+    # OTP delivery outside local/test (Msg91OtpSender). Credentials come from the environment.
+    msg91:
+      base-url: https://control.msg91.com
+      auth-key: ${MSG91_AUTH_KEY:}
+      otp-template-id: ${MSG91_OTP_TEMPLATE_ID:}
+      # Variable name in the DLT-approved MSG91 flow template, e.g. "Your OTP is ##otp##".
+      otp-variable: ${MSG91_OTP_VARIABLE:otp}
+      connect-timeout: 3s
+      read-timeout: 5s

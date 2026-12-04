@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PropertyHub app · Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14171A}
+a{color:#0F6B5C}a:hover{color:#0A4F44}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F7F7F5; display: flex; flex-direction: column; overflow: hidden; font-family: Inter, system-ui, sans-serif">
+
+<header style="background: #0E2A26; color: #FFFFFF; padding: 20px 16px 18px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<span style="display: flex; align-items: center; gap: 8px; font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 700; font-size: 20px">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#7FD1BF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V21h14V9.5"></path><path d="M10 21v-6h4v6"></path></svg>PropertyHub</span>
+<button type="button" style="display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid #3C5C56; background: transparent; color: #FFFFFF; font: 600 14px Inter, sans-serif">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>Lucknow<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+</div>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border-radius: 12px; background: #FFFFFF; color: #5A6168">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<input type="search" aria-label="Search locality or project" placeholder="Search locality or project" style="flex: 1; min-width: 0; border: 0; outline: none; font: 400 15px Inter, sans-serif">
+</label>
+<div role="tablist" aria-label="Transaction type" style="display: flex; gap: 6px; background: #1F4A43; padding: 4px; border-radius: 12px">
+<button type="button" role="tab" aria-selected="true" style="flex: 1; min-height: 40px; border-radius: 9px; border: 0; background: #FFFFFF; color: #0E2A26; font: 600 14px Inter, sans-serif">Buy</button>
+<button type="button" role="tab" aria-selected="false" style="flex: 1; min-height: 40px; border-radius: 9px; border: 0; background: transparent; color: #FFFFFF; font: 500 14px Inter, sans-serif">Rent</button>
+<button type="button" role="tab" aria-selected="false" style="flex: 1; min-height: 40px; border-radius: 9px; border: 0; background: transparent; color: #FFFFFF; font: 500 14px Inter, sans-serif">Plots</button>
+</div>
+</header>
+
+<main style="flex: 1; overflow: hidden; padding: 16px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; gap: 8px; overflow: hidden">
+<sc-for list="{{types}}" as="t" hint-placeholder-count="4">
+<button type="button" style="flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #D5D8D4; background: #FFFFFF; color: #14171A; font: 500 14px Inter, sans-serif; white-space: nowrap">{{t}}</button>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 20px">New in Lucknow</h1>
+<a href="#" style="font-weight: 600; font-size: 14px">See all</a>
+</div>
+<sc-for list="{{listings}}" as="p" hint-placeholder-count="3">
+<a href="AppProperty.dc.html" style="display: flex; gap: 12px; background: #FFFFFF; border: 1px solid #E3E5E2; border-radius: 14px; padding: 10px; text-decoration: none; color: #14171A">
+<div style="flex: none; width: 104px; height: 96px; border-radius: 10px; background: {{p.tint}}; display: flex; align-items: center; justify-content: center; color: #5A6168"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="9" cy="10" r="1.8"></circle><path d="m21 16-5-5-8 8"></path></svg></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 700; font-size: 18px">{{p.price}}</span>
+<span style="font-weight: 600; font-size: 14px">{{p.title}}</span>
+<span style="font-size: 13px; color: #5A6168; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.place}}</span>
+<span style="font-size: 12px; color: #0A4F44; font-weight: 600">{{p.badge}}</span>
+</div>
+</a>
+</sc-for>
+</main>
+
+<nav aria-label="App" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: #FFFFFF; border-top: 1px solid #E3E5E2; padding: 6px 4px 14px">
+<sc-for list="{{tabs}}" as="b" hint-placeholder-count="5">
+<a href="{{b.href}}" aria-current="{{b.current}}" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; text-decoration: none; color: {{b.color}}; font-size: 11px; font-weight: 600">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{b.icon}}"></path></svg>{{b.label}}</a>
+</sc-for>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const tab = (label, icon, href, on) => ({ label, icon, href, current: on ? 'page' : 'false', color: on ? '#0F6B5C' : '#4A5157' });
+return {
+types: ['Apartments', 'Houses', 'Builder floors', 'Plots', 'Land'],
+listings: [
+{ price: '₹85 L', title: '3 BHK Apartment', place: 'Gomti Nagar Extension, Lucknow', badge: 'Verified broker', tint: '#DCE8E5' },
+{ price: '₹18,000/mo', title: '2 BHK Builder floor', place: 'Indira Nagar, Lucknow', badge: 'Owner', tint: '#E8E3DA' },
+{ price: '₹1.25 Cr', title: '4 BHK Independent house', place: 'Aliganj, Lucknow', badge: 'Verified broker', tint: '#E2E5EC' },
+{ price: '₹42 L', title: 'Residential plot', place: 'Sultanpur Road, Lucknow', badge: 'Owner', tint: '#E6E9DC' }
+],
+tabs: [
+tab('Home', 'M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5', 'AppHome.dc.html', true),
+tab('Search', 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-3.5-3.5', '#', false),
+tab('Post', 'M12 5v14M5 12h14', '#', false),
+tab('Leads', 'M4 6h16M4 12h16M4 18h10', 'AppLeads.dc.html', false),
+tab('Account', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9a7 7 0 0 1 14 0', '#', false)
+]
+};
+}
+}
+</script>
+</body>
+</html>

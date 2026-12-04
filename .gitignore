@@ -1,0 +1,31 @@
+# OS / editors
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.iml
+
+# Env & secrets
+.env
+.env.*
+!.env.example
+
+# Backend
+backend/target/
+backend/.mvn/wrapper/maven-wrapper.jar
+
+# Frontend / mobile
+node_modules/
+dist/
+coverage/
+mobile/.expo/
+mobile/android/
+mobile/ios/
+*.tsbuildinfo
+
+# Local data
+infra/data/
+*.log
+
+# Claude Code local settings
+.claude/settings.local.json

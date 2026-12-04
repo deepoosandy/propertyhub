@@ -1,0 +1,162 @@
+# PropertyHub — Project Status
+
+**As of:** 2026-12-04 · **Source of truth for milestones:** `docs/development-roadmap.md` · **Requirements:** `docs/requirements.md`
+
+Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a decision
+
+## 1. Summary
+
+| # | Milestone | Status | Approx. completion |
+|---|---|---|---|
+| 1 | Environment and project initialization | 🟡 | 80% |
+| 2 | Architecture and database design | 🟡 | 75% |
+| 3 | Backend foundation | 🟡 | 85% |
+| 4 | Property APIs | 🔴 | 0% |
+| 5 | Web frontend | 🟡 | 65% (on mock API) |
+| 6 | Broker CRM | 🔴 | 0% |
+| 7 | Admin and subscriptions | 🟡 | 10% (admin cities only) |
+| 8 | Mobile application | 🔴 | 0% |
+| 9 | Production deployment | 🔴 | 5% (local compose only) |
+| — | REQ-001 Service providers marketplace | ⚪ | Requirements recorded; 10 open questions |
+
+**Overall:** foundation is in place (auth, locations, web shell). The core marketplace workflow (**Listing → Moderation → Search → Enquiry → Broker CRM → Follow-up → Site Visit**) is **not yet backed by a real API**: the web pages for listings, search and enquiries run on the MSW mock API only. API coverage: **13 of ~45** contract paths implemented in the backend.
+
+Percentages are estimates by scope, not effort.
+
+## 2. Test status (2026-12-04)
+
+| Suite | Result | Notes |
+|---|---|---|
+| Frontend unit/component (Vitest) | ✅ 37 / 37 passed | 9 test files |
+| Frontend lint (oxlint) | ✅ Clean | |
+| Frontend build (tsc + Vite) | ✅ Builds | |
+| Backend (`mvn test`) | 🟡 93 run, 0 failed, **8 skipped** | Skipped: `AuthFlowIntegrationTest`, `LocationIntegrationTest`, `LocationAdminIntegrationTest` (need Docker for Testcontainers MySQL) |
+| Playwright end-to-end | 🔴 Not set up as a suite | Manual scripted tour of all web pages passed on mock API |
+| CI | 🟡 `.github/workflows/backend.yml` exists | No frontend workflow; no git repo yet, so CI has never run |
+
+## 3. Milestone details
+
+### 1. Environment and project initialization: 🟡
+Done
+- JDK 25 via toolchains, Maven, Node; `.editorconfig`, `.gitignore`; root and per-app `CLAUDE.md`; Claude Code agents/skills/rules.
+
+Remaining
+- `git init` and first commit (project is **not a git repository**).
+- Docker running and `docker compose version` verified (Docker is usually off on the dev machine).
+
+### 2. Architecture and database design: 🟡
+Done
+- `docs/architecture.md` (modules, dependency graph, ADRs), `docs/database-design.md`, `docs/api-contract.yaml`, roadmap.
+- Design docs: `docs/design/design-system.md`, marketplace-search flow and screens.
+- `docs/requirements.md` (REQ-001 service providers).
+
+Remaining
+- Product-owner answers to `architecture.md` §6 (moderation policy, broker verification, owner free-listing limits and broker plans, payment gateway, Hindi UI, REQ-001).
+- Decisions on ADR-002 (boundary enforcement), ADR-006 (auth), ADR-008 (SEO), ADR-011 (payments), ADR-013 (Spring Boot 3 vs 4).
+- Design flows/screens for CRM, admin, post-property, mobile.
+
+### 3. Backend foundation: 🟡
+Done
+- Spring Boot app `com.propertyhub`, modules `shared`, `identity`, `location`.
+- `shared`: Problem Details error handling, request-ID filter, BaseEntity + JPA auditing, paging, Clock, OpenAPI, security config, in-memory rate limiter.
+- `identity`: phone OTP request/verify (MSG91 sender), JWT access + refresh rotation, logout, `/me` (get/update), broker profile, auth rate limits.
+- `location`: public cities and localities; admin enable/disable for cities and localities.
+- Flyway: `V202612031000__location_init`, `V202612031010__identity_init`, `R__location_seed` (Lucknow, Balrampur).
+- Local MySQL via `infra/docker-compose.local.yml`.
+
+Implemented endpoints (13)
+- `POST /auth/otp/request`, `/auth/otp/verify`, `/auth/refresh`, `/auth/logout`
+- `GET /me`, `PATCH /me`, `PUT /me/broker-profile`
+- `GET /cities`, `GET /cities/{citySlug}/localities`
+- `GET /admin/cities`, `PATCH /admin/cities/{citySlug}`, `GET /admin/cities/{citySlug}/localities`, `PATCH /admin/cities/{citySlug}/localities/{localitySlug}`
+
+Remaining
+- `POST /auth/login` (password login) from the contract.
+- Boundary/architecture test (ADR-002 undecided).
+- Integration tests verified with Docker running (currently skipped).
+- Coverage report (exit criterion ≥ 80% on identity application services) not measured.
+- CI run (blocked on git repo).
+
+### 4. Property APIs: 🔴
+Remaining (all)
+- `media` module: upload, validation, resize variants, local storage.
+- `listing` module: property CRUD, lifecycle (draft → submitted → live → expired/suspended), amenities, shortlist, contact reveal.
+- Search: filters, sorting, FULLTEXT, pagination, area-unit normalization (bigha/biswa).
+- Expiry job, sitemap endpoint, `EntitlementApi` stub.
+- Flyway migrations for these tables.
+- Staging deployment on the Hostinger VPS.
+- Contract paths: `/properties*`, `/media`, `/amenities`, `/me/properties`, `/me/shortlist*`, `/properties/{id}/contact`.
+
+### 5. Web frontend: 🟡
+Done (working against the mock API)
+- Vite + React + TS + Tailwind, TanStack Query, generated API types, MSW mocks.
+- Layout with header and mobile bottom navigation; OTP login; route guards by role.
+- Home: sliding hero photo banner (6 photos), city picker, locality search, property-type photo tiles, popular localities, post-property call to action.
+- Search with filters sheet; property cards; property details with gallery and Call / WhatsApp / Enquire actions; enquiry sheet.
+- Post-property 6-step wizard with photos step; My listings; Account.
+- Admin: Cities & localities (enable/disable).
+
+Remaining
+- Switch from mock API to real backend (blocked on milestone 4).
+- Saved properties / shortlist page (currently "Coming soon").
+- Owner enquiry inbox (received/sent enquiries).
+- City and locality landing pages (SEO).
+- SEO per ADR-008 (undecided); analytics hook.
+- Playwright flows (search → details → enquiry; login; post property).
+- Lighthouse targets (mobile performance ≥ 85, accessibility ≥ 95) not measured.
+- Frontend CI workflow.
+
+Known issues
+- Home locality search placeholder says "e.g. Gomti Nagar" even when Balrampur is selected (hardcoded Lucknow example; violates the "cities are data" rule).
+- Hero photos add about 1.9 MB; consider responsive sizes for phones.
+- Hero/tile photos are generic stock (Unsplash), not Lucknow/Balrampur.
+
+### 6. Broker CRM: 🔴
+Remaining (all)
+- `crm` module: enquiry → lead upsert, pipeline stages, activities, follow-ups, site visits, dashboard.
+- `notification` module: outbox, SMS/email adapters, follow-up reminders, new-enquiry alerts.
+- `/crm` web area.
+- Contract paths: `/properties/{id}/enquiries`, `/me/enquiries/*`, `/crm/*`.
+
+### 7. Admin and subscriptions: 🟡
+Done
+- Admin cities & localities (backend + web).
+
+Remaining
+- `moderation`: review queue, approve/reject/suspend with reasons, abuse reports, broker verification, audit log.
+- `subscription`: plans, checkout, payment gateway adapter, signed webhooks, entitlements, featured listings.
+- `/admin` pages for moderation, reports, users, plans.
+- Contract paths: `/admin/moderation/*`, `/admin/brokers/*`, `/admin/reports`, `/admin/users`, `/reports`, `/plans`, `/me/subscription`, `/subscriptions/checkout`, `/payments/webhook/{gateway}`.
+
+### 8. Mobile application: 🔴
+Remaining (all)
+- Expo + Expo Router scaffold (folder holds only `mobile/CLAUDE.md`).
+- Secure token storage, generated API types.
+- Buyer: browse/search/details/enquire/shortlist. Owner: post property with camera. Broker: leads, follow-ups, visits. Push notifications.
+- EAS builds, Play Store internal testing.
+
+### 9. Production deployment: 🔴
+Done
+- `infra/docker-compose.local.yml` (local MySQL).
+
+Remaining
+- Production Compose, Nginx (TLS, compression, caching, rate limits, security headers), Let's Encrypt.
+- Backups with tested restore; monitoring and alerts; deploy script.
+- Security pass (OWASP, dependency scan); DPDP privacy policy and deletion workflow.
+- `docs/runbook.md`; production live for Lucknow and Balrampur.
+
+## 4. New scope: REQ-001 Service providers: ⚪
+Architects, civil engineers, building material suppliers, advocates (registry), plumbers, electricians, contractors, labour. Recorded in `docs/requirements.md` with a proposed `provider` module. **Blocked** on 10 product-owner questions (onboarding/verification, business model, user journey, contact flow, provider tools, profile fields, supplier catalogue, labour model, reviews, roadmap priority).
+
+## 5. Decisions needed from the product owner
+1. Answers to `architecture.md` §6 questions 1–7 (incl. REQ-001).
+2. ADR-002, ADR-006, ADR-008, ADR-011, ADR-013.
+3. Where REQ-001 fits in the roadmap.
+4. Approval to initialise git and make the first commit.
+
+## 6. Recommended next steps
+1. Start Docker; re-run backend tests so the 8 skipped integration tests execute.
+2. `git init` + first commit so CI can run.
+3. Milestone 4: Property APIs (`media`, `listing`, search) and switch the web app from mocks to the real API.
+4. Fix the hardcoded locality placeholder on the home page.
+5. Update the status table in `docs/development-roadmap.md` to match this file.

@@ -1,0 +1,3 @@
+server:
+  # Trust X-Forwarded-* only from the internal Nginx proxy (Tomcat RemoteIpValve).
+  forward-headers-strategy: native

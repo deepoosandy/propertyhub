@@ -1,0 +1,99 @@
+// Mock identity store for dev/tests. Emulates the HttpOnly refresh cookie with sessionStorage.
+import { http, HttpResponse, delay } from 'msw'
+import type { UserProfile } from '@/shared/api/types'
+
+const API = '/api/v1'
+const KEY = 'ph.mock.session'
+export const MOCK_OTP = '123456'
+/** Logging in with this number yields an ADMIN user (dev/tests only). */
+export const MOCK_ADMIN_PHONE = '+919999900000'
+
+interface Db {
+  users: Record<string, UserProfile> // by phone
+  challenges: Record<string, string> // challengeId → phone
+  session: { token: string; phone: string } | null
+}
+
+const storage = typeof sessionStorage === 'undefined' ? null : sessionStorage
+let db: Db = load()
+
+function load(): Db {
+  try {
+    const raw = storage?.getItem(KEY)
+    if (raw) return JSON.parse(raw) as Db
+  } catch {
+    /* ignore */
+  }
+  return { users: {}, challenges: {}, session: null }
+}
+function save() {
+  storage?.setItem(KEY, JSON.stringify(db))
+}
+export function resetMockAuth() {
+  db = { users: {}, challenges: {}, session: null }
+  storage?.removeItem(KEY)
+}
+
+const problem = (status: number, code: string, title: string) =>
+  HttpResponse.json({ type: 'about:blank', title, status, code }, { status })
+
+/** Returns the signed-in user when the request carries the current mock access token. */
+export function currentUser(request: Request): UserProfile | null {
+  const auth = request.headers.get('Authorization')
+  if (!db.session || auth !== `Bearer ${db.session.token}`) return null
+  return db.users[db.session.phone] ?? null
+}
+
+function issue(phone: string) {
+  db.session = { token: `mock-access-${Date.now()}-${Math.random().toString(36).slice(2)}`, phone }
+  save()
+  return { accessToken: db.session.token, accessTokenExpiresIn: 900, user: db.users[phone] }
+}
+
+export const authHandlers = [
+  http.post(`${API}/auth/otp/request`, async ({ request }) => {
+    await delay()
+    const { phone } = (await request.json()) as { phone: string }
+    if (!/^\+91[6-9]\d{9}$/.test(phone)) return problem(400, 'VALIDATION_FAILED', 'Invalid phone')
+    const challengeId = `mock-challenge-${Object.keys(db.challenges).length + 1}`
+    db.challenges[challengeId] = phone
+    save()
+    return HttpResponse.json({ challengeId, expiresInSeconds: 300, resendAfterSeconds: 30 }, { status: 202 })
+  }),
+
+  http.post(`${API}/auth/otp/verify`, async ({ request }) => {
+    await delay()
+    const { challengeId, code } = (await request.json()) as { challengeId: string; code: string }
+    const phone = db.challenges[challengeId]
+    if (!phone || code !== MOCK_OTP) return problem(400, 'OTP_INVALID', 'Invalid OTP')
+    db.users[phone] ??= { id: `mock-user-${phone.slice(-4)}`, phone, roles: phone === MOCK_ADMIN_PHONE ? ['USER', 'ADMIN'] : ['USER'] }
+    return HttpResponse.json(issue(phone))
+  }),
+
+  http.post(`${API}/auth/refresh`, async () => {
+    await delay(150)
+    if (!db.session) return problem(401, 'UNAUTHENTICATED', 'No session')
+    return HttpResponse.json(issue(db.session.phone))
+  }),
+
+  http.post(`${API}/auth/logout`, () => {
+    db.session = null
+    save()
+    return new HttpResponse(null, { status: 204 })
+  }),
+
+  http.get(`${API}/me`, ({ request }) => {
+    const user = currentUser(request)
+    return user ? HttpResponse.json(user) : problem(401, 'UNAUTHENTICATED', 'Login required')
+  }),
+
+  http.patch(`${API}/me`, async ({ request }) => {
+    const user = currentUser(request)
+    if (!user) return problem(401, 'UNAUTHENTICATED', 'Login required')
+    const patch = (await request.json()) as Partial<UserProfile>
+    const updated = { ...user, ...patch }
+    db.users[user.phone!] = updated
+    save()
+    return HttpResponse.json(updated)
+  }),
+]

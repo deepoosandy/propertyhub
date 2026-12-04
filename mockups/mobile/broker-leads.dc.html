@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PropertyHub app · Broker leads</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14171A}
+a{color:#0F6B5C}a:hover{color:#0A4F44}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F7F7F5; display: flex; flex-direction: column; overflow: hidden; font-family: Inter, system-ui, sans-serif">
+
+<header style="background: #FFFFFF; border-bottom: 1px solid #E3E5E2; padding: 18px 16px 12px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 24px">Leads</h1>
+<button type="button" style="min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #D5D8D4; background: #FFFFFF; font: 600 14px Inter, sans-serif; color: #14171A">All cities</button>
+</div>
+<div style="background: #FFF1DC; color: #7A4A00; border-radius: 10px; padding: 10px 12px; font-size: 14px; font-weight: 600">4 follow-ups due today</div>
+<div role="tablist" aria-label="Pipeline stage" style="display: flex; gap: 6px; overflow: hidden">
+<sc-for list="{{stages}}" as="s" hint-placeholder-count="4">
+<button type="button" role="tab" aria-selected="{{s.sel}}" style="flex: none; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid {{s.border}}; background: {{s.bg}}; color: {{s.fg}}; font: 600 13px Inter, sans-serif; white-space: nowrap">{{s.label}}</button>
+</sc-for>
+</div>
+</header>
+
+<main style="flex: 1; overflow: hidden; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{leads}}" as="l" hint-placeholder-count="4">
+<article style="background: #FFFFFF; border: 1px solid #E3E5E2; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; gap: 8px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-weight: 600">{{l.name}}</span>
+<span style="font-size: 13px; color: #5A6168; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{l.prop}}</span>
+</div>
+<span style="flex: none; padding: 3px 9px; border-radius: 999px; background: {{l.stageBg}}; color: {{l.stageFg}}; font-weight: 600; font-size: 12px">{{l.stage}}</span>
+</div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+<span style="font-size: 13px; font-weight: 600; color: {{l.dueColor}}">{{l.due}}</span>
+<div style="display: flex; gap: 6px">
+<button type="button" aria-label="Call {{l.name}}" style="width: 44px; height: 44px; border-radius: 10px; border: 1px solid #D5D8D4; background: #FFFFFF; color: #0F6B5C; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"></path></svg></button>
+<button type="button" aria-label="WhatsApp {{l.name}}" style="width: 44px; height: 44px; border-radius: 10px; border: 1px solid #D5D8D4; background: #FFFFFF; color: #0F6B5C; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20l1.4-4A8 8 0 1 1 8 18.6z"></path></svg></button>
+</div>
+</div>
+</article>
+</sc-for>
+</main>
+
+<nav aria-label="App" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: #FFFFFF; border-top: 1px solid #E3E5E2; padding: 6px 4px 14px">
+<sc-for list="{{tabs}}" as="b" hint-placeholder-count="5">
+<a href="{{b.href}}" aria-current="{{b.current}}" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; text-decoration: none; color: {{b.color}}; font-size: 11px; font-weight: 600">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{b.icon}}"></path></svg>{{b.label}}</a>
+</sc-for>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const c = { 'New': ['#E5EDFB', '#1E3A8A'], 'Contacted': ['#F1F3F0', '#33393E'], 'Site visit': ['#FFF1DC', '#7A4A00'], 'Negotiation': ['#EDE7F8', '#4B2A86'] };
+const lead = (name, prop, stage, due, overdue) => ({ name, prop, stage, due, stageBg: c[stage][0], stageFg: c[stage][1], dueColor: overdue ? '#A3271A' : '#33393E' });
+const tab = (label, icon, href, on) => ({ label, icon, href, current: on ? 'page' : 'false', color: on ? '#0F6B5C' : '#4A5157' });
+return {
+stages: ['All 38', 'New 12', 'Contacted 9', 'Site visit 6', 'Negotiation 5'].map((label, i) => ({ label, sel: i === 0 ? 'true' : 'false', bg: i === 0 ? '#14171A' : '#FFFFFF', fg: i === 0 ? '#FFFFFF' : '#14171A', border: i === 0 ? '#14171A' : '#D5D8D4' })),
+leads: [
+lead('Rahul Srivastava', '3 BHK, Gomti Nagar · Lucknow', 'New', 'Follow up today, 5:00 PM', false),
+lead('Mohd. Arif', '4 Bigha land · Balrampur', 'Contacted', 'Overdue since yesterday', true),
+lead('Priya Mishra', '2 BHK rent, Indira Nagar · Lucknow', 'Site visit', 'Visit tomorrow, 11:00 AM', false),
+lead('Sunita Yadav', 'Plot, Sultanpur Road · Lucknow', 'Negotiation', 'Follow up Fri, 4:30 PM', false)
+],
+tabs: [
+tab('Home', 'M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5', 'AppHome.dc.html', false),
+tab('Search', 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-3.5-3.5', '#', false),
+tab('Post', 'M12 5v14M5 12h14', '#', false),
+tab('Leads', 'M4 6h16M4 12h16M4 18h10', 'AppLeads.dc.html', true),
+tab('Account', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9a7 7 0 0 1 14 0', '#', false)
+]
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+# Backend — PropertyHub API
+
+Java 25 (LTS) · Spring Boot 3.x · Spring Security · Spring Data JPA (Hibernate) · MySQL 8 · Flyway · Maven (wrapper `./mvnw`).
+Architecture: **modular monolith** — one deployable JAR, strict internal module boundaries. See `../docs/architecture.md`.
+
+## Package layout
+
+```
+com.propertyhub
+├── PropertyHubApplication.java
+├── shared/                  # kernel: no business logic
+│   ├── config/              # Jackson, clock, CORS, OpenAPI
+│   ├── security/            # JWT filter, CurrentUser, method-security helpers
+│   ├── web/                 # ProblemDetail handler, PageResponse, request-id filter
+│   ├── persistence/         # BaseEntity (id, publicId, timestamps, version), converters
+│   ├── events/              # DomainEvent marker, outbox helpers
+│   └── util/
+├── identity/                # users, roles, OTP, tokens, broker profiles & verification
+├── location/                # states, cities, localities
+├── media/                   # file storage abstraction, image processing
+├── listing/                 # properties, media links, amenities, shortlists, search
+├── crm/                     # enquiries, leads, activities, follow-ups, site visits
+├── subscription/            # plans, subscriptions, payments, entitlements
+├── moderation/              # listing review queue, reports, broker verification decisions
+└── notification/            # outbox, templates, SMS/email/WhatsApp/push senders
+```
+
+Inside every module:
+
+```
+<module>/
+├── api/          # PUBLIC: facade interface(s) (e.g. ListingApi), DTO records, domain events
+├── domain/       # entities, value objects, enums, repositories (package-private where possible)
+├── application/  # use-case services (transaction boundaries live here)
+└── web/          # @RestController, request/response records, mappers
+```
+
+## Module boundary rules (enforced by an architecture test from milestone 3)
+
+1. A module may import only **its own packages**, `shared`, and **other modules' `api` packages**.
+2. **No JPA relationships across modules.** Reference other modules' data by ID (`Long cityId`), never `@ManyToOne City`.
+3. Each module owns its tables (see `docs/database-design.md`). Never query another module's tables, not even with native SQL.
+4. Synchronous cross-module calls go through the `api` facade. Side effects (notifications, counters, audit) go through **domain events** (`ApplicationEventPublisher` + `@TransactionalEventListener(AFTER_COMMIT)`).
+5. Dependency graph must stay acyclic (see architecture.md). If you need a cycle, use an event instead.
+6. `shared` must never import from a business module.
+
+## JDK selection (Java 25 for the backend only)
+
+The machine default JDK may be newer (e.g. 27). The backend must always compile, test and run on **Java 25**, chosen through **Maven Toolchains**, not through `JAVA_HOME`:
+- Each developer machine declares its JDK 25 in `~/.m2/toolchains.xml` (`type=jdk`, `version=25`). That file is machine-specific and stays out of the repo.
+- `pom.xml` sets `<java.version>25</java.version>` and `maven-compiler-plugin` `<release>25</release>`, and binds `maven-toolchains-plugin` (`toolchain` goal) requiring `jdk` version `25`. Compiler, Surefire/Failsafe and `spring-boot:run` then use JDK 25 whatever JDK runs Maven itself.
+- A build with no JDK 25 toolchain must fail fast. Don't fall back silently.
+- Docker images use a Java 25 base image.
+
+## Coding standards
+
+- Java 25: records for DTOs/commands, `sealed` types for results where useful, no Lombok on entities (Lombok allowed only if approved — default: none).
+- Constructor injection only; no field `@Autowired`.
+- Controllers are thin: validate (`jakarta.validation`) → call application service → map to response. No repositories in controllers.
+- Transactions: `@Transactional` on application services only. Read methods `readOnly = true`.
+- Entities never leave the module — map to DTOs in `api`/`web`.
+- Errors: throw typed exceptions (`NotFoundException`, `ConflictException`, `ForbiddenException`, `BusinessRuleException`) → global handler returns **RFC 9457 Problem Details** with a stable `code`.
+- IDs: internal `BIGINT` PK; APIs expose `publicId` (ULID string). Never expose internal IDs.
+- Validation messages and error codes are stable strings (`LISTING_NOT_FOUND`), clients rely on them.
+- Logging: SLF4J, structured key=value; never log OTPs, tokens, passwords, full phone numbers (mask `+91******1234`).
+- Time: inject `java.time.Clock`; store `Instant` (UTC). No `LocalDateTime.now()`.
+- Money: `long` rupees for listing prices; `long` paise for payments. Never `double`.
+
+## Security
+
+- Stateless JWT: access token 15 min (header `Authorization: Bearer`), refresh token 30 days, rotated on use, stored **hashed** in DB, revocable.
+- Roles: `USER` (buyer/owner), `BROKER`, `MODERATOR`, `ADMIN`. Ownership checks in application services (e.g. only the poster edits a listing), not only role checks.
+- Passwords (optional login method): BCrypt/Argon2 via `DelegatingPasswordEncoder`.
+- OTP: 6 digits, 5 min TTL, max 5 attempts, rate-limited per phone and per IP; stored hashed.
+- CORS allow-list from env. Access tokens are never cookies, so CSRF protection is off for the API, except that the web refresh cookie (`SameSite=Strict`, `Path=/api/v1/auth`) is accepted only on the refresh/logout endpoints with an `Origin` check (ADR-006).
+
+## Database & Flyway
+
+- Migrations: `src/main/resources/db/migration/V{yyyyMMddHHmm}__{module}_{description}.sql` (timestamp versions avoid merge collisions).
+- Never edit an applied migration; add a new one. `spring.jpa.hibernate.ddl-auto=validate` everywhere.
+- Every table: `utf8mb4` / `utf8mb4_0900_ai_ci`, `InnoDB`, columns per `docs/database-design.md` conventions.
+- Seed reference data (cities, localities, amenities, plans) via migrations `R__` repeatable scripts only for reference data.
+
+## Testing
+
+- Unit: JUnit 5 + AssertJ + Mockito for application services.
+- Integration: `@SpringBootTest` / `@DataJpaTest` against **MySQL via Testcontainers** (not H2 — dialect differences).
+- Web: `@WebMvcTest` + Spring Security test for authz rules on every endpoint.
+- Architecture test enforcing the boundary rules above.
+- Contract: responses must match `docs/api-contract.yaml`.
+
+## Configuration
+
+- Profiles: `local`, `test`, `prod`. All secrets via env vars (`DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID`, …).
+- `application.yml` holds non-secret defaults only.
+
+## Commands (available after milestone 3 scaffolding)
+
+```
+./mvnw spotless:apply        # format
+./mvnw verify                # build + all tests
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+```

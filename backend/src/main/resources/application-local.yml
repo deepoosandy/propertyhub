@@ -1,0 +1,24 @@
+# Local development. Values are read from infra/.env (see infra/.env.example).
+spring:
+  config:
+    import:
+      - optional:file:../infra/.env[.properties]
+      - optional:file:./infra/.env[.properties]
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:${MYSQL_PORT:3306}/${MYSQL_DATABASE:propertyhub}}
+    username: ${DB_USER:${MYSQL_USER:}}
+    password: ${DB_PASSWORD:${MYSQL_PASSWORD:}}
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  identity:
+    otp:
+      # Honoured only in the local profile (DevOtpCodeConfig). Empty disables it.
+      dev-code: ${OTP_DEV_CODE:}

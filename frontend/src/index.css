@@ -1,0 +1,55 @@
+@import 'tailwindcss';
+
+/* Design tokens: docs/design/design-system.md §2 — palette: Plum & Coral */
+@theme {
+  --color-primary-50: #faeef4;
+  --color-primary-100: #f3d9e6;
+  --color-primary-500: #a8457f;
+  --color-primary-600: #7a2e5c;
+  --color-primary-700: #5e2347;
+  --color-primary-900: #3d1630;
+  --color-accent-50: #fff1ef;
+  --color-accent-500: #ff6b5b;
+  --color-accent-700: #c2410c;
+  --color-success-600: #16a34a;
+  --color-whatsapp-600: #15803d;
+  --color-whatsapp-700: #166534;
+  --color-danger-600: #b42318;
+  --color-ink-900: #2a0f1f;
+  --color-ink-700: #4a3a44;
+  --color-ink-500: #6e5f68;
+  --color-line-200: #ece4e8;
+  --color-surface-50: #fcf9fa;
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Devanagari', sans-serif;
+
+  --text-display: 1.5rem;
+  --text-display--line-height: 2rem;
+  --text-title: 1.125rem;
+  --text-title--line-height: 1.625rem;
+  --text-price: 1.25rem;
+  --text-price--line-height: 1.75rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-meta: 0.875rem;
+  --text-meta--line-height: 1.25rem;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.06);
+  --shadow-sheet: 0 -4px 16px rgb(0 0 0 / 0.12);
+  --shadow-glow: 0 6px 16px rgb(122 46 92 / 0.35);
+}
+
+@layer base {
+  body {
+    @apply bg-surface-50 font-sans text-body text-ink-700 antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-primary-600;
+  }
+}

@@ -1,0 +1,1407 @@
+openapi: 3.1.0
+info:
+  title: PropertyHub API
+  version: 0.1.0-draft
+  description: |
+    Contract-first API for PropertyHub (web + mobile). Status: DRAFT v0.1, awaiting approval.
+
+    Conventions
+    - Base path `/api/v1`. JSON, camelCase. Times are ISO-8601 UTC (`2026-12-03T10:15:00Z`).
+    - IDs exposed are `publicId` (ULID, 26 chars). Internal numeric IDs are never exposed.
+    - Prices: integer rupees. Payment amounts: integer paise.
+    - Errors: RFC 9457 `application/problem+json` with a stable `code`.
+    - Pagination: `page` (0-based), `size` (default 20, max 50).
+    - Auth: `Authorization: Bearer <accessToken>`. Web refresh token travels in an HttpOnly cookie;
+      mobile sends it in the body.
+    - Endpoints are added in detail milestone by milestone; this draft fixes the shape of the surface.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local
+  - url: https://{host}/api/v1
+    description: Production
+    variables:
+      host:
+        default: api.example.com
+
+tags:
+  - name: Auth
+  - name: Me
+  - name: Locations
+  - name: Properties
+  - name: Media
+  - name: Shortlist
+  - name: Enquiries
+  - name: CRM
+  - name: Subscriptions
+  - name: Reports
+  - name: Admin
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ---------------------------------------------------------------- Auth
+  /auth/otp/request:
+    post:
+      tags: [Auth]
+      summary: Send an OTP to a phone number
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OtpRequest' }
+      responses:
+        '202':
+          description: OTP sent (response is identical whether or not the account exists)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OtpRequestResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /auth/otp/verify:
+    post:
+      tags: [Auth]
+      summary: Verify OTP; signs in, creating the account on first login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OtpVerify' }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthTokens' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Password login (brokers/admins who set a password)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasswordLogin' }
+      responses:
+        '200':
+          description: Signed in (admins may get `otpRequired=true` for second step)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthTokens' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate refresh token and issue a new access token
+      security: []
+      requestBody:
+        required: false
+        description: Mobile sends the refresh token in the body; web relies on the cookie.
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200':
+          description: New tokens
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthTokens' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Refresh cookie sent from an origin that is not allow-listed (ORIGIN_NOT_ALLOWED)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke the current refresh token
+      requestBody:
+        required: false
+        description: Mobile sends the refresh token in the body; web relies on the cookie.
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '204': { description: Logged out }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  # ---------------------------------------------------------------- Me
+  /me:
+    get:
+      tags: [Me]
+      summary: Current user profile
+      responses:
+        '200':
+          description: Profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [Me]
+      summary: Update own profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProfile' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfile' }
+  /me/broker-profile:
+    put:
+      tags: [Me]
+      summary: Create/update broker profile (requests BROKER role, pending verification)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BrokerProfileInput' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BrokerProfile' }
+  /me/properties:
+    get:
+      tags: [Me, Properties]
+      summary: My listings (any status)
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/PropertyStatus' } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Page of my listings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PropertySummaryPage' }
+
+  # ---------------------------------------------------------------- Locations
+  /cities:
+    get:
+      tags: [Locations]
+      summary: Active cities
+      security: []
+      responses:
+        '200':
+          description: Cities
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/City' }
+  /cities/{citySlug}/localities:
+    get:
+      tags: [Locations]
+      summary: Localities of a city (optionally filtered by prefix for autocomplete)
+      security: []
+      parameters:
+        - { name: citySlug, in: path, required: true, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string, minLength: 1 } }
+      responses:
+        '200':
+          description: Localities
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Locality' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Properties
+  /properties:
+    get:
+      tags: [Properties]
+      summary: Search active listings
+      security: []
+      parameters:
+        - { name: city, in: query, required: true, schema: { type: string }, description: City slug }
+        - { name: localities, in: query, schema: { type: array, items: { type: string } }, style: form, explode: false, description: Locality slugs }
+        - { name: transactionType, in: query, schema: { $ref: '#/components/schemas/TransactionType' } }
+        - { name: propertyTypes, in: query, schema: { type: array, items: { $ref: '#/components/schemas/PropertyType' } }, style: form, explode: false }
+        - { name: minPrice, in: query, schema: { type: integer, format: int64, minimum: 0 } }
+        - { name: maxPrice, in: query, schema: { type: integer, format: int64, minimum: 0 } }
+        - { name: bedrooms, in: query, schema: { type: array, items: { type: integer, minimum: 0 } }, style: form, explode: false }
+        - { name: minAreaSqft, in: query, schema: { type: number } }
+        - { name: maxAreaSqft, in: query, schema: { type: number } }
+        - { name: furnishing, in: query, schema: { $ref: '#/components/schemas/Furnishing' } }
+        - { name: posterType, in: query, schema: { $ref: '#/components/schemas/PosterType' } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: Free text }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [RELEVANCE, NEWEST, PRICE_ASC, PRICE_DESC], default: RELEVANCE }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PropertySummaryPage' }
+    post:
+      tags: [Properties]
+      summary: Create a listing as DRAFT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PropertyInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PropertyDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /properties/{publicId}:
+    parameters:
+      - $ref: '#/components/parameters/PublicId'
+    get:
+      tags: [Properties]
+      summary: Listing details (public if ACTIVE; poster/moderator otherwise)
+      security: [{}, { bearerAuth: [] }]
+      responses:
+        '200':
+          description: Details
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PropertyDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Properties]
+      summary: Update own listing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PropertyInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PropertyDetail' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Properties]
+      summary: Soft-delete own listing
+      responses:
+        '204': { description: Deleted }
+  /properties/{publicId}/submit:
+    post:
+      tags: [Properties]
+      summary: Submit DRAFT/REJECTED listing for review (checks plan quota)
+      parameters: [{ $ref: '#/components/parameters/PublicId' }]
+      responses:
+        '200':
+          description: Now PENDING_REVIEW
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PropertyDetail' }
+        '422': { $ref: '#/components/responses/BusinessRule' }
+  /properties/{publicId}/status:
+    post:
+      tags: [Properties]
+      summary: Poster status change (PAUSE, RESUME, MARK_SOLD, MARK_RENTED, RENEW)
+      parameters: [{ $ref: '#/components/parameters/PublicId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [PAUSE, RESUME, MARK_SOLD, MARK_RENTED, RENEW] }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PropertyDetail' }
+        '422': { $ref: '#/components/responses/BusinessRule' }
+  /properties/{publicId}/media:
+    put:
+      tags: [Properties, Media]
+      summary: Set ordered images of a listing (from uploaded media IDs)
+      parameters: [{ $ref: '#/components/parameters/PublicId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  maxItems: 30
+                  items:
+                    type: object
+                    required: [mediaId]
+                    properties:
+                      mediaId: { type: string }
+                      isCover: { type: boolean }
+                      caption: { type: string, maxLength: 120 }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PropertyDetail' }
+  /properties/{publicId}/contact:
+    post:
+      tags: [Properties]
+      summary: Reveal poster contact (logged-in, rate-limited; logs a CALL_CLICK enquiry)
+      parameters: [{ $ref: '#/components/parameters/PublicId' }]
+      responses:
+        '200':
+          description: Contact
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: { type: string }
+                  phone: { type: string }
+                  whatsappAvailable: { type: boolean }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /amenities:
+    get:
+      tags: [Properties]
+      summary: Amenity catalogue
+      security: []
+      responses:
+        '200':
+          description: Amenities
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Amenity' }
+
+  # ---------------------------------------------------------------- Media
+  /media:
+    post:
+      tags: [Media]
+      summary: Upload an image (JPEG/PNG/WebP/HEIC, ≤ 10 MB)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: Uploaded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaAsset' }
+        '413': { description: Too large }
+        '415': { description: Unsupported type }
+
+  # ---------------------------------------------------------------- Shortlist
+  /me/shortlist:
+    get:
+      tags: [Shortlist]
+      summary: My shortlisted properties
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Shortlist
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PropertySummaryPage' }
+  /me/shortlist/{publicId}:
+    parameters: [{ $ref: '#/components/parameters/PublicId' }]
+    put:
+      tags: [Shortlist]
+      summary: Add to shortlist (idempotent)
+      responses:
+        '204': { description: Added }
+    delete:
+      tags: [Shortlist]
+      summary: Remove from shortlist
+      responses:
+        '204': { description: Removed }
+
+  # ---------------------------------------------------------------- Enquiries
+  /properties/{publicId}/enquiries:
+    post:
+      tags: [Enquiries]
+      summary: Enquire about a listing (logged in, or with a verified OTP token)
+      security: [{}, { bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/PublicId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EnquiryInput' }
+      responses:
+        '201':
+          description: Enquiry created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Enquiry' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /me/enquiries/received:
+    get:
+      tags: [Enquiries]
+      summary: Enquiries received on my listings (owner inbox)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Enquiries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnquiryPage' }
+  /me/enquiries/sent:
+    get:
+      tags: [Enquiries]
+      summary: Enquiries I have sent
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Enquiries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnquiryPage' }
+
+  # ---------------------------------------------------------------- CRM (role BROKER + plan entitlement)
+  /crm/leads:
+    get:
+      tags: [CRM]
+      summary: My leads
+      parameters:
+        - { name: stage, in: query, schema: { $ref: '#/components/schemas/LeadStage' } }
+        - { name: q, in: query, schema: { type: string }, description: Name or phone }
+        - { name: followUpDue, in: query, schema: { type: string, enum: [OVERDUE, TODAY, UPCOMING] } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Leads
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadPage' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [CRM]
+      summary: Create a manual lead
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LeadInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lead' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /crm/leads/{publicId}:
+    parameters: [{ $ref: '#/components/parameters/PublicId' }]
+    get:
+      tags: [CRM]
+      summary: Lead with activities, follow-ups, visits
+      responses:
+        '200':
+          description: Lead
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadDetail' }
+    patch:
+      tags: [CRM]
+      summary: Update lead (stage, requirement, contact)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LeadUpdate' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lead' }
+  /crm/leads/{publicId}/activities:
+    post:
+      tags: [CRM]
+      summary: Log a note/call/WhatsApp activity
+      parameters: [{ $ref: '#/components/parameters/PublicId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type]
+              properties:
+                type: { type: string, enum: [NOTE, CALL, WHATSAPP, SMS, EMAIL] }
+                body: { type: string, maxLength: 2000 }
+      responses:
+        '201':
+          description: Logged
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadActivity' }
+  /crm/leads/{publicId}/follow-ups:
+    post:
+      tags: [CRM]
+      summary: Schedule a follow-up
+      parameters: [{ $ref: '#/components/parameters/PublicId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dueAt]
+              properties:
+                dueAt: { type: string, format: date-time }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '201':
+          description: Scheduled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FollowUp' }
+  /crm/follow-ups/{publicId}:
+    patch:
+      tags: [CRM]
+      summary: Complete, reschedule or cancel a follow-up
+      parameters: [{ $ref: '#/components/parameters/PublicId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { type: string, enum: [DONE, CANCELLED] }
+                dueAt: { type: string, format: date-time }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FollowUp' }
+  /crm/leads/{publicId}/site-visits:
+    post:
+      tags: [CRM]
+      summary: Schedule a site visit
+      parameters: [{ $ref: '#/components/parameters/PublicId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scheduledAt]
+              properties:
+                scheduledAt: { type: string, format: date-time }
+                propertyId: { type: string, description: Optional listing publicId }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '201':
+          description: Scheduled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteVisit' }
+  /crm/site-visits:
+    get:
+      tags: [CRM]
+      summary: My site visits in a date range (calendar)
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: Visits
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SiteVisit' }
+  /crm/site-visits/{publicId}:
+    patch:
+      tags: [CRM]
+      summary: Update visit status/outcome
+      parameters: [{ $ref: '#/components/parameters/PublicId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { type: string, enum: [COMPLETED, CANCELLED, NO_SHOW] }
+                scheduledAt: { type: string, format: date-time }
+                outcomeNote: { type: string, maxLength: 1000 }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteVisit' }
+  /crm/dashboard:
+    get:
+      tags: [CRM]
+      summary: Counts for the broker home screen
+      responses:
+        '200':
+          description: Dashboard
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  newLeads: { type: integer }
+                  followUpsDueToday: { type: integer }
+                  overdueFollowUps: { type: integer }
+                  visitsToday: { type: integer }
+                  activeListings: { type: integer }
+
+  # ---------------------------------------------------------------- Subscriptions
+  /plans:
+    get:
+      tags: [Subscriptions]
+      summary: Purchasable plans
+      security: []
+      parameters:
+        - { name: audience, in: query, schema: { type: string, enum: [OWNER, BROKER] } }
+      responses:
+        '200':
+          description: Plans
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Plan' }
+  /me/subscription:
+    get:
+      tags: [Subscriptions]
+      summary: Current subscription and entitlement usage
+      responses:
+        '200':
+          description: Subscription
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Subscription' }
+  /subscriptions/checkout:
+    post:
+      tags: [Subscriptions]
+      summary: Start checkout; returns gateway order details for the client SDK
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [planCode]
+              properties:
+                planCode: { type: string }
+      responses:
+        '201':
+          description: Checkout created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Checkout' }
+  /payments/webhook/{gateway}:
+    post:
+      tags: [Subscriptions]
+      summary: Payment gateway webhook (signature-verified, idempotent)
+      security: []
+      parameters:
+        - { name: gateway, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Acknowledged }
+
+  # ---------------------------------------------------------------- Reports
+  /reports:
+    post:
+      tags: [Reports]
+      summary: Report a listing or user
+      security: [{}, { bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetType, targetId, reason]
+              properties:
+                targetType: { type: string, enum: [PROPERTY, USER] }
+                targetId: { type: string }
+                reason: { type: string, enum: [FAKE, ALREADY_SOLD, WRONG_INFO, FRAUD, SPAM, OTHER] }
+                details: { type: string, maxLength: 1000 }
+      responses:
+        '201': { description: Reported }
+
+  # ---------------------------------------------------------------- Admin (MODERATOR / ADMIN)
+  /admin/moderation/properties:
+    get:
+      tags: [Admin]
+      summary: Review queue (PENDING_REVIEW by default)
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/PropertyStatus' } }
+        - { name: city, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Queue
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PropertySummaryPage' }
+  /admin/moderation/properties/{publicId}/decision:
+    post:
+      tags: [Admin]
+      summary: Approve, reject, suspend or reinstate a listing
+      parameters: [{ $ref: '#/components/parameters/PublicId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ModerationDecision' }
+      responses:
+        '200': { description: Applied }
+  /admin/brokers/{publicId}/verification:
+    post:
+      tags: [Admin]
+      summary: Verify or reject a broker profile
+      parameters: [{ $ref: '#/components/parameters/PublicId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ModerationDecision' }
+      responses:
+        '200': { description: Applied }
+  /admin/reports:
+    get:
+      tags: [Admin]
+      summary: Abuse reports
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [OPEN, ACTIONED, DISMISSED] } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200': { description: Reports page }
+  /admin/users:
+    get:
+      tags: [Admin]
+      summary: Search users
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: role, in: query, schema: { $ref: '#/components/schemas/Role' } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200': { description: Users page }
+  /admin/cities:
+    get:
+      tags: [Admin]
+      summary: All cities, active and inactive (ADMIN)
+      responses:
+        '200':
+          description: Cities ordered by sort order, then name
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AdminCity' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Admin]
+      summary: Add a city (ADMIN) — not yet implemented
+      responses:
+        '201': { description: Created }
+  /admin/cities/{citySlug}:
+    patch:
+      tags: [Admin]
+      summary: Enable or disable a city (ADMIN). An inactive city disappears from public /cities lookups.
+      parameters:
+        - { name: citySlug, in: path, required: true, schema: { type: string, maxLength: 100 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ActiveToggle' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCity' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/cities/{citySlug}/localities:
+    get:
+      tags: [Admin]
+      summary: All localities of a city, active and inactive (ADMIN)
+      parameters:
+        - { name: citySlug, in: path, required: true, schema: { type: string, maxLength: 100 } }
+      responses:
+        '200':
+          description: Localities ordered by name
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AdminLocality' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Admin]
+      summary: Add a locality (ADMIN) — not yet implemented
+      parameters:
+        - { name: citySlug, in: path, required: true, schema: { type: string } }
+      responses:
+        '201': { description: Created }
+  /admin/cities/{citySlug}/localities/{localitySlug}:
+    patch:
+      tags: [Admin]
+      summary: Enable or disable a locality (ADMIN). Public lookups show a locality only if it and its city are active.
+      parameters:
+        - { name: citySlug, in: path, required: true, schema: { type: string, maxLength: 100 } }
+        - { name: localitySlug, in: path, required: true, schema: { type: string, maxLength: 100 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ActiveToggle' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminLocality' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    PublicId:
+      name: publicId
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[0-9A-HJKMNP-TV-Z]{26}$' }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
+    Size:
+      name: size
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+
+  responses:
+    BadRequest:
+      description: Validation failed
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: Not authenticated
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Not allowed
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Not found
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: Conflict (duplicate or stale version)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    BusinessRule:
+      description: Business rule violated (e.g. LISTING_QUOTA_EXCEEDED)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ServiceUnavailable:
+      description: A dependency is unavailable (e.g. OTP_DELIVERY_FAILED when the SMS provider fails); safe to retry
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TooManyRequests:
+      description: Rate limited
+      headers:
+        Retry-After: { schema: { type: integer } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    # ---- common
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        code: { type: string, examples: [LISTING_NOT_FOUND, OTP_INVALID, LISTING_QUOTA_EXCEEDED] }
+        requestId: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              code: { type: string }
+              message: { type: string }
+    PageMeta:
+      type: object
+      required: [page, size, totalItems, totalPages]
+      properties:
+        page: { type: integer }
+        size: { type: integer }
+        totalItems: { type: integer, format: int64 }
+        totalPages: { type: integer }
+
+    # ---- enums
+    Role: { type: string, enum: [USER, BROKER, MODERATOR, ADMIN] }
+    TransactionType: { type: string, enum: [SALE, RENT] }
+    PosterType: { type: string, enum: [OWNER, BROKER] }
+    PropertyType:
+      type: string
+      enum: [APARTMENT, INDEPENDENT_HOUSE, VILLA, BUILDER_FLOOR, PLOT, SHOP, OFFICE, WAREHOUSE, SHOWROOM, AGRICULTURAL_LAND]
+    PropertyStatus:
+      type: string
+      enum: [DRAFT, PENDING_REVIEW, ACTIVE, PAUSED, REJECTED, SUSPENDED, SOLD, RENTED, EXPIRED]
+    AreaUnit: { type: string, enum: [SQFT, SQYD, SQM, ACRE, BIGHA, BISWA] }
+    Furnishing: { type: string, enum: [UNFURNISHED, SEMI_FURNISHED, FURNISHED] }
+    LeadStage: { type: string, enum: [NEW, CONTACTED, SITE_VISIT_SCHEDULED, NEGOTIATION, WON, LOST] }
+
+    # ---- auth
+    OtpRequest:
+      type: object
+      required: [phone, purpose]
+      properties:
+        phone: { type: string, pattern: '^\+91[6-9][0-9]{9}$' }
+        purpose: { type: string, enum: [LOGIN, VERIFY_PHONE, ENQUIRY] }
+    OtpRequestResult:
+      type: object
+      properties:
+        challengeId: { type: string }
+        expiresInSeconds: { type: integer }
+        resendAfterSeconds: { type: integer }
+    OtpVerify:
+      type: object
+      required: [challengeId, code]
+      properties:
+        challengeId: { type: string }
+        code: { type: string, pattern: '^[0-9]{6}$' }
+        client: { type: string, enum: [WEB, ANDROID, IOS] }
+    PasswordLogin:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, description: Phone or email }
+        password: { type: string, format: password }
+    RefreshRequest:
+      type: object
+      properties:
+        refreshToken: { type: string }
+    AuthTokens:
+      type: object
+      properties:
+        accessToken: { type: string }
+        accessTokenExpiresIn: { type: integer, description: seconds }
+        refreshToken: { type: string, description: Mobile only; web receives an HttpOnly cookie }
+        otpRequired: { type: boolean }
+        user: { $ref: '#/components/schemas/UserProfile' }
+
+    # ---- users
+    UserProfile:
+      type: object
+      properties:
+        id: { type: string }
+        fullName: { type: string }
+        phone: { type: string }
+        email: { type: string, format: email }
+        roles: { type: array, items: { $ref: '#/components/schemas/Role' } }
+        preferredCity: { type: string, description: City slug }
+        preferredLanguage: { type: string, enum: [en, hi] }
+        avatarUrl: { type: string, format: uri }
+        brokerProfile: { $ref: '#/components/schemas/BrokerProfile' }
+    UpdateProfile:
+      type: object
+      properties:
+        fullName: { type: string, maxLength: 100 }
+        email: { type: string, format: email }
+        preferredCity: { type: string }
+        preferredLanguage: { type: string, enum: [en, hi] }
+        avatarMediaId: { type: string }
+    BrokerProfileInput:
+      type: object
+      required: [operatingCities]
+      properties:
+        agencyName: { type: string, maxLength: 150 }
+        reraNumber: { type: string, maxLength: 50 }
+        officeAddress: { type: string, maxLength: 300 }
+        operatingCities: { type: array, items: { type: string }, minItems: 1 }
+        yearsExperience: { type: integer, minimum: 0 }
+        bio: { type: string, maxLength: 1000 }
+    BrokerProfile:
+      allOf:
+        - $ref: '#/components/schemas/BrokerProfileInput'
+        - type: object
+          properties:
+            verificationStatus: { type: string, enum: [UNVERIFIED, PENDING, VERIFIED, REJECTED] }
+
+    # ---- locations
+    City:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        slug: { type: string }
+        state: { type: string }
+    Locality:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        slug: { type: string }
+        pincode: { type: string }
+    AdminCity:
+      type: object
+      required: [id, name, slug, state, active, localityCount, activeLocalityCount]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        slug: { type: string }
+        state: { type: string }
+        active: { type: boolean }
+        localityCount: { type: integer }
+        activeLocalityCount: { type: integer }
+    AdminLocality:
+      type: object
+      required: [id, name, slug, active]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        slug: { type: string }
+        pincode: { type: string, nullable: true }
+        active: { type: boolean }
+    ActiveToggle:
+      type: object
+      required: [active]
+      properties:
+        active: { type: boolean }
+
+    # ---- properties
+    Amenity:
+      type: object
+      properties:
+        code: { type: string }
+        label: { type: string }
+        category: { type: string }
+    Area:
+      type: object
+      required: [value, unit]
+      properties:
+        value: { type: number }
+        unit: { $ref: '#/components/schemas/AreaUnit' }
+        sqft: { type: number, readOnly: true }
+    PropertyInput:
+      type: object
+      required: [transactionType, propertyType, title, citySlug, localitySlug, price, area]
+      properties:
+        transactionType: { $ref: '#/components/schemas/TransactionType' }
+        propertyType: { $ref: '#/components/schemas/PropertyType' }
+        title: { type: string, minLength: 10, maxLength: 150 }
+        description: { type: string, maxLength: 5000 }
+        citySlug: { type: string }
+        localitySlug: { type: string }
+        addressLine: { type: string, maxLength: 300 }
+        landmark: { type: string, maxLength: 150 }
+        pincode: { type: string, pattern: '^[0-9]{6}$' }
+        latitude: { type: number }
+        longitude: { type: number }
+        showExactLocation: { type: boolean, default: false }
+        price: { type: integer, format: int64, minimum: 1 }
+        priceNegotiable: { type: boolean }
+        maintenanceMonthly: { type: integer, format: int64 }
+        securityDeposit: { type: integer, format: int64 }
+        area: { $ref: '#/components/schemas/Area' }
+        bedrooms: { type: integer, minimum: 0, maximum: 20 }
+        bathrooms: { type: integer, minimum: 0, maximum: 20 }
+        floorNumber: { type: integer }
+        totalFloors: { type: integer }
+        furnishing: { $ref: '#/components/schemas/Furnishing' }
+        facing: { type: string, enum: [N, NE, E, SE, S, SW, W, NW] }
+        possessionStatus: { type: string, enum: [READY, UNDER_CONSTRUCTION] }
+        availableFrom: { type: string, format: date }
+        ownershipType: { type: string, enum: [FREEHOLD, LEASEHOLD, POWER_OF_ATTORNEY, CO_OPERATIVE] }
+        amenities: { type: array, items: { type: string } }
+        attributes: { type: object, additionalProperties: true }
+        version: { type: integer, description: Required on update (optimistic locking) }
+    PropertySummary:
+      type: object
+      properties:
+        id: { type: string }
+        slug: { type: string }
+        title: { type: string }
+        transactionType: { $ref: '#/components/schemas/TransactionType' }
+        propertyType: { $ref: '#/components/schemas/PropertyType' }
+        status: { $ref: '#/components/schemas/PropertyStatus' }
+        price: { type: integer, format: int64 }
+        area: { $ref: '#/components/schemas/Area' }
+        bedrooms: { type: integer }
+        city: { $ref: '#/components/schemas/City' }
+        locality: { $ref: '#/components/schemas/Locality' }
+        coverImageUrl: { type: string, format: uri }
+        posterType: { $ref: '#/components/schemas/PosterType' }
+        isFeatured: { type: boolean }
+        isShortlisted: { type: boolean, description: Present when authenticated }
+        publishedAt: { type: string, format: date-time }
+    PropertySummaryPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/PropertySummary' } }
+    PropertyDetail:
+      allOf:
+        - $ref: '#/components/schemas/PropertySummary'
+        - type: object
+          properties:
+            description: { type: string }
+            images: { type: array, items: { $ref: '#/components/schemas/MediaAsset' } }
+            amenities: { type: array, items: { $ref: '#/components/schemas/Amenity' } }
+            details: { $ref: '#/components/schemas/PropertyInput' }
+            poster:
+              type: object
+              properties:
+                name: { type: string }
+                type: { $ref: '#/components/schemas/PosterType' }
+                brokerVerified: { type: boolean }
+                agencyName: { type: string }
+            rejectionReason: { type: string, description: Visible to poster only }
+            expiresAt: { type: string, format: date-time }
+            version: { type: integer }
+
+    # ---- media
+    MediaAsset:
+      type: object
+      properties:
+        id: { type: string }
+        urls:
+          type: object
+          properties:
+            thumb: { type: string, format: uri }
+            card: { type: string, format: uri }
+            large: { type: string, format: uri }
+        width: { type: integer }
+        height: { type: integer }
+        isCover: { type: boolean }
+        caption: { type: string }
+
+    # ---- enquiries / CRM
+    EnquiryInput:
+      type: object
+      properties:
+        name: { type: string, maxLength: 100 }
+        phone: { type: string, description: Required when not authenticated }
+        otpChallengeId: { type: string, description: Required when not authenticated }
+        otpCode: { type: string }
+        message: { type: string, maxLength: 1000 }
+        channel: { type: string, enum: [FORM, CALL_CLICK, WHATSAPP_CLICK], default: FORM }
+    Enquiry:
+      type: object
+      properties:
+        id: { type: string }
+        property: { $ref: '#/components/schemas/PropertySummary' }
+        buyerName: { type: string }
+        buyerPhone: { type: string, description: Visible to poster only }
+        message: { type: string }
+        channel: { type: string }
+        createdAt: { type: string, format: date-time }
+    EnquiryPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Enquiry' } }
+    LeadRequirement:
+      type: object
+      properties:
+        transactionType: { $ref: '#/components/schemas/TransactionType' }
+        propertyTypes: { type: array, items: { $ref: '#/components/schemas/PropertyType' } }
+        budgetMin: { type: integer, format: int64 }
+        budgetMax: { type: integer, format: int64 }
+        localities: { type: array, items: { type: string } }
+        bedrooms: { type: array, items: { type: integer } }
+    LeadInput:
+      type: object
+      required: [contactName, contactPhone]
+      properties:
+        contactName: { type: string, maxLength: 100 }
+        contactPhone: { type: string }
+        contactEmail: { type: string, format: email }
+        source: { type: string, enum: [MANUAL, REFERRAL, WALK_IN], default: MANUAL }
+        requirement: { $ref: '#/components/schemas/LeadRequirement' }
+    LeadUpdate:
+      type: object
+      properties:
+        stage: { $ref: '#/components/schemas/LeadStage' }
+        lostReason: { type: string, maxLength: 300 }
+        contactName: { type: string }
+        contactEmail: { type: string, format: email }
+        requirement: { $ref: '#/components/schemas/LeadRequirement' }
+        version: { type: integer }
+    Lead:
+      type: object
+      properties:
+        id: { type: string }
+        contactName: { type: string }
+        contactPhone: { type: string }
+        contactEmail: { type: string }
+        source: { type: string }
+        stage: { $ref: '#/components/schemas/LeadStage' }
+        requirement: { $ref: '#/components/schemas/LeadRequirement' }
+        nextFollowUpAt: { type: string, format: date-time }
+        lastActivityAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        version: { type: integer }
+    LeadPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Lead' } }
+    LeadDetail:
+      allOf:
+        - $ref: '#/components/schemas/Lead'
+        - type: object
+          properties:
+            enquiries: { type: array, items: { $ref: '#/components/schemas/Enquiry' } }
+            activities: { type: array, items: { $ref: '#/components/schemas/LeadActivity' } }
+            followUps: { type: array, items: { $ref: '#/components/schemas/FollowUp' } }
+            siteVisits: { type: array, items: { $ref: '#/components/schemas/SiteVisit' } }
+    LeadActivity:
+      type: object
+      properties:
+        id: { type: string }
+        type: { type: string, enum: [NOTE, CALL, WHATSAPP, SMS, EMAIL, STAGE_CHANGE, VISIT] }
+        body: { type: string }
+        createdAt: { type: string, format: date-time }
+    FollowUp:
+      type: object
+      properties:
+        id: { type: string }
+        leadId: { type: string }
+        dueAt: { type: string, format: date-time }
+        note: { type: string }
+        status: { type: string, enum: [PENDING, DONE, MISSED, CANCELLED] }
+    SiteVisit:
+      type: object
+      properties:
+        id: { type: string }
+        leadId: { type: string }
+        leadName: { type: string }
+        property: { $ref: '#/components/schemas/PropertySummary' }
+        scheduledAt: { type: string, format: date-time }
+        status: { type: string, enum: [SCHEDULED, COMPLETED, CANCELLED, NO_SHOW] }
+        outcomeNote: { type: string }
+
+    # ---- subscriptions
+    Plan:
+      type: object
+      properties:
+        code: { type: string }
+        name: { type: string }
+        audience: { type: string, enum: [OWNER, BROKER] }
+        pricePaise: { type: integer, format: int64 }
+        durationDays: { type: integer }
+        features:
+          type: object
+          properties:
+            maxActiveListings: { type: integer }
+            featuredSlots: { type: integer }
+            crmEnabled: { type: boolean }
+            maxLeads: { type: integer }
+    Subscription:
+      type: object
+      properties:
+        id: { type: string }
+        plan: { $ref: '#/components/schemas/Plan' }
+        status: { type: string, enum: [PENDING_PAYMENT, ACTIVE, EXPIRED, CANCELLED] }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        usage:
+          type: object
+          properties:
+            activeListings: { type: integer }
+            featuredUsed: { type: integer }
+            leads: { type: integer }
+    Checkout:
+      type: object
+      properties:
+        paymentId: { type: string }
+        gateway: { type: string }
+        gatewayOrderId: { type: string }
+        amountPaise: { type: integer, format: int64 }
+        currency: { type: string, const: INR }
+        gatewayKey: { type: string, description: Public key for client SDK }
+
+    # ---- moderation
+    ModerationDecision:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [APPROVE, REJECT, SUSPEND, REINSTATE, VERIFY] }
+        reasonCode: { type: string }
+        note: { type: string, maxLength: 1000 }

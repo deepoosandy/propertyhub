@@ -1,0 +1,175 @@
+# PropertyHub — Database Design
+
+Status: **Draft v0.1 — awaiting approval** · MySQL 8 · InnoDB · `utf8mb4` / `utf8mb4_0900_ai_ci`
+Migrations: Flyway, `backend/src/main/resources/db/migration/V{yyyyMMddHHmm}__{module}_{desc}.sql`.
+
+## 1. Conventions
+
+| Rule | Detail |
+|---|---|
+| Table names | `snake_case`, plural (`properties`) |
+| Primary key | `id BIGINT UNSIGNED AUTO_INCREMENT` |
+| Public ID | `public_id CHAR(26) NOT NULL UNIQUE` (ULID) on every entity exposed by the API |
+| Timestamps | `created_at DATETIME(6) NOT NULL`, `updated_at DATETIME(6) NOT NULL`, stored in UTC |
+| Soft delete | `deleted_at DATETIME(6) NULL` on user-generated content (users, properties, leads) |
+| Optimistic lock | `version INT NOT NULL DEFAULT 0` on mutable aggregates |
+| Enums | `VARCHAR(32)` + `CHECK` constraint (not MySQL `ENUM`, which needs ALTERs to extend) |
+| Money | listing prices `BIGINT` whole rupees; payments `BIGINT` paise |
+| Area | `area_value DECIMAL(12,2)` + `area_unit` + computed `area_sqft DECIMAL(14,2)` for search |
+| Geo | `latitude DECIMAL(9,6)`, `longitude DECIMAL(9,6)`; spatial `POINT SRID 4326` added when map search arrives |
+| Foreign keys | Real FKs **within** a module. **Across** modules: store the ID with an index but **no FK constraint**, which keeps modules separable |
+| Phone | `VARCHAR(16)` E.164 |
+| Secrets | OTP codes, refresh tokens: store SHA-256 hash only |
+
+## 2. Entity-relationship overview
+
+```mermaid
+erDiagram
+  users ||--o{ user_roles : has
+  users ||--o| broker_profiles : "is broker"
+  users ||--o{ refresh_tokens : has
+  states ||--o{ cities : contains
+  cities ||--o{ localities : contains
+  users ||--o{ properties : posts
+  cities ||--o{ properties : "in"
+  localities ||--o{ properties : "in"
+  properties ||--o{ property_media : has
+  media_assets ||--o{ property_media : "used by"
+  properties ||--o{ property_amenities : has
+  amenities ||--o{ property_amenities : ""
+  users ||--o{ shortlists : saves
+  properties ||--o{ shortlists : ""
+  properties ||--o{ enquiries : receives
+  enquiries }o--|| leads : "grouped into"
+  users ||--o{ leads : "owns (poster)"
+  leads ||--o{ lead_activities : logs
+  leads ||--o{ follow_ups : schedules
+  leads ||--o{ site_visits : schedules
+  plans ||--o{ subscriptions : ""
+  users ||--o{ subscriptions : has
+  subscriptions ||--o{ payments : "paid by"
+  properties ||--o{ moderation_actions : ""
+  users ||--o{ reports : files
+```
+
+## 3. Tables by module
+
+### identity
+
+**users**: `id`, `public_id`, `phone` (UNIQUE, nullable until verified), `phone_verified_at`, `email` (UNIQUE, nullable), `email_verified_at`, `password_hash` (nullable), `full_name`, `avatar_media_id` (→ media, no FK), `preferred_city_id` (→ location, no FK), `preferred_language` (`en`/`hi`), `status` (`ACTIVE`, `BLOCKED`, `DELETED`), `last_login_at`, timestamps, `deleted_at`, `version`.
+
+**user_roles**: `user_id` FK, `role` (`USER`, `BROKER`, `MODERATOR`, `ADMIN`). PK (`user_id`, `role`).
+
+**broker_profiles**: `user_id` PK/FK, `agency_name`, `rera_number`, `rera_state` (default `UP`), `office_address`, `operating_city_ids` (JSON array), `years_experience`, `verification_status` (`UNVERIFIED`, `PENDING`, `VERIFIED`, `REJECTED`), `verified_at`, `bio`, timestamps.
+
+**otp_challenges**: `id`, `public_id` (ULID, returned to clients as `challengeId`), `phone`, `purpose` (`LOGIN`, `VERIFY_PHONE`, `ENQUIRY`), `code_hash`, `attempts`, `expires_at`, `consumed_at`, `request_ip`, `created_at`. Index (`phone`, `created_at`) for rate limiting. Purged after 7 days.
+
+**refresh_tokens**: `id`, `user_id` FK, `token_hash` UNIQUE, `family_id` (ULID, one per login session), `client` (`WEB`, `ANDROID`, `IOS`), `expires_at`, `revoked_at`, `replaced_by_id`, `created_at`, `user_agent`, `ip`.
+
+### location
+
+**states**: `id`, `code` (`UP`), `name`.
+
+**cities**: `id`, `public_id`, `state_id` FK, `name`, `slug` UNIQUE (`lucknow`), `is_active`, `bigha_in_sqft DECIMAL(12,2)`, `biswa_in_sqft DECIMAL(12,2)`, `listing_expiry_days`, `latitude`, `longitude`, `sort_order`.
+
+**localities**: `id`, `public_id`, `city_id` FK, `name`, `slug` (UNIQUE per city), `pincode`, `latitude`, `longitude`, `is_active`, `aliases` (JSON, e.g. alternative spellings for search). UNIQUE (`city_id`, `slug`).
+
+Seed (`R__location_seed.sql`, idempotent upserts with fixed `public_id`s): UP; Lucknow and Balrampur, plus initial localities (Lucknow: Gomti Nagar, Hazratganj, Indira Nagar, Aliganj, Alambagh, Jankipuram; Balrampur: Civil Lines, Station Road). The list is provisional until the business supplies the curated one. `bigha_in_sqft`, `biswa_in_sqft` and `listing_expiry_days` stay NULL until confirmed.
+
+### media
+
+**media_assets**: `id`, `public_id`, `owner_user_id`, `kind` (`IMAGE`, `DOCUMENT`), `storage_key`, `mime_type`, `size_bytes`, `width`, `height`, `variants` (JSON: thumb/card/large keys), `checksum_sha256`, `status` (`UPLOADED`, `PROCESSED`, `FAILED`, `ORPHANED`), timestamps.
+
+### listing
+
+**properties**: the core table.
+
+| Column | Notes |
+|---|---|
+| `id`, `public_id`, `slug` | slug generated from title + locality |
+| `posted_by_user_id` | → identity (no FK) |
+| `poster_type` | `OWNER`, `BROKER` |
+| `transaction_type` | `SALE`, `RENT` |
+| `property_type` | `APARTMENT`, `INDEPENDENT_HOUSE`, `VILLA`, `BUILDER_FLOOR`, `PLOT`, `SHOP`, `OFFICE`, `WAREHOUSE`, `SHOWROOM`, `AGRICULTURAL_LAND` |
+| `status` | `DRAFT`, `PENDING_REVIEW`, `ACTIVE`, `PAUSED`, `REJECTED`, `SUSPENDED`, `SOLD`, `RENTED`, `EXPIRED` |
+| `title`, `description` | `VARCHAR(150)`, `TEXT` |
+| `city_id`, `locality_id` | → location (no FK) |
+| `address_line`, `landmark`, `pincode`, `latitude`, `longitude`, `show_exact_location` | |
+| `price` | `BIGINT` rupees (sale price or monthly rent) |
+| `price_negotiable`, `maintenance_monthly`, `security_deposit` | |
+| `area_value`, `area_unit`, `area_sqft` | `area_unit`: `SQFT`, `SQYD`, `SQM`, `ACRE`, `BIGHA`, `BISWA` |
+| `carpet_area_sqft`, `plot_length_ft`, `plot_width_ft` | optional |
+| `bedrooms`, `bathrooms`, `balconies`, `floor_number`, `total_floors` | nullable (not relevant for plots/land) |
+| `furnishing` | `UNFURNISHED`, `SEMI_FURNISHED`, `FURNISHED` |
+| `facing`, `age_years`, `possession_status` (`READY`, `UNDER_CONSTRUCTION`), `available_from` | |
+| `ownership_type` | `FREEHOLD`, `LEASEHOLD`, `POWER_OF_ATTORNEY`, `CO_OPERATIVE` |
+| `rera_project_id` | optional |
+| `attributes` | `JSON` for rare, type-specific fields (road width, boundary wall, …) |
+| `is_featured`, `featured_until` | paid boost |
+| `published_at`, `expires_at`, `view_count`, `enquiry_count` | counters updated asynchronously |
+| timestamps, `deleted_at`, `version` | |
+
+Indexes:
+- `idx_search_main (city_id, status, transaction_type, property_type, price)`
+- `idx_search_locality (locality_id, status, transaction_type, price)`
+- `idx_poster (posted_by_user_id, status)`
+- `idx_expiry (status, expires_at)` for the expiry job
+- `FULLTEXT ft_title_desc (title, description)`
+
+**property_media**: `property_id` FK, `media_asset_id` (→ media, no FK), `sort_order`, `is_cover`, `caption`. PK (`property_id`, `media_asset_id`).
+
+**amenities**: `id`, `code` UNIQUE (`LIFT`, `POWER_BACKUP`, `PARKING`, `GATED`, `BOREWELL`, …), `label`, `category`, `applicable_types` (JSON).
+**property_amenities**: (`property_id` FK, `amenity_id` FK) PK.
+
+**shortlists**: (`user_id`, `property_id` FK) PK, `created_at`.
+
+### crm
+
+**enquiries**: `id`, `public_id`, `property_id` (→ listing), `poster_user_id`, `buyer_user_id` (nullable), `buyer_name`, `buyer_phone`, `buyer_email`, `message`, `channel` (`FORM`, `CALL_CLICK`, `WHATSAPP_CLICK`), `source` (`WEB`, `ANDROID`, `IOS`), `lead_id` FK, `created_at`. Index (`poster_user_id`, `created_at`); a uniqueness/rate rule stops the same buyer phone + property more than once per 24 h.
+
+**leads**: `id`, `public_id`, `owner_user_id` (the broker/owner who works the lead), `assigned_to_user_id` (future: agency staff), `contact_name`, `contact_phone`, `contact_email`, `source` (`ENQUIRY`, `MANUAL`, `REFERRAL`, `WALK_IN`), `stage` (`NEW`, `CONTACTED`, `SITE_VISIT_SCHEDULED`, `NEGOTIATION`, `WON`, `LOST`), `lost_reason`, `requirement` (JSON: budget min/max, types, localities, bedrooms), `interested_property_ids` (JSON), `next_follow_up_at` (denormalized for list sorting), `last_activity_at`, timestamps, `deleted_at`, `version`.
+One live lead per contact per owner: generated column `active_phone = IF(deleted_at IS NULL, contact_phone, NULL)` with UNIQUE (`owner_user_id`, `active_phone`) (MySQL allows repeated NULLs, so soft-deleted rows don't collide).
+Index (`owner_user_id`, `stage`, `next_follow_up_at`).
+
+**lead_activities**: `id`, `lead_id` FK, `actor_user_id`, `type` (`NOTE`, `CALL`, `WHATSAPP`, `SMS`, `EMAIL`, `STAGE_CHANGE`, `VISIT`), `body`, `metadata` JSON, `created_at`.
+
+**follow_ups**: `id`, `public_id`, `lead_id` FK, `due_at`, `note`, `status` (`PENDING`, `DONE`, `MISSED`, `CANCELLED`), `completed_at`, `reminder_sent_at`, timestamps. Index (`status`, `due_at`) for reminder job.
+
+**site_visits**: `id`, `public_id`, `lead_id` FK, `property_id` (→ listing, nullable for off-platform property), `scheduled_at`, `status` (`SCHEDULED`, `COMPLETED`, `CANCELLED`, `NO_SHOW`), `outcome_note`, `feedback_rating`, timestamps.
+
+### subscription
+
+**plans**: `id`, `code` UNIQUE (`OWNER_FREE`, `BROKER_STARTER`, …), `name`, `audience` (`OWNER`, `BROKER`), `price_paise`, `duration_days`, `features` JSON (`maxActiveListings`, `featuredSlots`, `crmEnabled`, `maxLeads`…), `is_active`, `sort_order`.
+
+**subscriptions**: `id`, `public_id`, `user_id`, `plan_id` FK, `status` (`PENDING_PAYMENT`, `ACTIVE`, `EXPIRED`, `CANCELLED`), `starts_at`, `ends_at`, `plan_snapshot` JSON (features frozen at purchase), timestamps. Index (`user_id`, `status`, `ends_at`).
+
+**payments**: `id`, `public_id`, `subscription_id` FK, `user_id`, `amount_paise`, `currency` (`INR`), `gateway` , `gateway_order_id` UNIQUE, `gateway_payment_id` UNIQUE, `status` (`CREATED`, `PAID`, `FAILED`, `REFUNDED`), `raw_webhook` JSON, `paid_at`, timestamps. GST invoice fields are added when billing details are confirmed.
+
+### moderation
+
+**moderation_actions**: `id`, `target_type` (`PROPERTY`, `USER`, `BROKER_PROFILE`), `target_id`, `moderator_user_id`, `action` (`APPROVE`, `REJECT`, `SUSPEND`, `REINSTATE`, `VERIFY`), `reason_code`, `note`, `created_at`. Index (`target_type`, `target_id`).
+
+**reports**: `id`, `public_id`, `reporter_user_id` (nullable), `target_type`, `target_id`, `reason` (`FAKE`, `ALREADY_SOLD`, `WRONG_INFO`, `FRAUD`, `SPAM`, `OTHER`), `details`, `status` (`OPEN`, `ACTIONED`, `DISMISSED`), `resolved_by_user_id`, `resolved_at`, `created_at`.
+
+### notification
+
+**notifications**: `id`, `user_id` (nullable), `channel` (`SMS`, `EMAIL`, `PUSH`, `WHATSAPP`, `IN_APP`), `template_code`, `recipient`, `payload` JSON, `status` (`PENDING`, `SENT`, `FAILED`), `attempts`, `last_error`, `scheduled_at`, `sent_at`, `read_at` (in-app), timestamps. Index (`status`, `scheduled_at`).
+
+**device_tokens**: `id`, `user_id`, `platform`, `token` UNIQUE, `last_seen_at`.
+
+### shared
+
+**audit_log**: `id`, `actor_user_id`, `action`, `entity_type`, `entity_id`, `changes` JSON, `ip`, `created_at`. Append-only. Holds admin actions and sensitive changes.
+
+Event publication registry (Spring Modulith, if ADR-002 is accepted): `event_publication` (framework-managed).
+
+## 4. Data lifecycle & privacy
+
+- Listings auto-expire after `cities.listing_expiry_days` (e.g. 60). Posters can renew.
+- OTP rows are purged after 7 days. Refresh tokens are purged 30 days after expiry.
+- User deletion request: anonymize PII in `users`, `enquiries`, `leads` (where the user is the buyer), and keep aggregate counts. The process is documented under DPDP Act obligations.
+- Phone numbers are visible only according to the privacy rules in `architecture.md` §5.
+
+## 5. Capacity assumptions (first year)
+
+≤ 50k properties, ≤ 300k media assets (~5 variants on disk), ≤ 100k users, ≤ 500k enquiries. A single MySQL 8 instance on the VPS is comfortably sufficient. Revisit at 10× these numbers.

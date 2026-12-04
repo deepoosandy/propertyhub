@@ -1,0 +1,72 @@
+# Frontend — PropertyHub Web
+
+React · TypeScript (strict) · Vite · Tailwind CSS. One web app with three areas:
+
+1. **Public marketplace** — home, city/locality pages, search, property details, post-property, account.
+2. **Broker CRM** (`/crm/*`, role BROKER) — leads, follow-ups, site visits, my listings, subscription.
+3. **Admin console** (`/admin/*`, roles MODERATOR/ADMIN) — moderation queue, reports, users, plans.
+
+Areas are code-split by route so public pages never load CRM/admin code.
+
+## Structure (feature-sliced)
+
+```
+src/
+├── app/            # bootstrap: providers, router, error boundary, layouts
+├── features/       # one folder per domain feature, mirrors backend modules
+│   ├── auth/       #   components/, hooks/, api.ts, routes.tsx, types.ts
+│   ├── locations/
+│   ├── listings/
+│   ├── search/
+│   ├── crm/
+│   ├── subscription/
+│   └── admin/
+├── shared/
+│   ├── api/        # http client, auth interceptor, generated/ (OpenAPI types — do not edit)
+│   ├── ui/         # design-system primitives (Button, Input, Modal…) — no business logic
+│   ├── lib/        # formatting (INR, area units, dates in Asia/Kolkata), utils
+│   └── config/     # env access (import.meta.env.VITE_*)
+└── main.tsx
+```
+
+Rules:
+- A feature may import from `shared/*` and from another feature **only via its `index.ts`** public exports.
+- `shared/` never imports from `features/`.
+- API types are **generated** from `../docs/api-contract.yaml` into `src/shared/api/generated/`. Never hand-write DTO types.
+
+## Standards
+
+- TypeScript `strict: true`, no `any` (use `unknown` + narrowing). Function components + hooks only.
+- Server state via a query cache library; local UI state via React state. No global store unless justified.
+- Forms: schema-validated; error messages map backend Problem Details `code` → user text.
+- Tailwind only for styling; design tokens (colors, spacing, fonts) in `tailwind` theme config. No inline style objects except dynamic values.
+- Accessibility: semantic HTML, labelled inputs, keyboard navigable, color contrast AA.
+- Mobile-first responsive layouts — most users are on phones.
+- Formatting helpers: prices as `₹1.25 Cr` / `₹45 L` / `₹18,000/month`; areas with unit.
+- Auth: access token kept in memory; refresh token handling per `docs/architecture.md` (ADR-006). Never put tokens in `localStorage`.
+- SEO for public pages: unique `<title>`/meta per route, canonical URLs `/{city}/{locality}/property/{slug}-{publicId}`, see ADR-008 on prerendering.
+
+## Dependencies
+
+Approved baseline (installed in milestone 5, not before): react-router, a query cache (TanStack Query), form + schema validation (react-hook-form + zod), openapi-typescript. Anything else needs a justification.
+
+## Testing
+
+- Vitest + React Testing Library for components/hooks; MSW for API mocking.
+- Playwright for a few critical end-to-end flows (search → details → enquiry; login; post property).
+
+## Commands (available after scaffolding)
+
+```
+npm run dev          # Vite dev server, proxies /api → backend
+npm run build        # type-check + production build
+npm run lint
+npm run test
+npm run gen:api      # regenerate types from docs/api-contract.yaml
+```
+
+## Tooling notes
+
+- TypeScript pinned to 5.9: `openapi-typescript` does not support TS 7 yet. Lint is `oxlint` (Vite template default).
+- **Mock API:** `.env.development` sets `VITE_USE_MOCKS=true`, so `npm run dev` serves `src/mocks/` via MSW (no backend needed; mock OTP is `123456`). Set it to `false` to proxy `/api` to the backend on :8080. Tests always use the same handlers via `msw/node`.
+- Search and details routes are lazy-loaded; keep new areas (`/crm`, `/admin`) lazy too.

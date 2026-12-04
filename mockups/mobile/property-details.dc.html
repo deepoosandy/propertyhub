@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PropertyHub app · Property</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14171A}
+a{color:#0F6B5C}a:hover{color:#0A4F44}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F7F7F5; display: flex; flex-direction: column; overflow: hidden; font-family: Inter, system-ui, sans-serif">
+
+<div style="position: relative; height: 280px; flex: none; background: #DCE8E5; display: flex; align-items: center; justify-content: center; color: #5A6168">
+<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" role="img" aria-label="Property photo placeholder"><rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="9" cy="10" r="1.8"></circle><path d="m21 16-5-5-8 8"></path></svg>
+<a href="AppHome.dc.html" aria-label="Back" style="position: absolute; top: 16px; left: 16px; width: 44px; height: 44px; border-radius: 999px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; color: #14171A"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></a>
+<div style="position: absolute; top: 16px; right: 16px; display: flex; gap: 8px">
+<button type="button" aria-label="Share" style="width: 44px; height: 44px; border-radius: 999px; border: 0; background: #FFFFFF; display: flex; align-items: center; justify-content: center; color: #14171A"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="2.5"></circle><circle cx="6" cy="12" r="2.5"></circle><circle cx="18" cy="19" r="2.5"></circle><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"></path></svg></button>
+<button type="button" aria-label="Save to shortlist" style="width: 44px; height: 44px; border-radius: 999px; border: 0; background: #FFFFFF; display: flex; align-items: center; justify-content: center; color: #14171A"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"></path></svg></button>
+</div>
+<span style="position: absolute; bottom: 12px; right: 12px; padding: 4px 10px; border-radius: 999px; background: #14171A; color: #FFFFFF; font-size: 12px; font-weight: 600">1 / 14</span>
+</div>
+
+<main style="flex: 1; overflow: hidden; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 700; font-size: 28px">₹95 L</span>
+<h1 style="margin: 0; font-size: 18px; font-weight: 600">3 BHK Apartment in Gomti Nagar</h1>
+<span style="font-size: 14px; color: #5A6168">Vibhuti Khand, Gomti Nagar, Lucknow</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{facts}}" as="f" hint-placeholder-count="6">
+<div style="background: #FFFFFF; border: 1px solid #E3E5E2; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; color: #5A6168; font-weight: 600">{{f.k}}</span><span style="font-weight: 600; font-size: 14px">{{f.v}}</span></div>
+</sc-for>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E5E2; border-radius: 12px; padding: 12px; display: flex; gap: 12px; align-items: center">
+<div aria-hidden="true" style="width: 44px; height: 44px; border-radius: 999px; background: #E3F0ED; color: #0A4F44; display: flex; align-items: center; justify-content: center; font-weight: 700">AV</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-weight: 600">Anil Verma</span>
+<span style="font-size: 12px; color: #0A4F44; font-weight: 600">Verified broker · RERA [number]</span>
+</div>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #33393E">Corner apartment on the 4th floor of a gated society with lift, power backup and 24-hour security.</p>
+</main>
+
+<div style="flex: none; background: #FFFFFF; border-top: 1px solid #E3E5E2; padding: 12px 16px 20px; display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 8px">
+<button type="button" style="min-height: 48px; border-radius: 10px; border: 1px solid #0F6B5C; background: #FFFFFF; color: #0F6B5C; font: 600 15px Inter, sans-serif">Call</button>
+<button type="button" style="min-height: 48px; border-radius: 10px; border: 1px solid #0F6B5C; background: #FFFFFF; color: #0F6B5C; font: 600 15px Inter, sans-serif">WhatsApp</button>
+<button type="button" style="min-height: 48px; border-radius: 10px; border: 0; background: #0F6B5C; color: #FFFFFF; font: 600 15px Inter, sans-serif">Enquire</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+facts: [
+{ k: 'Bedrooms', v: '3' }, { k: 'Bathrooms', v: '2' }, { k: 'Area', v: '1,520 sq ft' },
+{ k: 'Floor', v: '4 of 12' }, { k: 'Facing', v: 'East' }, { k: 'Furnishing', v: 'Semi' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

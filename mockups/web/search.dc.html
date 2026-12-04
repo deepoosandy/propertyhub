@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PropertyHub · Search results</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14171A;background:#F7F7F5}
+a{color:#0F6B5C}a:hover{color:#0A4F44}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 100vh; background: #F7F7F5">
+
+<header style="background: #FFFFFF; border-bottom: 1px solid #E3E5E2">
+<div style="max-width: 1200px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 8px; text-decoration: none; color: #14171A">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="{{accent}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V21h14V9.5"></path><path d="M10 21v-6h4v6"></path></svg>
+<span style="font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 700; font-size: 20px">PropertyHub</span>
+</a>
+<label style="flex: 1 1 320px; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid #D5D8D4; border-radius: 10px; background: #FFFFFF">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5A6168" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search locality or project</span>
+<input type="search" value="Gomti Nagar, Lucknow" style="flex: 1; border: 0; outline: none; font: 500 15px Inter, sans-serif; min-width: 0">
+</label>
+<a href="#" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 10px; background: #14171A; color: #FFFFFF; text-decoration: none; font-weight: 600">Log in</a>
+</div>
+</header>
+
+<div style="max-width: 1200px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+<nav aria-label="Breadcrumb" style="font-size: 14px; color: #5A6168; display: flex; gap: 6px; flex-wrap: wrap">
+<a href="Main.dc.html">Home</a><span aria-hidden="true">/</span><a href="#">Lucknow</a><span aria-hidden="true">/</span><span>Gomti Nagar</span>
+</nav>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px">
+<h1 style="margin: 0; font-size: 32px">Apartments for sale in Gomti Nagar, Lucknow</h1>
+<label style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: #4A5157">Sort by
+<select style="min-height: 44px; padding: 0 10px; border: 1px solid #D5D8D4; border-radius: 10px; font: 500 14px Inter, sans-serif; background: #FFFFFF"><option>Newest first</option><option>Price: low to high</option><option>Price: high to low</option></select>
+</label>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<aside aria-label="Filters" style="flex: 1 1 260px; max-width: 100%; background: #FFFFFF; border: 1px solid #E3E5E2; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<h2 style="margin: 0; font-size: 18px">Filters</h2>
+<button type="button" style="min-height: 36px; border: 0; background: none; color: {{accent}}; font: 600 14px Inter, sans-serif">Clear all</button>
+</div>
+<fieldset style="border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px">
+<legend style="font-weight: 600; font-size: 14px; padding: 0 0 10px">Looking to</legend>
+<div style="display: flex; gap: 8px">
+<button type="button" aria-pressed="true" style="flex: 1; min-height: 40px; border-radius: 10px; border: 0; background: {{accent}}; color: #FFFFFF; font: 600 14px Inter, sans-serif">Buy</button>
+<button type="button" aria-pressed="false" style="flex: 1; min-height: 40px; border-radius: 10px; border: 1px solid #D5D8D4; background: #FFFFFF; color: #14171A; font: 500 14px Inter, sans-serif">Rent</button>
+</div>
+</fieldset>
+<fieldset style="border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px">
+<legend style="font-weight: 600; font-size: 14px; padding: 0 0 10px">Budget</legend>
+<div style="display: flex; gap: 8px">
+<label style="flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #5A6168">Min<select style="min-height: 40px; border: 1px solid #D5D8D4; border-radius: 8px; font: 500 14px Inter, sans-serif; background: #FFFFFF"><option>₹40 L</option></select></label>
+<label style="flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #5A6168">Max<select style="min-height: 40px; border: 1px solid #D5D8D4; border-radius: 8px; font: 500 14px Inter, sans-serif; background: #FFFFFF"><option>₹1.5 Cr</option></select></label>
+</div>
+</fieldset>
+<fieldset style="border: 0; padding: 0; margin: 0">
+<legend style="font-weight: 600; font-size: 14px; padding: 0 0 10px">Bedrooms</legend>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{beds}}" as="b" hint-placeholder-count="5">
+<button type="button" aria-pressed="{{b.on}}" style="min-width: 48px; min-height: 40px; border-radius: 999px; border: 1px solid {{b.border}}; background: {{b.bg}}; color: #14171A; font: 500 14px Inter, sans-serif">{{b.label}}</button>
+</sc-for>
+</div>
+</fieldset>
+<fieldset style="border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="font-weight: 600; font-size: 14px; padding: 0 0 10px">Posted by</legend>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 32px"><input type="checkbox" checked style="width: 18px; height: 18px; accent-color: {{accent}}"> Owner</label>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 32px"><input type="checkbox" checked style="width: 18px; height: 18px; accent-color: {{accent}}"> Verified broker</label>
+</fieldset>
+<fieldset style="border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="font-weight: 600; font-size: 14px; padding: 0 0 10px">Area (sq ft)</legend>
+<div style="display: flex; gap: 8px">
+<input aria-label="Minimum area" placeholder="Min" style="flex: 1; min-width: 0; min-height: 40px; padding: 0 10px; border: 1px solid #D5D8D4; border-radius: 8px; font: 400 14px Inter, sans-serif">
+<input aria-label="Maximum area" placeholder="Max" style="flex: 1; min-width: 0; min-height: 40px; padding: 0 10px; border: 1px solid #D5D8D4; border-radius: 8px; font: 400 14px Inter, sans-serif">
+</div>
+</fieldset>
+</aside>
+
+<section aria-label="Results" style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<sc-for list="{{results}}" as="r" hint-placeholder-count="4">
+<article style="background: #FFFFFF; border: 1px solid #E3E5E2; border-radius: 14px; overflow: hidden; display: flex; flex-wrap: wrap">
+<a href="Property.dc.html" aria-label="Open {{r.title}}" style="flex: 1 1 240px; min-height: 180px; background: {{r.tint}}; display: flex; align-items: center; justify-content: center; color: #5A6168">
+<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="9" cy="10" r="1.8"></circle><path d="m21 16-5-5-8 8"></path></svg>
+</a>
+<div style="flex: 999 1 320px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; gap: 12px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<a href="Property.dc.html" style="color: #14171A; text-decoration: none; font-weight: 600; font-size: 17px">{{r.title}}</a>
+<span style="font-size: 14px; color: #5A6168">{{r.place}}</span>
+</div>
+<div style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 22px; font-weight: 700; white-space: nowrap">{{r.price}}</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{r.facts}}" as="f" hint-placeholder-count="3">
+<span style="padding: 4px 10px; border-radius: 8px; background: #F1F3F0; font-size: 13px; color: #33393E">{{f}}</span>
+</sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: auto; padding-top: 10px; border-top: 1px solid #EEF0ED">
+<span style="font-size: 13px; color: #5A6168">{{r.by}}</span>
+<div style="display: flex; gap: 8px">
+<button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid {{accent}}; background: #FFFFFF; color: {{accent}}; font: 600 14px Inter, sans-serif">View phone</button>
+<a href="Property.dc.html" style="display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 10px; background: {{accent}}; color: #FFFFFF; text-decoration: none; font-weight: 600; font-size: 14px">Enquire</a>
+</div>
+</div>
+</div>
+</article>
+</sc-for>
+<nav aria-label="Pagination" style="display: flex; justify-content: center; gap: 8px; padding-top: 8px">
+<button type="button" style="min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid #D5D8D4; background: #FFFFFF; font: 500 14px Inter, sans-serif">Prev</button>
+<button type="button" aria-current="page" style="min-width: 44px; min-height: 44px; border-radius: 10px; border: 0; background: #14171A; color: #FFFFFF; font: 600 14px Inter, sans-serif">1</button>
+<button type="button" style="min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid #D5D8D4; background: #FFFFFF; font: 500 14px Inter, sans-serif">2</button>
+<button type="button" style="min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid #D5D8D4; background: #FFFFFF; font: 500 14px Inter, sans-serif">3</button>
+<button type="button" style="min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid #D5D8D4; background: #FFFFFF; font: 500 14px Inter, sans-serif">Next</button>
+</nav>
+</section>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#0F6B5C","options":["#0F6B5C","#1D4ED8","#B4471A"]},"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+renderVals() {
+const on = ['2', '3'];
+return {
+accent: this.props.accent ?? '#0F6B5C',
+beds: ['1', '2', '3', '4', '5+'].map((label) => ({ label, on: on.includes(label) ? 'true' : 'false', bg: on.includes(label) ? '#E3F0ED' : '#FFFFFF', border: on.includes(label) ? '#0F6B5C' : '#D5D8D4' })),
+results: [
+{ title: '3 BHK Apartment in Gomti Nagar', place: 'Vibhuti Khand, Gomti Nagar, Lucknow', price: '₹95 L', facts: ['3 beds', '2 baths', '1,520 sq ft', 'Ready to move', 'Covered parking'], by: 'Verified broker · posted 2 days ago', tint: '#DCE8E5' },
+{ title: '2 BHK Apartment near Patrakarpuram', place: 'Vipul Khand, Gomti Nagar, Lucknow', price: '₹62 L', facts: ['2 beds', '2 baths', '1,080 sq ft', 'Semi-furnished'], by: 'Owner · posted 5 days ago', tint: '#E8E3DA' },
+{ title: '3 BHK Apartment, park facing', place: 'Gomti Nagar Extension, Lucknow', price: '₹1.1 Cr', facts: ['3 beds', '3 baths', '1,750 sq ft', 'Under construction', 'RERA registered'], by: 'Verified broker · posted 1 week ago', tint: '#E2E5EC' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+# PropertyHub — Requirements
+
+Business requirements that change scope beyond the original blueprint are recorded here. Each entry separates what the product owner **confirmed** from what is still **open**. Do not build an open item until it is answered.
+
+| ID | Requirement | Status | Added |
+|---|---|---|---|
+| REQ-001 | Home & construction service providers marketplace | Confirmed in principle; details open | 2026-12-04 |
+
+---
+
+## REQ-001 Home & construction service providers
+
+### Confirmed (product owner, 2026-12-04)
+
+PropertyHub will onboard service providers who help users build, buy and register property, alongside the property marketplace. Provider categories:
+
+| Category | Work they do |
+|---|---|
+| Architect | Design and plans for a home, house or building |
+| Civil engineer | Structural design and construction supervision for a home or building |
+| Building material supplier | Supplies construction materials |
+| Advocate | Legal work for property registry |
+| Plumber | Plumbing work |
+| Electrician | Electrical work |
+| Contractor | Full contracting work for a construction project |
+| Labour | Labour work on site |
+
+Existing platform rules that also apply here (CLAUDE.md §6):
+- Providers are **city-aware**: a provider serves one or more cities, the same way brokers do. Lucknow and Balrampur are database records, not hardcoded values.
+- Enquiries and reports involving providers are city-aware.
+- Provider categories must be **data (database records)**, not hardcoded, so new categories can be added without code changes.
+
+### Open questions (must be answered before design and build)
+
+1. **Onboarding and verification:** do providers sign up themselves or are they added by admin? What proof is required per category (e.g. Bar Council enrolment for advocates, COA registration for architects, licence for electricians, GST for suppliers)? Is moderation approval required before a profile goes live?
+2. **Business model:** free listing, subscription plans (like brokers), lead-based pricing, or commission? Do plans differ by category?
+3. **User journey:** how do users find providers: a separate "Services" section, or suggestions inside the property journey (e.g. an advocate offered on a property's details page, an architect offered on a plot)?
+4. **Contact flow:** same as property enquiries (call / WhatsApp / enquiry form into a CRM), or a booking or quote-request flow?
+5. **Provider tools:** do providers get a CRM like brokers (leads, follow-ups, site visits), or only a profile and an enquiry inbox?
+6. **Profile content:** which fields per category: experience, portfolio photos, rates, service areas (localities), languages, ratings and reviews?
+7. **Material suppliers:** a profile only, or a product/price catalogue? (A catalogue with ordering is a much larger feature: inventory, delivery, payments.)
+8. **Labour:** individuals or labour contractors/agencies? Daily-wage listings? Any compliance requirements?
+9. **Ratings and reviews:** in scope? Who can review (only users with a recorded enquiry)?
+10. **Priority:** where does this sit in the roadmap (CLAUDE.md §9): after Broker CRM, after Admin portal, or in a later phase?
+
+### Proposed architecture (pending answers above)
+
+- New backend module **`provider`** in the modular monolith (no microservice), owning e.g. `provider_categories`, `provider_profiles`, `provider_cities`, `provider_media`. Reuses `identity` (a new `PROVIDER` role), `location` (cities/localities), `media` (portfolio photos), `moderation` (profile verification), `notification`, and, depending on Q2 and Q5, `subscription` and `crm`.
+- Web: a public "Services" area (`/{city}/services/{category}`) and a provider dashboard; both lazy-loaded like `/crm` and `/admin`.
+- API: contract-first additions to `docs/api-contract.yaml` once the open questions are answered.
+
+Database design, API contract and screens will be written after the open questions are answered.

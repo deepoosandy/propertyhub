@@ -1,0 +1,20 @@
+package com.propertyhub.support;
+
+import com.propertyhub.identity.web.IdentitySecurityRules;
+import com.propertyhub.location.web.LocationSecurityRules;
+import com.propertyhub.shared.config.ClockConfig;
+import com.propertyhub.shared.security.ProblemSecurityHandlers;
+import com.propertyhub.shared.security.SecurityConfig;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Import;
+
+/** Real security chain + module URL rules for {@code @WebMvcTest} slices. */
+@TestConfiguration(proxyBeanMethods = false)
+@Import({
+  SecurityConfig.class,
+  ProblemSecurityHandlers.class,
+  ClockConfig.class,
+  IdentitySecurityRules.class,
+  LocationSecurityRules.class
+})
+public class WebSecurityTestConfig {}
