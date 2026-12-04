@@ -267,6 +267,8 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PropertyDetail' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden', description: BROKER_NOT_VERIFIED }
+        '422': { $ref: '#/components/responses/BusinessRule', description: 'CITY_NOT_FOUND, LOCALITY_NOT_FOUND, AREA_UNIT_NOT_SUPPORTED, AREA_OUT_OF_RANGE, INVALID_AMENITY' }
   /properties/{publicId}:
     parameters:
       - $ref: '#/components/parameters/PublicId'
@@ -295,13 +297,17 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PropertyDetail' }
+        '400': { $ref: '#/components/responses/BadRequest', description: 'Validation failed or VERSION_REQUIRED' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '404': { $ref: '#/components/responses/NotFound', description: LISTING_NOT_FOUND (also for listings of other users) }
+        '409': { $ref: '#/components/responses/Conflict', description: 'VERSION_CONFLICT, LISTING_NOT_EDITABLE' }
+        '422': { $ref: '#/components/responses/BusinessRule', description: 'CITY_NOT_FOUND, LOCALITY_NOT_FOUND, AREA_UNIT_NOT_SUPPORTED, AREA_OUT_OF_RANGE, INVALID_AMENITY' }
     delete:
       tags: [Properties]
       summary: Soft-delete own listing
       responses:
         '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound', description: LISTING_NOT_FOUND (also for listings of other users) }
   /properties/{publicId}/submit:
     post:
       tags: [Properties]
@@ -313,6 +319,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PropertyDetail' }
+        '403': { $ref: '#/components/responses/Forbidden', description: BROKER_NOT_VERIFIED }
+        '404': { $ref: '#/components/responses/NotFound', description: LISTING_NOT_FOUND (also for listings of other users) }
+        '409': { $ref: '#/components/responses/Conflict', description: 'INVALID_STATUS_TRANSITION, LISTING_LIMIT_REACHED (owner free listing limit)' }
         '422': { $ref: '#/components/responses/BusinessRule' }
   /properties/{publicId}/status:
     post:
@@ -334,6 +343,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PropertyDetail' }
+        '404': { $ref: '#/components/responses/NotFound', description: LISTING_NOT_FOUND (also for listings of other users) }
+        '409': { $ref: '#/components/responses/Conflict', description: INVALID_STATUS_TRANSITION (RENEW is not available yet) }
         '422': { $ref: '#/components/responses/BusinessRule' }
   /properties/{publicId}/media:
     put:
@@ -364,6 +375,10 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PropertyDetail' }
+        '400': { $ref: '#/components/responses/BadRequest', description: 'Validation failed, DUPLICATE_MEDIA, MULTIPLE_COVERS' }
+        '404': { $ref: '#/components/responses/NotFound', description: LISTING_NOT_FOUND (also for listings of other users) }
+        '409': { $ref: '#/components/responses/Conflict', description: LISTING_NOT_EDITABLE }
+        '422': { $ref: '#/components/responses/BusinessRule', description: MEDIA_NOT_OWNED }
   /properties/{publicId}/contact:
     post:
       tags: [Properties]
@@ -1189,7 +1204,7 @@ components:
         localitySlug: { type: string }
         addressLine: { type: string, maxLength: 300 }
         landmark: { type: string, maxLength: 150 }
-        pincode: { type: string, pattern: '^[0-9]{6}$' }
+        pincode: { type: string, pattern: '^[1-9][0-9]{5}$' }
         latitude: { type: number }
         longitude: { type: number }
         showExactLocation: { type: boolean, default: false }

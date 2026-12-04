@@ -7,6 +7,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 
 /** Reference data seeded by migration; only the active flag is changed (by admins). */
 @Entity
@@ -33,6 +34,13 @@ public class City {
 
   @Column(name = "sort_order", nullable = false)
   private int sortOrder;
+
+  /** Local land-unit sizes; null when not configured for this city. */
+  @Column(name = "bigha_in_sqft", precision = 12, scale = 2)
+  private BigDecimal bighaInSqft;
+
+  @Column(name = "biswa_in_sqft", precision = 12, scale = 2)
+  private BigDecimal biswaInSqft;
 
   protected City() {}
 
@@ -62,6 +70,14 @@ public class City {
 
   public int getSortOrder() {
     return sortOrder;
+  }
+
+  public BigDecimal getBighaInSqft() {
+    return bighaInSqft;
+  }
+
+  public BigDecimal getBiswaInSqft() {
+    return biswaInSqft;
   }
 
   public void activate() {

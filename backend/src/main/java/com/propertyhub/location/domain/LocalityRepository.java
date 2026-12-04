@@ -23,6 +23,8 @@ public interface LocalityRepository extends JpaRepository<Locality, Long> {
 
   Optional<Locality> findByCityIdAndSlug(Long cityId, String slug);
 
+  List<Locality> findByIdIn(Collection<Long> ids);
+
   /** One grouped query for total/active locality counts per city. */
   @Query(
       "select new com.propertyhub.location.domain.LocalityCounts(l.cityId, count(l),"

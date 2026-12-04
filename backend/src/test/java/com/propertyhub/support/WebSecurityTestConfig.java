@@ -1,6 +1,7 @@
 package com.propertyhub.support;
 
 import com.propertyhub.identity.web.IdentitySecurityRules;
+import com.propertyhub.listing.web.ListingSecurityRules;
 import com.propertyhub.location.web.LocationSecurityRules;
 import com.propertyhub.media.web.MediaSecurityRules;
 import com.propertyhub.shared.config.ClockConfig;
@@ -16,6 +17,7 @@ import org.springframework.context.annotation.Import;
   ProblemSecurityHandlers.class,
   ClockConfig.class,
   IdentitySecurityRules.class,
+  ListingSecurityRules.class,
   LocationSecurityRules.class,
   MediaSecurityRules.class
 })

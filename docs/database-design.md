@@ -94,7 +94,7 @@ Seed (`R__location_seed.sql`, idempotent upserts with fixed `public_id`s): UP; L
 | `status` | `DRAFT`, `PENDING_REVIEW`, `ACTIVE`, `PAUSED`, `REJECTED`, `SUSPENDED`, `SOLD`, `RENTED`, `EXPIRED` |
 | `title`, `description` | `VARCHAR(150)`, `TEXT` |
 | `city_id`, `locality_id` | → location (no FK) |
-| `address_line`, `landmark`, `pincode`, `latitude`, `longitude`, `show_exact_location` | |
+| `address_line`, `landmark`, `pincode`, `latitude`, `longitude`, `show_exact_location` | `address_line` `VARCHAR(300)` (API `addressLine` maxLength; widened from 255 by `V202612042000`) |
 | `price` | `BIGINT` rupees (sale price or monthly rent) |
 | `price_negotiable`, `maintenance_monthly`, `security_deposit` | |
 | `area_value`, `area_unit`, `area_sqft` | `area_unit`: `SQFT`, `SQYD`, `SQM`, `ACRE`, `BIGHA`, `BISWA` |

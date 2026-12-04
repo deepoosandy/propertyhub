@@ -24,5 +24,6 @@ public interface CityRepository extends JpaRepository<City, Long> {
   @Query("select c from City c join fetch c.state where c.slug = :slug")
   Optional<City> findAnyBySlug(String slug);
 
+  @Query("select c from City c join fetch c.state where c.id in :ids")
   List<City> findByIdIn(Collection<Long> ids);
 }

@@ -1,6 +1,7 @@
 package com.propertyhub.location.application;
 
 import com.propertyhub.location.api.CityRef;
+import com.propertyhub.location.api.LocalityRef;
 import com.propertyhub.location.api.LocationApi;
 import com.propertyhub.location.domain.City;
 import com.propertyhub.location.domain.CityRepository;
@@ -59,6 +60,22 @@ public class LocationService implements LocationApi {
     return cities.findByIdIn(ids).stream().map(LocationService::toRef).toList();
   }
 
+  @Override
+  public Optional<LocalityRef> findActiveLocality(Long cityId, String slug) {
+    return localities
+        .findByCityIdAndSlug(cityId, slug)
+        .filter(Locality::isActive)
+        .map(LocationService::toRef);
+  }
+
+  @Override
+  public List<LocalityRef> findLocalitiesByIds(Collection<Long> ids) {
+    if (ids == null || ids.isEmpty()) {
+      return List.of();
+    }
+    return localities.findByIdIn(ids).stream().map(LocationService::toRef).toList();
+  }
+
   static String escapeLike(String value) {
     return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
   }
@@ -68,6 +85,25 @@ public class LocationService implements LocationApi {
   }
 
   private static CityRef toRef(City c) {
-    return new CityRef(c.getId(), c.getPublicId(), c.getSlug(), c.getName(), c.isActive());
+    return new CityRef(
+        c.getId(),
+        c.getPublicId(),
+        c.getSlug(),
+        c.getName(),
+        c.isActive(),
+        c.getState().getName(),
+        c.getBighaInSqft(),
+        c.getBiswaInSqft());
+  }
+
+  private static LocalityRef toRef(Locality l) {
+    return new LocalityRef(
+        l.getId(),
+        l.getPublicId(),
+        l.getCityId(),
+        l.getSlug(),
+        l.getName(),
+        l.getPincode(),
+        l.isActive());
   }
 }

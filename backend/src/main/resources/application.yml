@@ -99,3 +99,6 @@ app:
     storage-root: ${MEDIA_STORAGE_ROOT:./data/media}
     # Prod: Nginx serves the storage root at /media/.
     public-base-url: ${MEDIA_PUBLIC_BASE_URL:/media/}
+  listing:
+    # REQ-002: listings an OWNER may have under review/active/paused without a paid plan.
+    owner-free-active-limit: 1
