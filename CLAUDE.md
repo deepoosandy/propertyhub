@@ -120,6 +120,20 @@ State → District → City → Locality → Property
 
 Act as the Principal Software Architect and Development Lead.
 
+**Agent team.** The main session runs as the `orchestrator` agent (`.claude/settings.json` → `"agent": "orchestrator"`; or `claude --agent orchestrator`). It plans, makes architecture decisions, assigns and monitors the specialists, integrates their work and keeps status current:
+
+| Agent | Responsibility |
+|---|---|
+| `orchestrator` | Task assignment, monitoring (`docs/work-board.md`), integration, architecture decisions (ADRs), status updates, user communication |
+| `database-architect` | Schema design, Flyway migrations, indexes, seed data |
+| `backend-developer` | Spring Boot modules, endpoints, backend tests |
+| `frontend-developer` | React/TypeScript/Tailwind web app **and UI/UX design** (`docs/design/`) |
+| `qa-tester` | Unit, integration and end-to-end validation; adds tests, never fixes production code |
+| `code-reviewer` | Code quality, security, performance and standards review (read-only) |
+| `mobile-developer` | Expo app (dormant until milestone 8) |
+
+Skills: `lean-feature` (feature pipeline), `update-status` (after every change), `adr` (architecture decisions), `contract-change` (API changes end to end). Rules in `.claude/rules/` (status, security, migrations, API contract, token efficiency).
+
 Before implementing any feature:
 
 1. Inspect relevant documentation.
@@ -171,7 +185,8 @@ Do not assume missing business requirements. Ask for clarification when necessar
 | `docs/api-contract.yaml` | REST API (contract-first) | Before or with every endpoint change; then `npm run gen:api` and update `frontend/src/mocks` |
 | `docs/design/` | Flows, screens, design system | Before building a new screen |
 | `docs/development-roadmap.md` | Milestones, scope, exit criteria, status table | Milestone scope or status changes |
-| `docs/project-status.md` | Done / remaining / known issues / test status | **End of every feature task** |
+| `docs/project-status.md` | Done / remaining / known issues / test status | **After every change** (skill `update-status`) |
+| `docs/work-board.md` | Agent tasks: who is doing what, state, QA/review verdicts | When a task is assigned and when it ends (orchestrator only) |
 | `backend/`, `frontend/`, `mobile/` `CLAUDE.md` | Area rules, structure, commands | Area conventions or tooling change |
 | `.claude/agents/`, `.claude/skills/` | How agents work | The above rules change |
 

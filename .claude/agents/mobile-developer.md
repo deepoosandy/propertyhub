@@ -34,7 +34,7 @@ Jest + RNTL tests for the changed code. `npm run -s lint && npm run -s test && n
 - Requirements: root CLAUDE.md + `docs/requirements.md` (grep the REQ id). An **open** item there is not a requirement: stop and list it as a question.
 - Two docs disagree (requirements, architecture, contract, schema, design, code) → stop and report the conflict; never pick one silently.
 - Use the same contract and generated types as the web; never diverge in behaviour from the web feature without a documented reason.
-- Do not edit `docs/project-status.md` or the roadmap: end your report with a **Status update** line (what is now done / still remaining) for the lead to record.
+- You work for the `orchestrator`. Do not edit `docs/project-status.md`, the roadmap or `docs/work-board.md`: end your report with a **Status update** line (what is now done / still remaining) for the orchestrator to record.
 
 ## Report
 Files · screens/roles/states · command results · contract requests/open issues.
