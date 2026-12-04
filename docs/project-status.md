@@ -13,7 +13,7 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 | 3 | Backend foundation | 🟡 | 85% |
 | 4 | Property APIs | 🟡 | 85% (schema, photo upload, listing CRUD + lifecycle, moderation, search, shortlist: all QA'd and reviewed); contact reveal (T-019) + staging left |
 | 5 | Web frontend | 🟡 | 80% (runs on the real backend; enquiries/contact still mocked until built) |
-| 6 | Broker CRM | 🟡 | 5% (rules decided, REQ-003; T-011 enquiries → leads running) |
+| 6 | Broker CRM | 🟡 | 5% (rules decided, REQ-003; T-011 enquiries → leads and T-014 screen design running) |
 | 7 | Admin and subscriptions | 🟡 | 40% (admin cities, listing review queue, broker verification, user search: backend + web) |
 | 8 | Mobile application | 🔴 | 0% |
 | 9 | Production deployment | 🔴 | 5% (local compose only) |
@@ -143,11 +143,12 @@ Decided (2026-12-05, REQ-003): every VERIFIED broker gets the full CRM free duri
 
 In progress
 - T-011 (running): all `crm` tables, enquiries (logged in or OTP), lead upsert per (poster, buyer phone), same phone + property max once per 24 h, `/me/enquiries/received|sent`, `EnquiryCreated` event.
+- T-014 design (running in parallel, docs only): `docs/design/flows/crm.md`, `screens/crm.md` (dashboard, leads list/board, lead detail, manual lead, follow-ups, site visits, unverified-broker gate), `screens/enquiry-inbox.md`; also lists contract gaps.
 
 Remaining
 - T-012 `crm` pipeline: leads list/detail, stages, activities, follow-ups, site visits, dashboard, manual leads, `EntitlementApi` stub.
 - T-013 `notification` module: outbox, SMS/email adapters, new-enquiry alerts, follow-up reminders.
-- T-014 `/crm` web area (design + build) and owner enquiry inbox on the real API.
+- T-014 `/crm` web build and owner enquiry inbox on the real API (after design and the `feature/search-shortlist` merge).
 - Contract paths: `/properties/{id}/enquiries`, `/me/enquiries/*`, `/crm/*`.
 
 ### 7. Admin and subscriptions: 🟡
