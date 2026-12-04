@@ -11,7 +11,7 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 | 1 | Environment and project initialization | 🟡 | 90% |
 | 2 | Architecture and database design | 🟡 | 75% |
 | 3 | Backend foundation | 🟡 | 85% |
-| 4 | Property APIs | 🟡 | 10% (schema done) |
+| 4 | Property APIs | 🟡 | 25% (schema, photo upload) |
 | 5 | Web frontend | 🟡 | 65% (on mock API) |
 | 6 | Broker CRM | 🔴 | 0% |
 | 7 | Admin and subscriptions | 🟡 | 10% (admin cities only) |
@@ -30,7 +30,7 @@ Percentages are estimates by scope, not effort.
 | Frontend unit/component (Vitest) | ✅ 37 / 37 passed | 9 test files |
 | Frontend lint (oxlint) | ✅ Clean | |
 | Frontend build (tsc + Vite) | ✅ Builds | |
-| Backend (`mvnw verify`) | ✅ 93 run, 0 failed, 0 skipped | Run with Colima (Testcontainers MySQL), 2026-12-04; migrations through `V202612041710` apply cleanly |
+| Backend (`mvnw verify`) | ✅ 121 run, 0 failed, 0 skipped | Run with Colima (Testcontainers MySQL), 2026-12-04; migrations through `V202612041710` apply cleanly |
 | Playwright end-to-end | 🔴 Not set up as a suite | Manual scripted tour of all web pages passed on mock API |
 | CI | 🟡 `.github/workflows/backend.yml` exists | No frontend workflow; repo pushed 2026-12-04, first CI run not yet checked |
 
@@ -81,9 +81,13 @@ Done
 - Schema (2026-12-04): `media_assets` (`V202612041700__media_init`), `properties`, `property_media`, `amenities`, `property_amenities`, `shortlists` (`V202612041710__listing_init`), verified on MySQL 8 via Testcontainers.
 
 - Amenities: provisional starter list of 31 seeded (`R__listing_amenity_seed.sql`); product owner will add more later.
+- `media` module (2026-12-04): `POST /api/v1/media` (JPEG/PNG/WebP ≤ 10 MB, EXIF orientation applied, metadata stripped, JPEG variants 320/640/1280 px, duplicate uploads reused), `StoragePort` + local disk storage, `MediaApi` for other modules; `IdentityApi` (user lookup facade). TwelveMonkeys ImageIO added (approved). 28 new tests.
+
+Known gaps (media)
+- Prod Nginx: `client_max_body_size` ≥ 11m and a `/media/` location on the storage volume (milestone 9 / staging).
+- No orphaned-upload cleanup job yet; two identical uploads at the same instant can both be stored (no unique index).
 
 Remaining
-- `media` module: upload, validation, resize variants, local storage.
 - `listing` module: property CRUD, lifecycle (draft → submitted → live → expired/suspended), amenities, shortlist, contact reveal.
 - Search: filters, sorting, FULLTEXT, pagination, area-unit normalization (bigha/biswa).
 - Expiry job, sitemap endpoint, `EntitlementApi` stub.

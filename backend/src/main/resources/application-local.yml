@@ -18,6 +18,9 @@ springdoc:
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  media:
+    # Served by LocalMediaResources; absolute so the Vite dev server (which proxies only /api) can load images.
+    public-base-url: ${MEDIA_PUBLIC_BASE_URL:http://localhost:8080/media/}
   identity:
     otp:
       # Honoured only in the local profile (DevOtpCodeConfig). Empty disables it.

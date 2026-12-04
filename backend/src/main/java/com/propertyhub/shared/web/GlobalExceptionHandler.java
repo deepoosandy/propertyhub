@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /** Renders every error as RFC 9457 Problem Details with a stable {@code code}. */
@@ -26,6 +27,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
   public static final String VALIDATION_FAILED = "VALIDATION_FAILED";
+  public static final String PAYLOAD_TOO_LARGE = "PAYLOAD_TOO_LARGE";
   private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
   @ExceptionHandler(ApiException.class)
@@ -117,6 +119,22 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             .body(
                 Problems.of(
                     HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "Request body is not readable")));
+  }
+
+  /** Multipart upload over {@code spring.servlet.multipart.max-file-size}/max-request-size. */
+  @Override
+  protected ResponseEntity<Object> handleMaxUploadSizeExceededException(
+      MaxUploadSizeExceededException ex,
+      HttpHeaders headers,
+      HttpStatusCode status,
+      WebRequest request) {
+    return asObject(
+        ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+            .body(
+                Problems.of(
+                    HttpStatus.PAYLOAD_TOO_LARGE,
+                    PAYLOAD_TOO_LARGE,
+                    "The upload exceeds the maximum allowed size")));
   }
 
   @Override

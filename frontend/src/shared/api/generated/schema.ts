@@ -831,7 +831,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Upload an image (JPEG/PNG/WebP/HEIC, ≤ 10 MB) */
+        /**
+         * Upload an image (JPEG/PNG/WebP, ≤ 10 MB)
+         * @description Any authenticated user. The type is detected from the file content (name and Content-Type are ignored). The image is EXIF-oriented, stripped of all metadata and stored only as JPEG variants (thumb 320, card 640, large 1280 px wide, never upscaled); the original is not kept. Re-uploading identical bytes returns the caller's existing asset. Response urls point to the variants; isCover and caption are only set on listing photos.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -857,19 +860,33 @@ export interface paths {
                         "application/json": components["schemas"]["MediaAsset"];
                     };
                 };
-                /** @description Too large */
+                /** @description Missing/empty file (MEDIA_EMPTY) or undecodable image (MEDIA_INVALID_IMAGE) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Over 10 MB or over 50 megapixels (MEDIA_TOO_LARGE); PAYLOAD_TOO_LARGE when the multipart limit rejects the request before it reaches the endpoint */
                 413: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
                 };
-                /** @description Unsupported type */
+                /** @description Not a JPEG, PNG or WebP image, e.g. HEIC (MEDIA_UNSUPPORTED_TYPE) */
                 415: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
                 };
             };
         };
