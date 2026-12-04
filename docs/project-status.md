@@ -13,7 +13,7 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 | 3 | Backend foundation | 🟡 | 85% |
 | 4 | Property APIs | 🟡 | 85% (schema, photo upload, listing CRUD + lifecycle, moderation, search, shortlist: all QA'd and reviewed); contact reveal (T-019) + staging left |
 | 5 | Web frontend | 🟡 | 80% (runs on the real backend; enquiries/contact still mocked until built) |
-| 6 | Broker CRM | 🟡 | 5% (rules decided, REQ-003; T-011 enquiries → leads and T-014 screen design running) |
+| 6 | Broker CRM | 🟡 | 10% (rules REQ-003 decided; screens designed; T-011 enquiries → leads running) |
 | 7 | Admin and subscriptions | 🟡 | 40% (admin cities, listing review queue, broker verification, user search: backend + web) |
 | 8 | Mobile application | 🔴 | 0% |
 | 9 | Production deployment | 🔴 | 5% (local compose only) |
@@ -143,7 +143,7 @@ Decided (2026-12-05, REQ-003): every VERIFIED broker gets the full CRM free duri
 
 In progress
 - T-011 (running): all `crm` tables, enquiries (logged in or OTP), lead upsert per (poster, buyer phone), same phone + property max once per 24 h, `/me/enquiries/received|sent`, `EnquiryCreated` event.
-- T-014 design (running in parallel, docs only): `docs/design/flows/crm.md`, `screens/crm.md` (dashboard, leads list/board, lead detail, manual lead, follow-ups, site visits, unverified-broker gate), `screens/enquiry-inbox.md`; also lists contract gaps.
+- T-014 design (done 2026-12-05): `docs/design/flows/crm.md`, `screens/crm.md` (dashboard, leads list/board, lead detail, manual lead, follow-ups, site visits, unverified-broker gate), `screens/enquiry-inbox.md`; contract gaps go to T-012. Stage, visit, lost-reason and archive rules decided (REQ-003 rules 4–8).
 
 Remaining
 - T-012 `crm` pipeline: leads list/detail, stages, activities, follow-ups, site visits, dashboard, manual leads, `EntitlementApi` stub.
