@@ -12,6 +12,8 @@ spring:
       ddl-auto: validate
     properties:
       hibernate:
+        # Lazy collections of a page of entities load in one IN query instead of one per entity.
+        default_batch_fetch_size: 50
         jdbc:
           time_zone: UTC
         type:
@@ -66,6 +68,8 @@ app:
       issuer: propertyhub
       access-token-ttl: 15m
   identity:
+    # Comma-separated E.164 phones that get ADMIN + MODERATOR on OTP login (staff bootstrap).
+    admin-phones: ${ADMIN_PHONES:}
     otp:
       ttl: 5m
       max-attempts: 5
@@ -99,6 +103,24 @@ app:
     storage-root: ${MEDIA_STORAGE_ROOT:./data/media}
     # Prod: Nginx serves the storage root at /media/.
     public-base-url: ${MEDIA_PUBLIC_BASE_URL:/media/}
+    # Images decoded at the same time (each needs up to ~30 MB); others wait, then MEDIA_BUSY.
+    max-concurrent-processing: 4
+    processing-wait-timeout: 10s
+    upload-rate-limit: { limit: 30, window: 1h }
   listing:
     # REQ-002: listings an OWNER may have under review/active/paused without a paid plan.
     owner-free-active-limit: 1
+    expiry-job:
+      # Moves ACTIVE listings past expires_at to EXPIRED (REQ-002 rule 5). "-" disables it.
+      cron: ${LISTING_EXPIRY_CRON:0 7 * * * *}
+      batch-size: 500
+  moderation:
+    # Provisional rejection/suspension reason codes (REQ-002); clients show their own labels.
+    rejection-reasons:
+      - INCOMPLETE_DETAILS
+      - POOR_PHOTOS
+      - DUPLICATE_LISTING
+      - MISLEADING_PRICE
+      - WRONG_LOCATION
+      - PROHIBITED_CONTENT
+      - OTHER

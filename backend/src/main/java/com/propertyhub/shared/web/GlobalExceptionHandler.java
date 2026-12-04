@@ -1,9 +1,12 @@
 package com.propertyhub.shared.web;
 
+import jakarta.persistence.OptimisticLockException;
 import jakarta.validation.ConstraintViolationException;
 import java.util.List;
+import org.hibernate.StaleStateException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -27,7 +30,16 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
   public static final String VALIDATION_FAILED = "VALIDATION_FAILED";
-  public static final String PAYLOAD_TOO_LARGE = "PAYLOAD_TOO_LARGE";
+
+  /**
+   * Multipart size limit hit. Image upload is the only multipart endpoint, so this uses the same
+   * code as the media module's own size check (one code per contract).
+   */
+  public static final String UPLOAD_TOO_LARGE = "MEDIA_TOO_LARGE";
+
+  /** Optimistic locking failure: the resource changed since the client read it. */
+  public static final String VERSION_CONFLICT = "VERSION_CONFLICT";
+
   private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
   @ExceptionHandler(ApiException.class)
@@ -55,6 +67,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                     v.getMessage()))
             .toList();
     return validationProblem(errors);
+  }
+
+  /** Concurrent update detected at flush (JPA version check). */
+  @ExceptionHandler({
+    OptimisticLockingFailureException.class,
+    OptimisticLockException.class,
+    StaleStateException.class
+  })
+  public ResponseEntity<ProblemDetail> handleOptimisticLock(Exception ex) {
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .body(
+            Problems.of(
+                HttpStatus.CONFLICT,
+                VERSION_CONFLICT,
+                "The resource was changed by someone else; reload it and try again"));
   }
 
   @ExceptionHandler(AccessDeniedException.class)
@@ -133,7 +160,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             .body(
                 Problems.of(
                     HttpStatus.PAYLOAD_TOO_LARGE,
-                    PAYLOAD_TOO_LARGE,
+                    UPLOAD_TOO_LARGE,
                     "The upload exceeds the maximum allowed size")));
   }
 

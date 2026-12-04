@@ -1,3 +1,8 @@
 server:
   # Trust X-Forwarded-* only from the internal Nginx proxy (Tomcat RemoteIpValve).
   forward-headers-strategy: native
+app:
+  media:
+    # Required in prod and must be absolute (contract MediaAsset urls are format: uri);
+    # startup fails otherwise (AbsoluteMediaUrlCheck).
+    public-base-url: ${MEDIA_PUBLIC_BASE_URL}

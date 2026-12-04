@@ -9,17 +9,19 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 | # | Milestone | Status | Approx. completion |
 |---|---|---|---|
 | 1 | Environment and project initialization | 🟡 | 90% |
-| 2 | Architecture and database design | 🟡 | 85% |
+| 2 | Architecture and database design | 🟡 | 90% (listing rules REQ-002 decided) |
 | 3 | Backend foundation | 🟡 | 85% |
-| 4 | Property APIs | 🟡 | 45% (schema, photo upload, listing CRUD + lifecycle) |
+| 4 | Property APIs | 🟡 | 70% (schema, photo upload, listing CRUD + lifecycle, moderation: all QA'd and reviewed); search, details, contact, shortlist next (T-009) |
 | 5 | Web frontend | 🟡 | 65% (on mock API) |
 | 6 | Broker CRM | 🔴 | 0% |
-| 7 | Admin and subscriptions | 🟡 | 10% (admin cities only) |
+| 7 | Admin and subscriptions | 🟡 | 25% (admin cities; moderation + broker verification backend pulled forward) |
 | 8 | Mobile application | 🔴 | 0% |
 | 9 | Production deployment | 🔴 | 5% (local compose only) |
 | — | REQ-001 Service providers marketplace | ⚪ | Requirements recorded; 10 open questions |
 
-**Overall:** foundation is in place (auth, locations, web shell). The core marketplace workflow (**Listing → Moderation → Search → Enquiry → Broker CRM → Follow-up → Site Visit**) is **not yet backed by a real API**: the web pages for listings, search and enquiries run on the MSW mock API only. API coverage: **13 of ~45** contract paths implemented in the backend.
+**Overall:** foundation is in place (auth, locations, web shell). Of the core workflow (**Listing → Moderation → Search → Enquiry → Broker CRM → Follow-up → Site Visit**), the backend now covers **Listing** and **Moderation**; Search, Enquiry and CRM are next. The web app still runs on the MSW mock API (switch in T-010). API coverage: **26 of 55** contract operations implemented in the backend.
+
+**Git:** all work through T-018 is committed and pushed on `feature/property-apis` (2026-12-04). Not yet merged to `main`: open a PR from that branch (it contains all earlier branches).
 
 Percentages are estimates by scope, not effort.
 
@@ -27,10 +29,10 @@ Percentages are estimates by scope, not effort.
 
 | Suite | Result | Notes |
 |---|---|---|
-| Frontend unit/component (Vitest) | ✅ 37 / 37 passed | 9 test files |
+| Frontend unit/component (Vitest) | ✅ 37 / 37 passed, stable (16 consecutive runs after the T-016 mock-token fix) | 9 test files |
 | Frontend lint (oxlint) | ✅ Clean | |
 | Frontend build (tsc + Vite) | ✅ Builds | |
-| Backend (`mvnw verify`) | ✅ 314 run, 0 failed, 0 skipped | Spring Boot 4.2.0; run with Colima (Testcontainers MySQL), 2026-12-04 (earlier "121" was an undercount by the counting script); migrations through `V202612041710` apply cleanly |
+| Backend (`mvnw verify`) | ✅ 490 run, 0 failed, 0 skipped | Spring Boot 4.2.0; Colima (Testcontainers MySQL), orchestrator run 2026-12-04; all migrations through `V202612042330` apply cleanly; counted by summing `tests=` in surefire XML |
 | Playwright end-to-end | 🔴 Not set up as a suite | Manual scripted tour of all web pages passed on mock API |
 | CI | 🟡 `.github/workflows/backend.yml` exists | No frontend workflow; repo pushed 2026-12-04, first CI run not yet checked |
 
@@ -49,23 +51,24 @@ Remaining
 Done
 - `docs/architecture.md` (modules, dependency graph, ADRs), `docs/database-design.md`, `docs/api-contract.yaml`, roadmap.
 - Design docs: `docs/design/design-system.md`, marketplace-search flow and screens.
-- `docs/requirements.md` (REQ-001 service providers).
+- `docs/requirements.md`: REQ-001 service providers (open), REQ-002 listing and moderation rules 1–9 (confirmed 2026-12-04).
 
 Remaining
-- Product-owner answers to `architecture.md` §6 (moderation policy, broker verification, owner free-listing limits and broker plans, payment gateway, Hindi UI, REQ-001).
+- Product-owner answers still open: broker plan contents and paid owner plan, payment gateway, Hindi UI, REQ-001. (Moderation policy, broker verification, owner free limit, listing validity, renew, area units: answered, REQ-002.)
 - Decisions on ADR-002 (boundary enforcement), ADR-006 (auth), ADR-008 (SEO), ADR-011 (payments). ADR-013 decided 2026-12-04: Spring Boot 4.
 - Design flows/screens for CRM, admin, post-property, mobile.
 
 ### 3. Backend foundation: 🟡
 Done
-- Spring Boot app `com.propertyhub`, modules `shared`, `identity`, `location`. **Upgraded to Spring Boot 4.2.0** (2026-12-04, T-006): springdoc 3.2.1, Testcontainers 2, Jackson 3 (`spring.jackson.use-jackson2-defaults: true` keeps JSON output identical), Spring Security 7; no API or schema change.
+- Spring Boot app `com.propertyhub`, modules `shared`, `identity`, `location` (later `media`, `listing`, `moderation`, see milestone 4). **Upgraded to Spring Boot 4.2.0** (2026-12-04, T-006): springdoc 3.2.1, Testcontainers 2, Jackson 3 (`spring.jackson.use-jackson2-defaults: true` keeps JSON output identical), Spring Security 7; no API or schema change.
 - `shared`: Problem Details error handling, request-ID filter, BaseEntity + JPA auditing, paging, Clock, OpenAPI, security config, in-memory rate limiter.
 - `identity`: phone OTP request/verify (MSG91 sender), JWT access + refresh rotation, logout, `/me` (get/update), broker profile, auth rate limits.
 - `location`: public cities and localities; admin enable/disable for cities and localities.
-- Flyway: `V202612031000__location_init`, `V202612031010__identity_init`, `R__location_seed` (Lucknow, Balrampur).
+- Flyway: `V202612031000__location_init`, `V202612031010__identity_init`, `R__location_seed` (Lucknow, Balrampur; listing validity 90 days, bigha 8,740 / biswa 437 sq ft).
+- Module boundaries enforced by ArchUnit `ModuleBoundaryTest` (incl. api packages may not expose their module's internals).
 - Local MySQL via `infra/docker-compose.local.yml`.
 
-Implemented endpoints (13)
+Implemented endpoints (13 foundation; 26 in total with milestone 4)
 - `POST /auth/otp/request`, `/auth/otp/verify`, `/auth/refresh`, `/auth/logout`
 - `GET /me`, `PATCH /me`, `PUT /me/broker-profile`
 - `GET /cities`, `GET /cities/{citySlug}/localities`
@@ -73,7 +76,6 @@ Implemented endpoints (13)
 
 Remaining
 - `POST /auth/login` (password login) from the contract.
-- Boundary/architecture test (ADR-002 undecided).
 - Coverage report (exit criterion ≥ 80% on identity application services) not measured.
 - Check the first CI run on GitHub.
 
@@ -84,23 +86,29 @@ Done
 - Amenities: provisional starter list of 31 seeded (`R__listing_amenity_seed.sql`); product owner will add more later.
 - `media` module (2026-12-04): `POST /api/v1/media` (JPEG/PNG/WebP ≤ 10 MB, EXIF orientation applied, metadata stripped, JPEG variants 320/640/1280 px, duplicate uploads reused), `StoragePort` + local disk storage, `MediaApi` for other modules; `IdentityApi` (user lookup facade). TwelveMonkeys ImageIO added (approved). 28 new tests.
 
-- `listing` module part 1 (2026-12-04, T-004, in QA/review): POST /properties, GET/PUT/DELETE /properties/{id}, submit (→ PENDING_REVIEW), status (pause/resume/sold/rented), PUT photos (own assets only, ≤30, one cover), amenities by applicable type, GET /me/properties; REQ-002 rules (broker must be VERIFIED, owner 1 free active listing via `app.listing.owner-free-active-limit`, non-price edits of live listings re-reviewed); area normalisation; migration `V202612042000__listing_widen_address_line`. Contract: additive error responses, pincode pattern tightened.
+- `listing` module part 1 (2026-12-04, T-004, QA PASS, review APPROVE after fix round; endpoints below): POST /properties, GET/PUT/DELETE /properties/{id}, submit (→ PENDING_REVIEW), status (pause/resume/sold/rented), PUT photos (own assets only, ≤30, one cover), amenities by applicable type, GET /me/properties; REQ-002 rules (broker must be VERIFIED, owner 1 free active listing via `app.listing.owner-free-active-limit`, non-price edits of live listings re-reviewed); area normalisation; migration `V202612042000__listing_widen_address_line`. Contract: additive error responses, pincode pattern tightened.
 - QA of media (T-005): PASS, 70 edge-case tests added. Review: changes requested → T-015.
+- Review fix round (T-004 + T-015, 2026-12-04): owner-limit race locked per poster; optimistic-lock conflicts → 409 `VERSION_CONFLICT`; `attributes` bounded (30 keys, depth 3, 4 KB); N+1 removed (batch fetch); decode memory guard (subsample by longer side, max 4 concurrent decodes → 503 `MEDIA_BUSY`); upload rate limit 30/h → 429 `MEDIA_RATE_LIMITED`; single `MEDIA_TOO_LARGE`; prod requires absolute `MEDIA_PUBLIC_BASE_URL`; migration `V202612042100__media_listing_strict_checks` (case-sensitive CHECKs, UNIQUE owner+checksum). QA added 55 listing tests.
 
-Known gaps (listing)
-- BIGHA/BISWA rejected until per-city conversion factors are supplied (`cities.bigha_in_sqft`, `biswa_in_sqft`).
-- Optimistic-lock conflicts return 500 instead of 409 (T-015). Moderation approve/reject, publish/expiry dates: T-008. Search, contact, shortlist, /amenities: T-009.
+- `moderation` module (2026-12-04, T-008 + T-018, QA PASS, review APPROVE): no self-moderation (REQ-002 r8), reinstate restores pre-suspend status (r9, migration `V202612042330`), optional decision `version`, normalised `ADMIN_PHONES`; GET /admin/moderation/properties (queue, oldest submitted first), POST …/decision (APPROVE → ACTIVE for city `listing_expiry_days` = 90; REJECT/SUSPEND need a reason code; REINSTATE), POST /admin/brokers/{id}/verification (ADMIN only); audit rows in `moderation_actions`; hourly expiry job; RENEW of EXPIRED → PENDING_REVIEW (REQ-002 rule 6); admins from `ADMIN_PHONES`. Migrations `V202612042200__moderation_init`, `V202612042300__listing_moderation_fields`. Contract: `rejectionNote`, reason codes, admin error codes.
 
-Known gaps (media)
-- Prod Nginx: `client_max_body_size` ≥ 11m and a `/media/` location on the storage volume (milestone 9 / staging).
-- No orphaned-upload cleanup job yet; two identical uploads at the same instant can both be stored (no unique index).
+- Area units: BIGHA/BISWA supported (1 bigha = 20 biswa = 8,740 sq ft) for Lucknow and Balrampur (REQ-002 rule 7, 2026-12-04); cities without factors reject them.
+
+Implemented endpoints (milestone 4, 13)
+- `POST /media`
+- `POST /properties`, `GET|PUT|DELETE /properties/{publicId}`, `POST /properties/{publicId}/submit`, `POST /properties/{publicId}/status` (PAUSE, RESUME, MARK_SOLD, MARK_RENTED, RENEW), `PUT /properties/{publicId}/media`, `GET /me/properties`
+- `GET /admin/moderation/properties`, `POST /admin/moderation/properties/{publicId}/decision`, `POST /admin/brokers/{publicId}/verification`
+
+Known gaps
+- Orphan-media cleanup job (statuses UPLOADED/FAILED/ORPHANED reserved), PNG/WebP orientation, duplicate (owner, checksum) check before `V202612042100` reaches a shared DB (T-017).
+- Prod Nginx: `client_max_body_size` ≥ 11m and a `/media/` location on the storage volume (milestone 9).
+- Prod must set an absolute `MEDIA_PUBLIC_BASE_URL` (startup fails otherwise) and `ADMIN_PHONES`.
+- Review queue index `(status, city_id, submitted_at)` if the queue grows.
 
 Remaining
-- `listing` module: property CRUD, lifecycle (draft → submitted → live → expired/suspended), amenities, shortlist, contact reveal.
-- Search: filters, sorting, FULLTEXT, pagination, area-unit normalization (bigha/biswa).
-- Expiry job, sitemap endpoint, `EntitlementApi` stub.
+- T-009: public search (filters, sorting, FULLTEXT, pagination, area normalisation), `GET /amenities`, contact reveal (`/properties/{id}/contact`, rate-limited), shortlist (`/me/shortlist*`).
+- Sitemap endpoint, `EntitlementApi` stub (owner paid plan beyond the free listing).
 - Staging deployment on the Hostinger VPS.
-- Contract paths: `/properties*`, `/media`, `/amenities`, `/me/properties`, `/me/shortlist*`, `/properties/{id}/contact`.
 
 ### 5. Web frontend: 🟡
 Done (working against the mock API)
@@ -138,10 +146,10 @@ Done
 - Admin cities & localities (backend + web).
 
 Remaining
-- `moderation`: review queue, approve/reject/suspend with reasons, abuse reports, broker verification, audit log.
+- `moderation`: abuse reports (`/reports`, `/admin/reports`). (Review queue, decisions, broker verification, audit log: done in milestone 4, T-008/T-018.)
 - `subscription`: plans, checkout, payment gateway adapter, signed webhooks, entitlements, featured listings.
 - `/admin` pages for moderation, reports, users, plans.
-- Contract paths: `/admin/moderation/*`, `/admin/brokers/*`, `/admin/reports`, `/admin/users`, `/reports`, `/plans`, `/me/subscription`, `/subscriptions/checkout`, `/payments/webhook/{gateway}`.
+- Contract paths: `/admin/reports`, `/admin/users`, `/reports`, `/plans`, `/me/subscription`, `/subscriptions/checkout`, `/payments/webhook/{gateway}`.
 
 ### 8. Mobile application: 🔴
 Remaining (all)
@@ -164,15 +172,15 @@ Remaining
 Architects, civil engineers, building material suppliers, advocates (registry), plumbers, electricians, contractors, labour. Recorded in `docs/requirements.md` with a proposed `provider` module. **Blocked** on 10 product-owner questions (onboarding/verification, business model, user journey, contact flow, provider tools, profile fields, supplier catalogue, labour model, reviews, roadmap priority).
 
 ## 5. Decisions needed from the product owner
-1. Answered 2026-12-04: listing review, broker verification, owner free limit (REQ-002), Spring Boot 4 (ADR-013). Still open: broker/owner plan contents, payment gateway, Hindi UI, REQ-001.
+1. Answered 2026-12-04: listing review, broker verification, owner free limit, live edits, 90-day validity, renew → review, area units, no self-moderation, reinstate (REQ-002 rules 1–9); Spring Boot 4 (ADR-013). Still open: broker/owner plan contents, payment gateway, Hindi UI, REQ-001.
 2. Docs vs code to confirm: ADR-002 (doc proposes Spring Modulith; code uses ArchUnit), ADR-006 (OTP + JWT built; doc still "proposed"). Open: ADR-008 (SEO), ADR-011 (payments).
 3. Where REQ-001 fits in the roadmap.
-4. Bigha and biswa conversion factors (sq ft) for Lucknow and Balrampur, so listings can use those units.
+4. Answered 2026-12-04: bigha/biswa sizes (1 bigha = 20 biswa, 1 biswa = 437 sq ft).
 5. Add the PropertyHub blueprint to the repo (e.g. `docs/blueprint.md`) so agents can read it; today it exists only outside the repo.
 
 ## 6. Recommended next steps
-0. Restart Claude Code in this folder so the session starts as the `orchestrator`; then run T-005 (QA + review of the media slice) before T-004.
-1. Review and extend the provisional amenity list in `R__listing_amenity_seed.sql`.
-2. Check the first GitHub Actions run.
-3. Milestone 4: Property APIs (`media`, `listing`, search) and switch the web app from mocks to the real API.
-4. Fix the hardcoded locality placeholder on the home page.
+1. Commit and push the uncommitted work on `feature/property-apis` (when the product owner asks), then open a PR to `main`.
+2. T-009: search, details, contact reveal, shortlist, `/amenities` (completes milestone 4 backend).
+3. T-010: switch the web app to the real API and add the admin moderation screens (fixes the home locality placeholder).
+4. Broker CRM: T-011 enquiries → lead, T-012 CRM backend, T-013 notifications, T-014 `/crm` web.
+5. Review and extend the provisional amenity list; check the first GitHub Actions run.

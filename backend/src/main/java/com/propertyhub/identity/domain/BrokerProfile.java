@@ -99,6 +99,26 @@ public class BrokerProfile implements Persistable<Long> {
     }
   }
 
+  /** Admin verification (REQ-002 rule 2); false when it is already VERIFIED. */
+  public boolean verify(Instant now) {
+    if (verificationStatus == VerificationStatus.VERIFIED) {
+      return false;
+    }
+    verificationStatus = VerificationStatus.VERIFIED;
+    verifiedAt = now;
+    return true;
+  }
+
+  /** Admin rejection (also revokes a verification); false when it is already REJECTED. */
+  public boolean reject() {
+    if (verificationStatus == VerificationStatus.REJECTED) {
+      return false;
+    }
+    verificationStatus = VerificationStatus.REJECTED;
+    verifiedAt = null;
+    return true;
+  }
+
   @PostLoad
   @PostPersist
   void markNotNew() {

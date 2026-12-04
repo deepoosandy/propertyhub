@@ -80,6 +80,7 @@ class AuthServiceTest {
         refreshTokens,
         accessTokens,
         profiles,
+        new AdminBootstrap(List.of()),
         properties,
         provider,
         clock);

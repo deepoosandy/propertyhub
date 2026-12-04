@@ -41,5 +41,5 @@ INSERT INTO amenities (code, label, category, applicable_types) VALUES
 ('TEMPLE',                'Temple in premises',         'LIFESTYLE', '["APARTMENT","VILLA","PLOT"]'),
 -- Workplace
 ('CAFETERIA',             'Cafeteria',                  'WORKPLACE', '["OFFICE"]'),
-('CONFERENCE_ROOM',       'Conference room',            'WORKPLACE', '["OFFICE"]')
-ON DUPLICATE KEY UPDATE label = VALUES(label), category = VALUES(category), applicable_types = VALUES(applicable_types);
+('CONFERENCE_ROOM',       'Conference room',            'WORKPLACE', '["OFFICE"]') AS new
+ON DUPLICATE KEY UPDATE label = new.label, category = new.category, applicable_types = new.applicable_types;

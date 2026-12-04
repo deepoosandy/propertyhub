@@ -78,7 +78,7 @@ Seed (`R__location_seed.sql`, idempotent upserts with fixed `public_id`s): UP; L
 
 ### media
 
-**media_assets**: `id`, `public_id`, `owner_user_id`, `kind` (`IMAGE`, `DOCUMENT`), `storage_key`, `mime_type`, `size_bytes`, `width`, `height`, `variants` (JSON: thumb/card/large keys), `checksum_sha256`, `status` (`UPLOADED`, `PROCESSED`, `FAILED`, `ORPHANED`), timestamps.
+**media_assets**: `id`, `public_id`, `owner_user_id`, `kind` (`IMAGE`, `DOCUMENT`), `storage_key`, `mime_type`, `size_bytes`, `width`, `height`, `variants` (JSON: thumb/card/large keys), `checksum_sha256`, `status` (`UPLOADED`, `PROCESSED`, `FAILED`, `ORPHANED`), timestamps. UNIQUE (`owner_user_id`, `checksum_sha256`): one asset per owner and content (dedup; replaces the non-unique index, `V202612042100`). Only `PROCESSED` is written today; `UPLOADED`/`FAILED`/`ORPHANED` are reserved for an orphan-cleanup job.
 
 ### listing
 
@@ -106,14 +106,20 @@ Seed (`R__location_seed.sql`, idempotent upserts with fixed `public_id`s): UP; L
 | `rera_project_id` | optional |
 | `attributes` | `JSON` for rare, type-specific fields (road width, boundary wall, …) |
 | `is_featured`, `featured_until` | paid boost |
-| `published_at`, `expires_at`, `view_count`, `enquiry_count` | counters updated asynchronously |
+| `published_at`, `expires_at`, `view_count`, `enquiry_count` | counters updated asynchronously. `expires_at` = approval time + `cities.listing_expiry_days` (NULL = no expiry); set again on every approval (also after RENEW) |
+| `rejection_reason_code`, `rejection_note` | last moderator REJECT (`VARCHAR(50)`, `VARCHAR(1000)`), shown to the poster; cleared on resubmit/renew/approval (`V202612042300`) |
+| `status_before_suspension` | `ACTIVE` or `PAUSED` while `SUSPENDED` (REINSTATE restores it, or `EXPIRED` once `expires_at` has passed; REQ-002 rule 9), else NULL; case-sensitive CHECK (`V202612042330`) |
+| `submitted_at` | when the listing last entered `PENDING_REVIEW` (submit, renew, material edit of a live listing); review-queue order (`V202612042300`) |
 | timestamps, `deleted_at`, `version` | |
+
+Enum columns of `properties` and `media_assets` have CHECK constraints compared case-sensitively (`col COLLATE utf8mb4_bin IN (...)`, `V202612042100`).
 
 Indexes:
 - `idx_search_main (city_id, status, transaction_type, property_type, price)`
 - `idx_search_locality (locality_id, status, transaction_type, price)`
 - `idx_poster (posted_by_user_id, status)`
-- `idx_expiry (status, expires_at)` for the expiry job
+- `idx_expiry (status, expires_at)` for the expiry job (skips soft-deleted rows)
+- `idx_review_queue (status, submitted_at)` for the moderation queue (oldest submitted first)
 - `FULLTEXT ft_title_desc (title, description)`
 
 **property_media**: `property_id` FK, `media_asset_id` (→ media, no FK), `sort_order`, `is_cover`, `caption`. PK (`property_id`, `media_asset_id`).
@@ -155,6 +161,8 @@ Index (`owner_user_id`, `stage`, `next_follow_up_at`).
 
 **moderation_actions**: `id`, `target_type` (`PROPERTY`, `USER`, `BROKER_PROFILE`), `target_id`, `moderator_user_id`, `action` (`APPROVE`, `REJECT`, `SUSPEND`, `REINSTATE`, `VERIFY`), `reason_code`, `note`, `created_at`. Index (`target_type`, `target_id`).
 
+Implemented: `moderation_actions` in `V202612042200__moderation_init.sql` (2026-12-04, case-sensitive CHECKs). `reports` comes later with abuse reporting. `cities.listing_expiry_days` seeded to 90, `bigha_in_sqft` 8740.00 and `biswa_in_sqft` 437.00 for Lucknow and Balrampur (REQ-002 rules 5 and 7; only set when NULL). Every listing decision (`target_type` `PROPERTY`, `target_id` = `properties.id`) and broker verification decision (`BROKER_PROFILE`, `target_id` = `broker_profiles.user_id`) writes one row in the same transaction as the state change (T-008).
+
 **reports**: `id`, `public_id`, `reporter_user_id` (nullable), `target_type`, `target_id`, `reason` (`FAKE`, `ALREADY_SOLD`, `WRONG_INFO`, `FRAUD`, `SPAM`, `OTHER`), `details`, `status` (`OPEN`, `ACTIONED`, `DISMISSED`), `resolved_by_user_id`, `resolved_at`, `created_at`.
 
 ### notification
@@ -171,7 +179,7 @@ Event publication registry (Spring Modulith, if ADR-002 is accepted): `event_pub
 
 ## 4. Data lifecycle & privacy
 
-- Listings auto-expire after `cities.listing_expiry_days` (e.g. 60). Posters can renew.
+- Listings auto-expire after `cities.listing_expiry_days` (90 for Lucknow and Balrampur): an hourly job (`app.listing.expiry-job.cron`) moves ACTIVE listings past `expires_at` to EXPIRED. Posters can renew (EXPIRED → PENDING_REVIEW, REQ-002 rule 6).
 - OTP rows are purged after 7 days. Refresh tokens are purged 30 days after expiry.
 - User deletion request: anonymize PII in `users`, `enquiries`, `leads` (where the user is the buyer), and keep aggregate counts. The process is documented under DPDP Act obligations.
 - Phone numbers are visible only according to the privacy rules in `architecture.md` §5.

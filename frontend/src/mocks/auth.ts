@@ -11,7 +11,9 @@ export const MOCK_ADMIN_PHONE = '+919999900000'
 interface Db {
   users: Record<string, UserProfile> // by phone
   challenges: Record<string, string> // challengeId → phone
-  session: { token: string; phone: string } | null
+  // Like real JWTs, every access token issued in the session stays valid until logout (a refresh
+  // does not revoke earlier ones), so racing refresh/login responses cannot sign the app out (T-016).
+  session: { tokens: string[]; phone: string } | null
 }
 
 const storage = typeof sessionStorage === 'undefined' ? null : sessionStorage
@@ -37,17 +39,19 @@ export function resetMockAuth() {
 const problem = (status: number, code: string, title: string) =>
   HttpResponse.json({ type: 'about:blank', title, status, code }, { status })
 
-/** Returns the signed-in user when the request carries the current mock access token. */
+/** Returns the signed-in user when the request carries an access token issued in this session. */
 export function currentUser(request: Request): UserProfile | null {
   const auth = request.headers.get('Authorization')
-  if (!db.session || auth !== `Bearer ${db.session.token}`) return null
+  if (!db.session?.tokens?.some((t) => auth === `Bearer ${t}`)) return null
   return db.users[db.session.phone] ?? null
 }
 
 function issue(phone: string) {
-  db.session = { token: `mock-access-${Date.now()}-${Math.random().toString(36).slice(2)}`, phone }
+  const token = `mock-access-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  const tokens = db.session?.phone === phone ? (db.session.tokens ?? []) : []
+  db.session = { tokens: [...tokens, token], phone }
   save()
-  return { accessToken: db.session.token, accessTokenExpiresIn: 900, user: db.users[phone] }
+  return { accessToken: token, accessTokenExpiresIn: 900, user: db.users[phone] }
 }
 
 export const authHandlers = [

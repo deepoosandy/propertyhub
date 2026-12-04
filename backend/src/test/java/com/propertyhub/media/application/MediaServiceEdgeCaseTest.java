@@ -44,7 +44,14 @@ class MediaServiceEdgeCaseTest {
   // Local midnight in India is still the previous UTC month: keys must use UTC.
   private final Clock clock = Clock.fixed(Instant.parse("2026-01-31T23:59:59Z"), ZoneOffset.UTC);
   private final MediaService service =
-      new MediaService(assets, processor, storage, identity, MediaTestProperties.defaults(), clock);
+      new MediaService(
+          assets,
+          processor,
+          storage,
+          identity,
+          MediaTestProperties.defaults(),
+          new com.propertyhub.shared.security.InMemoryRateLimiter(clock),
+          clock);
 
   @BeforeEach
   void knownUser() {

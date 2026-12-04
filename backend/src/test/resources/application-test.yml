@@ -7,3 +7,7 @@ app:
       secret: test-only-secret-key-0123456789-abcdefghijklmnopqrstuvwxyz
   media:
     storage-root: ${java.io.tmpdir}/propertyhub-test-media
+  listing:
+    expiry-job:
+      # Tests run the job explicitly.
+      cron: "-"

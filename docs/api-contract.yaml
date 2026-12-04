@@ -266,7 +266,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PropertyDetail' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/BadRequest', description: 'Validation failed or INVALID_ATTRIBUTES' }
         '403': { $ref: '#/components/responses/Forbidden', description: BROKER_NOT_VERIFIED }
         '422': { $ref: '#/components/responses/BusinessRule', description: 'CITY_NOT_FOUND, LOCALITY_NOT_FOUND, AREA_UNIT_NOT_SUPPORTED, AREA_OUT_OF_RANGE, INVALID_AMENITY' }
   /properties/{publicId}:
@@ -297,7 +297,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PropertyDetail' }
-        '400': { $ref: '#/components/responses/BadRequest', description: 'Validation failed or VERSION_REQUIRED' }
+        '400': { $ref: '#/components/responses/BadRequest', description: 'Validation failed, VERSION_REQUIRED or INVALID_ATTRIBUTES' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound', description: LISTING_NOT_FOUND (also for listings of other users) }
         '409': { $ref: '#/components/responses/Conflict', description: 'VERSION_CONFLICT, LISTING_NOT_EDITABLE' }
@@ -344,7 +344,8 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PropertyDetail' }
         '404': { $ref: '#/components/responses/NotFound', description: LISTING_NOT_FOUND (also for listings of other users) }
-        '409': { $ref: '#/components/responses/Conflict', description: INVALID_STATUS_TRANSITION (RENEW is not available yet) }
+        '403': { $ref: '#/components/responses/Forbidden', description: BROKER_NOT_VERIFIED (RENEW) }
+        '409': { $ref: '#/components/responses/Conflict', description: 'INVALID_STATUS_TRANSITION, LISTING_LIMIT_REACHED (RENEW: EXPIRED → PENDING_REVIEW with the submit checks; approval starts a new validity period)' }
         '422': { $ref: '#/components/responses/BusinessRule' }
   /properties/{publicId}/media:
     put:
@@ -444,8 +445,8 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '413':
           description: >
-            Over 10 MB or over 50 megapixels (MEDIA_TOO_LARGE); PAYLOAD_TOO_LARGE when the
-            multipart limit rejects the request before it reaches the endpoint
+            Over 10 MB or over 50 megapixels (MEDIA_TOO_LARGE), also when the multipart limit
+            rejects the request before it reaches the endpoint
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -454,6 +455,8 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests', description: 'MEDIA_RATE_LIMITED: per-user upload limit (default 30 per hour); see Retry-After' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable', description: 'MEDIA_BUSY: all image-processing slots stayed busy; safe to retry' }
 
   # ---------------------------------------------------------------- Shortlist
   /me/shortlist:
@@ -810,10 +813,10 @@ paths:
   /admin/moderation/properties:
     get:
       tags: [Admin]
-      summary: Review queue (PENDING_REVIEW by default)
+      summary: Review queue (PENDING_REVIEW by default, oldest submitted first; status DRAFT → 400). MODERATOR or ADMIN.
       parameters:
         - { name: status, in: query, schema: { $ref: '#/components/schemas/PropertyStatus' } }
-        - { name: city, in: query, schema: { type: string } }
+        - { name: city, in: query, description: 'City slug; unknown city gives an empty page', schema: { type: string } }
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
       responses:
@@ -822,10 +825,20 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PropertySummaryPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /admin/moderation/properties/{publicId}/decision:
     post:
       tags: [Admin]
-      summary: Approve, reject, suspend or reinstate a listing
+      summary: Approve, reject, suspend or reinstate a listing (MODERATOR or ADMIN)
+      description: |
+        APPROVE: PENDING_REVIEW → ACTIVE (published now, expires after the city's listing_expiry_days).
+        REJECT: PENDING_REVIEW → REJECTED (reasonCode required; poster sees rejectionReason/rejectionNote).
+        SUSPEND: ACTIVE/PAUSED → SUSPENDED (reasonCode required).
+        REINSTATE: SUSPENDED → the status before the suspension (ACTIVE or PAUSED), or EXPIRED when expiresAt has passed. VERIFY is not applicable.
+        A moderator/admin cannot decide on a listing they posted (403 SELF_MODERATION_NOT_ALLOWED).
+        Optional `version`: when it differs from the listing's current version → 409 VERSION_CONFLICT.
       parameters: [{ $ref: '#/components/parameters/PublicId' }]
       requestBody:
         required: true
@@ -833,11 +846,17 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/ModerationDecision' }
       responses:
-        '200': { description: Applied }
+        '200': { description: Applied (empty body) }
+        '400': { $ref: '#/components/responses/BadRequest', description: 'VALIDATION_FAILED, REASON_CODE_REQUIRED, INVALID_REASON_CODE, ACTION_NOT_APPLICABLE' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden', description: 'FORBIDDEN, SELF_MODERATION_NOT_ALLOWED' }
+        '404': { $ref: '#/components/responses/NotFound', description: LISTING_NOT_FOUND }
+        '409': { $ref: '#/components/responses/Conflict', description: 'INVALID_STATUS_TRANSITION, VERSION_CONFLICT' }
   /admin/brokers/{publicId}/verification:
     post:
       tags: [Admin]
-      summary: Verify or reject a broker profile
+      summary: Verify or reject a broker profile (ADMIN only; publicId is the broker's user id)
+      description: VERIFY → VERIFIED (+ verifiedAt). REJECT → REJECTED (reasonCode required, free text up to 50 chars; also revokes a verification). Other actions → 400 ACTION_NOT_APPLICABLE. An admin cannot decide on their own broker profile (403 SELF_MODERATION_NOT_ALLOWED). `version` is ignored here.
       parameters: [{ $ref: '#/components/parameters/PublicId' }]
       requestBody:
         required: true
@@ -845,7 +864,12 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/ModerationDecision' }
       responses:
-        '200': { description: Applied }
+        '200': { description: Applied (empty body) }
+        '400': { $ref: '#/components/responses/BadRequest', description: 'VALIDATION_FAILED, REASON_CODE_REQUIRED, ACTION_NOT_APPLICABLE' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden', description: 'FORBIDDEN, SELF_MODERATION_NOT_ALLOWED' }
+        '404': { $ref: '#/components/responses/NotFound', description: BROKER_PROFILE_NOT_FOUND }
+        '409': { $ref: '#/components/responses/Conflict', description: INVALID_STATUS_TRANSITION (already VERIFIED / REJECTED) }
   /admin/reports:
     get:
       tags: [Admin]
@@ -1223,7 +1247,11 @@ components:
         availableFrom: { type: string, format: date }
         ownershipType: { type: string, enum: [FREEHOLD, LEASEHOLD, POWER_OF_ATTORNEY, CO_OPERATIVE] }
         amenities: { type: array, items: { type: string } }
-        attributes: { type: object, additionalProperties: true }
+        attributes:
+          type: object
+          additionalProperties: true
+          maxProperties: 30
+          description: Type-specific extras. At most 30 keys, nesting depth 3 (this object is level 1) and 4 KB as JSON, else 400 INVALID_ATTRIBUTES.
         version: { type: integer, description: Required on update (optimistic locking) }
     PropertySummary:
       type: object
@@ -1244,6 +1272,7 @@ components:
         isFeatured: { type: boolean }
         isShortlisted: { type: boolean, description: Present when authenticated }
         publishedAt: { type: string, format: date-time }
+        version: { type: integer, description: Optimistic-lock version (send it back as ModerationDecision.version) }
     PropertySummaryPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -1266,7 +1295,8 @@ components:
                 type: { $ref: '#/components/schemas/PosterType' }
                 brokerVerified: { type: boolean }
                 agencyName: { type: string }
-            rejectionReason: { type: string, description: Visible to poster only }
+            rejectionReason: { type: string, description: 'Rejection reasonCode (see ModerationDecision). Poster and staff only, while REJECTED' }
+            rejectionNote: { type: string, description: 'Moderator note of the rejection. Poster and staff only, while REJECTED' }
             expiresAt: { type: string, format: date-time }
             version: { type: integer }
 
@@ -1440,5 +1470,13 @@ components:
       required: [action]
       properties:
         action: { type: string, enum: [APPROVE, REJECT, SUSPEND, REINSTATE, VERIFY] }
-        reasonCode: { type: string }
+        reasonCode:
+          type: string
+          maxLength: 50
+          description: |
+            Listing REJECT/SUSPEND (required) and APPROVE/REINSTATE (optional): one of the configured
+            codes (app.moderation.rejection-reasons, provisional): INCOMPLETE_DETAILS, POOR_PHOTOS,
+            DUPLICATE_LISTING, MISLEADING_PRICE, WRONG_LOCATION, PROHIBITED_CONTENT, OTHER.
+            Broker REJECT: required, free text.
         note: { type: string, maxLength: 1000 }
+        version: { type: integer, minimum: 0, description: Optional expected listing version (PropertySummary/PropertyDetail.version); stale → 409 VERSION_CONFLICT. Ignored for broker verification }

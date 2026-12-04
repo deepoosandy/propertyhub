@@ -58,7 +58,7 @@ function apply(p: PropertyDetail, input: PropertyInput): PropertyDetail {
 }
 
 const summary = (p: PropertyDetail): PropertySummary => {
-  const { description: _d, images: _i, amenities: _a, details: _x, poster: _p, version: _v, ...s } = p
+  const { description: _d, images: _i, amenities: _a, details: _x, poster: _p, ...s } = p
   return s
 }
 

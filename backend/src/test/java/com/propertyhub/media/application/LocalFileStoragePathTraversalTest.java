@@ -29,7 +29,10 @@ class LocalFileStoragePathTraversalTest {
             0.8f,
             new MediaProperties.Variants(1, 2, 3),
             root.toString(),
-            "/media/"));
+            "/media/",
+            1,
+            java.time.Duration.ofSeconds(1),
+            new com.propertyhub.shared.security.RateLimitRule(1, java.time.Duration.ofHours(1))));
   }
 
   @ParameterizedTest

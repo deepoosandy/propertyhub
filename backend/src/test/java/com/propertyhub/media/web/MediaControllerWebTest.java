@@ -89,7 +89,15 @@ class MediaControllerWebTest {
 
   @Test
   void missingFilePartIsBadRequest() throws Exception {
-    mvc.perform(multipart("/api/v1/media").with(as("USER"))).andExpect(status().isBadRequest());
+    mvc.perform(multipart("/api/v1/media").with(as("USER")))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("MEDIA_EMPTY"));
+    mvc.perform(
+            multipart("/api/v1/media")
+                .file(new MockMultipartFile("file", "e.jpg", "image/jpeg", new byte[0]))
+                .with(as("USER")))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("MEDIA_EMPTY"));
     verifyNoInteractions(media);
   }
 }

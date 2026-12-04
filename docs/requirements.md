@@ -17,6 +17,12 @@ Business requirements that change scope beyond the original blueprint are record
 3. **Owners get 1 free active listing.** More active listings need a paid plan.
 4. **Edits to a live listing (decided 2026-12-04):** a price-only change stays live. Changing title, description, photos, property type, location (city/locality/address) or area sends the listing back to `PENDING_REVIEW`, hidden until a moderator approves it again. Interpretation (orchestrator, consistent with "price-only stays live"): **any** non-price change (incl. bedrooms, amenities, attributes) re-reviews; PAUSED listings follow the same rule; SUSPENDED/SOLD/RENTED/EXPIRED listings cannot be edited.
 
+5. **Listing validity (decided 2026-12-04):** an approved listing stays live for **90 days** (`cities.listing_expiry_days`, per city; Lucknow and Balrampur both 90), then expires; the poster can renew it.
+6. **Renew (decided 2026-12-04):** renewing an `EXPIRED` listing sends it back to `PENDING_REVIEW`; a moderator must approve it again (new 90-day period on approval). The owner free-listing limit applies, as for any submit.
+7. **Local area units (decided 2026-12-04):** 1 bigha = 20 biswa; 1 biswa = 437 sq ft (so 1 bigha = 8,740 sq ft). Applies to Lucknow and Balrampur (`cities.bigha_in_sqft`, `biswa_in_sqft`); a new city can set its own values.
+8. **No self-approval (decided 2026-12-04):** a moderator or admin cannot approve, reject, suspend or reinstate their own listing; a different moderator/admin must decide it.
+9. **Reinstate (decided 2026-12-04):** reinstating a suspended listing restores the status it had before the suspension (PAUSED stays PAUSED, ACTIVE goes live), or EXPIRED if its validity has run out.
+
 ### Open
 - What each broker plan includes, and what the paid owner plan costs/includes (milestone 7).
 

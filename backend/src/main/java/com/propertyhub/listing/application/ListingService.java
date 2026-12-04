@@ -2,8 +2,8 @@ package com.propertyhub.listing.application;
 
 import com.propertyhub.identity.api.IdentityApi;
 import com.propertyhub.identity.api.UserRef;
+import com.propertyhub.listing.api.ListingSummaryViews.PropertySummaryView;
 import com.propertyhub.listing.application.ListingViews.PropertyDetailView;
-import com.propertyhub.listing.application.ListingViews.PropertySummaryView;
 import com.propertyhub.listing.domain.Amenity;
 import com.propertyhub.listing.domain.AmenityRepository;
 import com.propertyhub.listing.domain.ListingContent;
@@ -41,6 +41,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -85,11 +86,9 @@ public class ListingService {
   public PropertyDetailView create(String callerPublicId, PropertyInput input) {
     UserRef user = callerRef(callerPublicId);
     requireVerifiedIfBroker(user);
-    PosterType posterType =
-        user.hasRole(UserRef.ROLE_BROKER) ? PosterType.BROKER : PosterType.OWNER;
     Resolved r = resolve(input);
     Property property =
-        Property.draft(user.id(), posterType, r.content(), pricing(input), r.slug());
+        Property.draft(user.id(), posterTypeOf(user), r.content(), pricing(input), r.slug());
     properties.saveAndFlush(property);
     return views.detail(property, true);
   }
@@ -106,7 +105,9 @@ public class ListingService {
           ListingErrors.VERSION_CONFLICT, "The listing was changed by someone else; reload it");
     }
     Resolved r = resolve(input);
+    PropertyStatus before = property.getStatus();
     property.edit(r.content(), pricing(input), r.slug());
+    stampIfSentToReview(property, before);
     properties.flush();
     return views.detail(property, true);
   }
@@ -116,10 +117,6 @@ public class ListingService {
       String callerPublicId, String publicId, List<PhotoInput> items) {
     Long userId = callerId(callerPublicId);
     Property property = owned(userId, publicId);
-    if (items.size() > Property.MAX_PHOTOS) {
-      throw new BadRequestException(
-          "TOO_MANY_PHOTOS", "At most " + Property.MAX_PHOTOS + " photos");
-    }
     Set<String> ids = new LinkedHashSet<>();
     for (PhotoInput item : items) {
       if (!ids.add(item.mediaId())) {
@@ -148,23 +145,58 @@ public class ListingService {
       boolean cover = covers == 0 ? i == 0 : Boolean.TRUE.equals(item.isCover());
       photos.add(new PropertyPhoto(asset.id(), i, cover, item.caption()));
     }
+    PropertyStatus before = property.getStatus();
     property.replacePhotos(photos);
+    stampIfSentToReview(property, before);
     properties.flush();
     return views.detail(property, true);
   }
 
-  /** DRAFT/REJECTED → PENDING_REVIEW, after broker verification and the owner listing limit. */
+  /**
+   * DRAFT/REJECTED → PENDING_REVIEW, after broker verification and the owner listing limit. The
+   * poster type is re-evaluated from the current roles (a former broker is limited like an owner).
+   *
+   * <p>Concurrency: the poster's listing rows are locked first, so concurrent submits by one poster
+   * run one after the other; READ_COMMITTED makes the reads after the lock see the winner's commit.
+   */
+  @Transactional(isolation = Isolation.READ_COMMITTED)
   public PropertyDetailView submit(String callerPublicId, String publicId) {
+    return enterReview(callerPublicId, publicId, false);
+  }
+
+  /**
+   * Poster status actions. RENEW (EXPIRED → PENDING_REVIEW, REQ-002 rule 6) takes the submit path:
+   * per-poster lock, broker verification and owner limit.
+   */
+  @Transactional(isolation = Isolation.READ_COMMITTED)
+  public PropertyDetailView changeStatus(
+      String callerPublicId, String publicId, StatusAction action) {
+    if (action == StatusAction.RENEW) {
+      return enterReview(callerPublicId, publicId, true);
+    }
+    Property property = owned(callerId(callerPublicId), publicId);
+    property.apply(action);
+    properties.flush();
+    return views.detail(property, true);
+  }
+
+  private PropertyDetailView enterReview(String callerPublicId, String publicId, boolean renew) {
     Long userId = callerId(callerPublicId);
+    properties.lockAllOfPoster(userId);
     Property property = owned(userId, publicId);
-    property.requireSubmittable();
+    if (renew) {
+      property.requireRenewable();
+    } else {
+      property.requireSubmittable();
+    }
     UserRef user = identity.findUser(userId).orElseThrow(ListingService::unauthorized);
     requireVerifiedIfBroker(user);
-    if (property.getPosterType() == PosterType.OWNER) {
+    PosterType posterType = posterTypeOf(user);
+    if (posterType == PosterType.OWNER) {
       long counted =
           properties.countByPostedByUserIdAndStatusInAndDeletedAtIsNull(
               userId, Property.COUNTED_FOR_LIMIT);
-      // Counted before submit(): this listing is still DRAFT/REJECTED, so not included.
+      // Counted before the transition: this listing is still DRAFT/REJECTED/EXPIRED.
       if (counted >= settings.ownerFreeActiveLimit()) {
         throw new ConflictException(
             ListingErrors.LISTING_LIMIT_REACHED,
@@ -173,15 +205,12 @@ public class ListingService {
                 + " listing(s) under review, active or paused for free");
       }
     }
-    property.submit();
-    properties.flush();
-    return views.detail(property, true);
-  }
-
-  public PropertyDetailView changeStatus(
-      String callerPublicId, String publicId, StatusAction action) {
-    Property property = owned(callerId(callerPublicId), publicId);
-    property.apply(action);
+    if (renew) {
+      property.renew(posterType);
+    } else {
+      property.submit(posterType);
+    }
+    property.markSubmitted(clock.instant());
     properties.flush();
     return views.detail(property, true);
   }
@@ -228,6 +257,13 @@ public class ListingService {
         result.getTotalPages());
   }
 
+  /** A material edit of a live listing re-enters the review queue at the back. */
+  private void stampIfSentToReview(Property property, PropertyStatus before) {
+    if (before != PropertyStatus.PENDING_REVIEW) {
+      property.markSubmitted(clock.instant());
+    }
+  }
+
   private record Resolved(ListingContent content, String slug) {}
 
   /** City/locality, area in sqft and amenities from the input (REQ-002 rules 7 and 8). */
@@ -247,6 +283,7 @@ public class ListingService {
                     "Locality " + in.localitySlug() + " not found in " + city.name()));
     var areaSqft = AreaCalculator.toSqft(in.area().value(), in.area().unit(), city);
     Set<Long> amenityIds = amenityIds(in);
+    Attributes.requireWithinLimits(in.attributes());
     ListingContent content =
         new ListingContent(
             in.transactionType(),
@@ -307,6 +344,10 @@ public class ListingService {
         Boolean.TRUE.equals(in.priceNegotiable()),
         in.maintenanceMonthly(),
         in.securityDeposit());
+  }
+
+  private static PosterType posterTypeOf(UserRef user) {
+    return user.hasRole(UserRef.ROLE_BROKER) ? PosterType.BROKER : PosterType.OWNER;
   }
 
   private static void requireVerifiedIfBroker(UserRef user) {

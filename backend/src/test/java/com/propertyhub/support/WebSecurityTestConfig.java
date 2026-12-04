@@ -4,6 +4,7 @@ import com.propertyhub.identity.web.IdentitySecurityRules;
 import com.propertyhub.listing.web.ListingSecurityRules;
 import com.propertyhub.location.web.LocationSecurityRules;
 import com.propertyhub.media.web.MediaSecurityRules;
+import com.propertyhub.moderation.web.ModerationSecurityRules;
 import com.propertyhub.shared.config.ClockConfig;
 import com.propertyhub.shared.security.ProblemSecurityHandlers;
 import com.propertyhub.shared.security.SecurityConfig;
@@ -19,6 +20,7 @@ import org.springframework.context.annotation.Import;
   IdentitySecurityRules.class,
   ListingSecurityRules.class,
   LocationSecurityRules.class,
-  MediaSecurityRules.class
+  MediaSecurityRules.class,
+  ModerationSecurityRules.class
 })
 public class WebSecurityTestConfig {}

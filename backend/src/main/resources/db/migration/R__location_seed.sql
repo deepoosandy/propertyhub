@@ -6,15 +6,21 @@ INSERT INTO states (code, name)
 VALUES ('UP', 'Uttar Pradesh')
 ON DUPLICATE KEY UPDATE name = VALUES(name);
 
-INSERT INTO cities (public_id, state_id, name, slug, is_active, latitude, longitude, sort_order)
-SELECT v.public_id, s.id, v.name, v.slug, TRUE, v.latitude, v.longitude, v.sort_order
+-- listing_expiry_days: 90 (product owner, 2026-12-04, REQ-002).
+-- Local area units (product owner, 2026-12-04): 1 bigha = 20 biswa, 1 biswa = 437 sq ft, so 1 bigha = 8740 sq ft.
+-- These are only filled when NULL so admin changes survive re-runs.
+INSERT INTO cities (public_id, state_id, name, slug, is_active, latitude, longitude, sort_order, listing_expiry_days, bigha_in_sqft, biswa_in_sqft)
+SELECT v.public_id, s.id, v.name, v.slug, TRUE, v.latitude, v.longitude, v.sort_order, 90, 8740.00, 437.00
 FROM (SELECT '01M8W0AJ2082BKHK5Q85VW9VKB' AS public_id, 'Lucknow' AS name, 'lucknow' AS slug,
              26.846700 AS latitude, 80.946200 AS longitude, 10 AS sort_order
       UNION ALL
       SELECT '01M8W0AJ21HW8S2SX2W0WAKJGH', 'Balrampur', 'balrampur', 27.430700, 82.180500, 20) v
 JOIN states s ON s.code = 'UP'
 ON DUPLICATE KEY UPDATE name = VALUES(name), latitude = VALUES(latitude),
-                        longitude = VALUES(longitude), sort_order = VALUES(sort_order);
+                        longitude = VALUES(longitude), sort_order = VALUES(sort_order),
+                        listing_expiry_days = COALESCE(cities.listing_expiry_days, VALUES(listing_expiry_days)),
+                        bigha_in_sqft = COALESCE(cities.bigha_in_sqft, VALUES(bigha_in_sqft)),
+                        biswa_in_sqft = COALESCE(cities.biswa_in_sqft, VALUES(biswa_in_sqft));
 
 INSERT INTO localities (public_id, city_id, name, slug, pincode, is_active)
 SELECT v.public_id, c.id, v.name, v.slug, v.pincode, TRUE
