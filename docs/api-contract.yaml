@@ -1007,7 +1007,7 @@ paths:
   /admin/brokers/{publicId}/verification:
     post:
       tags: [Admin]
-      summary: Verify or reject a broker profile (ADMIN only; publicId is the broker's user id)
+      summary: Verify or reject a broker profile (ADMIN only; publicId is the broker's user id) (REJECT also removes the BROKER role; the user may re-apply)
       description: VERIFY → VERIFIED (+ verifiedAt). REJECT → REJECTED (reasonCode required, free text up to 50 chars; also revokes a verification). Other actions → 400 ACTION_NOT_APPLICABLE. An admin cannot decide on their own broker profile (403 SELF_MODERATION_NOT_ALLOWED). `version` is ignored here.
       parameters: [{ $ref: '#/components/parameters/PublicId' }]
       requestBody:

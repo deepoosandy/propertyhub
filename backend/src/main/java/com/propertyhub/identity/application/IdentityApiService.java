@@ -56,10 +56,14 @@ public class IdentityApiService implements IdentityApi {
   @Override
   @Transactional
   public Long decideBrokerVerification(String userPublicId, boolean verify, Instant now) {
-    BrokerProfile profile =
+    User user =
         users
             .findByPublicId(userPublicId)
-            .flatMap(user -> brokerProfiles.findForUpdate(user.getId()))
+            .orElseThrow(
+                () -> new NotFoundException(BROKER_PROFILE_NOT_FOUND, "Broker profile not found"));
+    BrokerProfile profile =
+        brokerProfiles
+            .findForUpdate(user.getId())
             .orElseThrow(
                 () -> new NotFoundException(BROKER_PROFILE_NOT_FOUND, "Broker profile not found"));
     boolean changed = verify ? profile.verify(now) : profile.reject();
@@ -67,6 +71,11 @@ public class IdentityApiService implements IdentityApi {
       throw new ConflictException(
           INVALID_STATUS_TRANSITION,
           "Broker profile is already " + profile.getVerificationStatus());
+    }
+    if (!verify) {
+      // REQ-003 r9: a rejected applicant goes back to being a normal user (can post as an owner)
+      // and may re-apply by saving the broker profile again, which grants BROKER (PENDING) anew.
+      user.revokeRole(Role.BROKER);
     }
     brokerProfiles.flush();
     return profile.getUserId();

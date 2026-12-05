@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/node'
-import { loginNamed } from '@/test/login'
+import { loginAs, loginNamed } from '@/test/login'
 import { renderRoute } from '@/test/render'
 
 const BROKER = '9999900002'
@@ -45,10 +45,19 @@ describe('CRM gate (the API decides)', () => {
   })
 
   it('tells non-brokers the CRM is for brokers', async () => {
-    forbidden('CRM_ACCESS_DENIED')
-    await openAsBroker('/crm/leads')
+    const user = userEvent.setup()
+    renderRoute('/crm/leads')
+    await loginAs(user)
     await waitFor(() => expect(screen.getByRole('heading', { name: 'The CRM is for brokers' })).toBeInTheDocument())
     expect(screen.getByRole('link', { name: 'Become a broker' })).toHaveAttribute('href', '/account#broker')
+  })
+
+  it('shows neutral copy to a broker the API refuses (CRM_ACCESS_DENIED)', async () => {
+    forbidden('CRM_ACCESS_DENIED')
+    await openAsBroker('/crm')
+    await waitFor(() => expect(screen.getByRole('heading', { name: "The CRM isn't available on your account right now" })).toBeInTheDocument())
+    expect(screen.queryByRole('link', { name: 'Become a broker' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Register as a broker/)).not.toBeInTheDocument()
   })
 })
 
@@ -176,4 +185,34 @@ it('logs a call and offers "How did it go?"', async () => {
   expect(await screen.findByRole('button', { name: 'Stage: Contacted. Change stage' })).toBeInTheDocument()
   expect(posts).toContain('CALL')
   server.events.removeAllListeners()
+})
+
+it('retries a concurrent lead update once (any CRM write)', async () => {
+  let calls = 0
+  server.use(
+    http.patch('*/crm/leads/:id', () => {
+      calls++
+      return calls === 1
+        ? HttpResponse.json({ type: 'about:blank', title: 'Conflict', status: 409, code: 'CONCURRENT_UPDATE' }, { status: 409 })
+        : undefined
+    }),
+  )
+  const { user } = await openLead('Rahul Srivastava')
+  await user.click(screen.getByRole('button', { name: 'Stage: New. Change stage' }))
+  await user.click(within(await screen.findByRole('dialog', { name: 'Move to' })).getByRole('button', { name: 'Contacted' }))
+  expect(await screen.findByText('Stage updated.')).toBeInTheDocument()
+  expect(calls).toBe(2)
+})
+
+it('closes the visit menu on Escape and returns focus to its trigger', async () => {
+  const { user } = await openLead('Priya Mishra')
+  const trigger = screen.getByRole('button', { name: 'More actions for visit with Priya Mishra' })
+  await user.click(trigger)
+  expect(screen.getByRole('button', { name: 'No-show' })).toBeInTheDocument()
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('button', { name: 'No-show' })).not.toBeInTheDocument()
+  expect(trigger).toHaveFocus()
+  await user.click(trigger)
+  await user.click(screen.getByRole('heading', { level: 1, name: 'Priya Mishra' }))
+  expect(screen.queryByRole('button', { name: 'No-show' })).not.toBeInTheDocument()
 })

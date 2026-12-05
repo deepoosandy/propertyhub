@@ -12,14 +12,14 @@ import { AfterContactSheet } from '../components/AfterContactSheet'
 import { ContactButtons } from '../components/ContactButtons'
 import { CrmError } from '../components/CrmGate'
 import { FollowUpSheet, type FollowUpAction } from '../components/FollowUpSheet'
-import { useMutationErrorText } from '../useMutationErrorText'
+import { crmErrorText, useMutationErrorText } from '../useMutationErrorText'
 import { useNow } from '../useNow'
 import { requirementSummary } from '../summary'
 import { StageBadge } from '../components/StageBadge'
 import { StageSheet } from '../components/StageSheet'
 import { VisitRow } from '../components/VisitRow'
 import { VisitSheet, type VisitAction } from '../components/VisitSheet'
-import { CRM_ERRORS, FOLLOW_UP_STATUS_LABEL, lostReasonLabel, SOURCE_LABEL, STAGE_LABEL } from '../labels'
+import { FOLLOW_UP_STATUS_LABEL, lostReasonLabel, SOURCE_LABEL, STAGE_LABEL } from '../labels'
 
 function activityText(a: LeadActivity): string {
   switch (a.type) {
@@ -34,9 +34,11 @@ function activityText(a: LeadActivity): string {
     case 'EMAIL':
       return 'Email'
     case 'VISIT':
-      return 'Site visit updated'
+      // The payload doesn't say whether the visit was scheduled, rescheduled or closed: neutral label.
+      return 'Site visit'
     case 'FOLLOW_UP':
-      return 'Follow-up updated'
+      // Same for follow-ups (added, done, rescheduled, cancelled).
+      return 'Follow-up'
     default:
       return a.enquiryId ? 'Enquiry' : 'Note'
   }
@@ -164,6 +166,7 @@ export function LeadDetailPage() {
   useDocumentTitle(lead ? `${lead.contactName || formatPhone(lead.contactPhone)} · CRM` : 'Lead · CRM')
   const [stageOpen, setStageOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [confirmArchive, setConfirmArchive] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
   const [addProperty, setAddProperty] = useState(false)
   const [followUp, setFollowUp] = useState<FollowUpAction | null>(null)
@@ -227,19 +230,22 @@ export function LeadDetailPage() {
       await update.mutateAsync({ id: l.id, version: l.version, interestedPropertyIds: interested.map((p) => p.id ?? '').filter((x) => x && x !== pid) })
       toast.show('Property removed.')
     } catch (e) {
-      setActionError({ text: errorMessage(e, CRM_ERRORS) })
+      const text = crmErrorText(e)
+      if (text) setActionError({ text })
     }
   }
 
   async function setArchived(archived: boolean) {
     setMoreOpen(false)
+    setConfirmArchive(false)
     setActionError(undefined)
     try {
       await archive.mutateAsync({ id: l.id, archived })
       toast.show(archived ? 'Lead archived.' : 'Lead restored.')
     } catch (e) {
       const dup = e instanceof ApiError && e.code === 'LEAD_DUPLICATE' ? e.member('leadId') : undefined
-      setActionError({ text: errorMessage(e, CRM_ERRORS), leadId: dup })
+      const text = crmErrorText(e)
+      if (text) setActionError({ text, leadId: dup })
     }
   }
 
@@ -409,12 +415,27 @@ export function LeadDetailPage() {
           {!l.archived && (
             <Link to={`/crm/leads/${l.id}/edit`} className="flex h-12 items-center rounded-md px-3 text-body text-ink-900 hover:bg-primary-50">Edit lead</Link>
           )}
-          <button type="button" className="h-12 rounded-md px-3 text-left text-body text-danger-600 hover:bg-primary-50" onClick={() => void setArchived(!l.archived)}>
+          <button type="button" className="h-12 rounded-md px-3 text-left text-body text-danger-600 hover:bg-primary-50" onClick={() => {
+              if (l.archived) void setArchived(false)
+              else {
+                setMoreOpen(false)
+                setConfirmArchive(true)
+              }
+            }}>
             {l.archived ? 'Restore lead' : 'Archive lead'}
           </button>
         </div>
       </Sheet>
 
+      <Sheet open={confirmArchive} onClose={() => setConfirmArchive(false)} title="Archive this lead?">
+        <p className="mb-4 text-body text-ink-700">
+          It leaves your lists, and its open follow-ups and scheduled visits are cancelled. The history is kept and you can restore it later.
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="secondary" onClick={() => setConfirmArchive(false)}>Keep</Button>
+          <Button variant="danger" loading={archive.isPending} onClick={() => void setArchived(true)}>Archive</Button>
+        </div>
+      </Sheet>
       <StageSheet lead={l} open={stageOpen} onClose={() => setStageOpen(false)} />
       <NoteSheet leadId={l.id} open={noteOpen} onClose={() => setNoteOpen(false)} />
       <FollowUpSheet action={followUp} onClose={() => setFollowUp(null)} />

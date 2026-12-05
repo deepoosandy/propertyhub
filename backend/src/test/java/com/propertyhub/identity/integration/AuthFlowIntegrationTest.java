@@ -218,6 +218,14 @@ class AuthFlowIntegrationTest extends AbstractIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.fullName").value("Asha Verma"))
         .andExpect(jsonPath("$.brokerProfile.agencyName").value("Awadh Realty"))
-        .andExpect(jsonPath("$.brokerProfile.operatingCities.length()").value(2));
+        .andExpect(jsonPath("$.brokerProfile.operatingCities.length()").value(2))
+        // saving the broker profile makes the account a BROKER (pending verification)
+        .andExpect(jsonPath("$.roles", org.hamcrest.Matchers.hasItem("BROKER")));
+
+    // a pending broker is a broker, so the CRM answers "not verified yet", not "brokers only"
+    mvc.perform(get("/api/v1/crm/dashboard").header("Authorization", bearer(tokens)))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("CRM_BROKER_NOT_VERIFIED"))
+        .andExpect(jsonPath("$.verificationStatus").value("PENDING"));
   }
 }

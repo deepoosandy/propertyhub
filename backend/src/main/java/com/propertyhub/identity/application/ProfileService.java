@@ -78,8 +78,9 @@ public class ProfileService {
   }
 
   /**
-   * Creates or replaces the caller's broker profile and queues it for verification. The BROKER role
-   * is granted by moderation on approval, not here.
+   * Creates or replaces the caller's broker profile and queues it for verification. Saving it makes
+   * the account a BROKER (product owner, 2026-12-05): posting listings and the CRM stay locked
+   * until an admin verifies the profile (REQ-002 r2, REQ-003 r1).
    */
   @Transactional
   public BrokerProfileView saveBrokerProfile(String userPublicId, BrokerProfileCommand command) {
@@ -97,6 +98,9 @@ public class ProfileService {
         blankToNull(command.bio()));
     profile.requestVerification(clock.instant());
     brokerProfiles.save(profile);
+    if (!user.getRoles().contains(Role.BROKER)) {
+      user.grantRole(Role.BROKER);
+    }
     return toView(profile, cities.stream().map(CityRef::slug).toList());
   }
 

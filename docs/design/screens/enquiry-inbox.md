@@ -26,7 +26,7 @@ API `GET /me/enquiries/received?page&size=20` → `EnquiryPage` (newest first, o
 │ [ Load more ]                │
 └──────────────────────────────┘
 ```
-- BROKER role: card shows **Open lead ›** → `/crm/leads/:leadId` (`Enquiry.leadId`); VERIFIED brokers also get a banner "Manage these in your CRM ›" at the top.
+- VERIFIED broker (BROKER role + `verificationStatus = VERIFIED`): card shows **Open lead ›** → `/crm/leads/:leadId` (`Enquiry.leadId`) and a banner "Manage these in your CRM ›" at the top. Owners and unverified brokers see neither.
 - Property no longer active (`property.status` ≠ ACTIVE): neutral Badge "Sold" / "Rented" / "Expired" next to the price; contact buttons stay (the buyer can still be called).
 - Channel CALL_CLICK / WHATSAPP_CLICK with no message: body reads "Tapped Call on your listing" / "Tapped WhatsApp on your listing".
 - Desktop (`md+`): max width 800px, card becomes a row: buyer block (240px) · message · property block · actions on the right.
@@ -54,7 +54,7 @@ API `GET /me/enquiries/sent?page&size=20`.
 ## States
 | Page | Loading | Empty | Error |
 |---|---|---|---|
-| Received | 4 card skeletons | "No enquiries yet" / "When someone enquires about your listing, it shows up here." + [Post property FREE] (if no listings) | ErrorState + Retry; load-more inline retry |
+| Received | 4 card skeletons | "No enquiries yet" / "When someone enquires about your listing, it shows up here." + [Post property FREE] (always: the inbox does not load the user's listings, so it cannot tell) | ErrorState + Retry; load-more inline retry |
 | Sent | 3 card skeletons | "You haven't enquired about any property yet." + [Search properties] (preferred city) | same |
 Both: 401 → login sheet; network → global offline copy.
 

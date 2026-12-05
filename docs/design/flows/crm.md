@@ -10,6 +10,7 @@
 | Broker, `brokerProfile.verificationStatus = VERIFIED` (and entitled) | Full CRM | Yes (each row links to its lead via `Enquiry.leadId`) | Yes |
 | Broker, `UNVERIFIED` / `PENDING` / `REJECTED` | Gate screen explaining verification (no CRM data) | Yes | Yes |
 | Owner (no BROKER role) | Not linked in nav; direct URL → API 403 `CRM_ACCESS_DENIED` → gate "The CRM is for brokers" + Become a broker | Yes | Yes |
+| Broker refused with `CRM_ACCESS_DENIED` (e.g. not entitled) | Neutral gate "The CRM isn't available on your account right now" (no "become a broker") | Yes | Yes |
 | Buyer / any logged-in user | Same as owner | Shows empty state if no listings | Yes |
 | Anonymous | → login sheet (OTP), then continue | → login | → login |
 
@@ -42,10 +43,11 @@ Filters/search live in the URL query (shareable, back-button safe).
 6. **Negotiation → Won / Lost.** Stage picker on lead detail (any move, incl. reopening WON/LOST). **Lost requires a reason** from the fixed list (`lostReason` codes BUDGET_MISMATCH, BOUGHT_ELSEWHERE, NOT_INTERESTED, NOT_REACHABLE, LOCATION_MISMATCH, OTHER; UI labels its own) + optional note (`lostNote` ≤500). Won asks for confirmation, then toast "Lead marked as won."
 7. **Manual lead.** "+ Add lead" (dashboard, list, CRM bottom bar): name, phone (+91), email, source (Manual / Referral / Walk-in), city (required; broker's `operatingCities`), requirement, notes. Duplicate phone → `409 LEAD_DUPLICATE` → "You already have a lead for this number." + **Open existing lead** (Problem member `leadId`).
 8. **Interested properties.** Lead detail → "+ Add": My listings (`GET /me/properties?status=ACTIVE`) or search in the lead's city (`GET /properties`); `PATCH interestedPropertyIds`. Refused → `400 PROPERTY_NOT_ALLOWED` copy below.
-9. **Archive.** More → Archive lead / Restore (`409 LEAD_DUPLICATE` on restore links to the live lead).
-10. **Conflicts.** `409 VERSION_CONFLICT` → toast "This lead changed elsewhere. Reloaded with the latest details." + refetch. `409 CONCURRENT_UPDATE` (follow-up/visit PATCH) → one automatic retry, then toast "Someone updated this at the same moment. Please try again."
+9. **Archive.** More → Archive lead → confirm dialog "Archive this lead?" (leaves lists, cancels open follow-ups and visits, history kept) → Archive. Restore needs no confirm (`409 LEAD_DUPLICATE` on restore links to the live lead).
+10. **Conflicts.** `409 VERSION_CONFLICT` → toast "This lead changed elsewhere. Reloaded with the latest details." + refetch. `409 CONCURRENT_UPDATE` (any CRM write: lock failure, nothing written) → one automatic retry, then toast "Someone updated this at the same moment. Please try again."
 
 ## Steps — owner and buyer
+- **Notification deep links:** LEAD target → `/crm/leads/:id` only for a BROKER with `verificationStatus = VERIFIED`; everyone else (owners, unverified brokers) → `/me/enquiries/received`. FOLLOW_UP → `/crm`, SITE_VISIT → `/crm/visits`, ENQUIRY → `/me/enquiries/sent`.
 - **Owner:** notification → `/me/enquiries/received` → list newest first → row shows buyer, phone, message, property, time → **Call** / **WhatsApp** (plain `tel:`/`wa.me`, no CRM logging) → "View listing".
 - **Buyer:** `/me/enquiries/sent` → which listings they enquired about and when; property status (e.g. SOLD) shown; tap → listing; Call/WhatsApp go through the normal marketplace contact flow on the details page.
 
@@ -54,21 +56,21 @@ Filters/search live in the URL query (shareable, back-button safe).
 |---|---|---|---|---|
 | Dashboard | count tiles + 3 row skeletons per section | all-zero → "You're all caught up" + "Add lead" | per-section ErrorState + Retry (one failing section never blanks the page) | 403 → gate |
 | Leads list | 6 row skeletons; filter change keeps old list dimmed | no leads at all → "No leads yet. Enquiries on your listings appear here automatically." + "Add lead"; filtered → "No leads match" + "Clear filters" | ErrorState + Retry; load-more inline retry | 403 → gate |
-| Lead detail | header + timeline skeleton | timeline empty → "No activity yet. Call or add a note." | 404 → "This lead no longer exists." + "Back to leads" | 409 stale version → "This lead was changed elsewhere. Reloaded with the latest details." (auto refetch) |
+| Lead detail | header + timeline skeleton | timeline empty → "No activity yet. Call or add a note." | 404 → "This lead no longer exists." + "Back to leads" | 409 stale version → toast "This lead changed elsewhere. Reloaded with the latest details." (auto refetch) |
 | Add/edit lead | submit button loading | — | field errors inline (Problem `errors[]`); 409 duplicate | unsaved changes → confirm on leave |
 | Follow-up / visit sheets | button loading | — | inline error in sheet, sheet stays open | past date → inline "Pick a time in the future" (UI hint only; API validates) |
 | Visits | day-group skeletons | "No visits this week" + "Go to leads" | ErrorState + Retry | — |
-| Inbox (both) | 4 row skeletons | received: "No enquiries yet. Share your listing to get more views." + "My listings"; sent: "You haven't enquired about any property yet." + "Search properties" | ErrorState + Retry | 401 → login |
+| Inbox (both) | 4 row skeletons | received: "No enquiries yet" / "When someone enquires about your listing, it shows up here." + "Post property FREE" (always; the inbox does not load the user's listings); sent: "You haven't enquired about any property yet." + "Search properties" | ErrorState + Retry | 401 → login |
 | Gate | — | — | — | copy per verification status (screens/crm.md) |
 
 ## Error codes (contract `code` → message)
 | Situation | Message |
 |---|---|
 | `CRM_BROKER_NOT_VERIFIED` (403, member `verificationStatus`) | Gate per status (screens/crm.md); never a toast |
-| `CRM_ACCESS_DENIED` (403) | Gate "The CRM is for brokers" + Become a broker |
+| `CRM_ACCESS_DENIED` (403) | No BROKER role: gate "The CRM is for brokers" + Become a broker; BROKER role: neutral gate "The CRM isn't available on your account right now" |
 | `LEAD_DUPLICATE` (409, member `leadId`) | "You already have a lead for this number." + Open existing lead |
 | `VERSION_CONFLICT` (409) | "This lead changed elsewhere. Reloaded with the latest details." |
-| `CONCURRENT_UPDATE` (409, retryable) | auto-retry once, then "Someone updated this at the same moment. Please try again." |
+| `CONCURRENT_UPDATE` (409, retryable, any CRM write) | auto-retry once, then "Someone updated this at the same moment. Please try again." |
 | `LOST_REASON_REQUIRED` / `INVALID_LOST_REASON` (400) | inline "Tell us why this lead was lost." / "Pick a reason from the list." |
 | `FOLLOW_UP_CLOSED` / `SITE_VISIT_CLOSED` (409) | "This follow-up/visit was already updated. Refreshing." |
 | `TIME_IN_PAST` (400) | "Pick a time in the future." |

@@ -2279,7 +2279,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Verify or reject a broker profile (ADMIN only; publicId is the broker's user id)
+         * Verify or reject a broker profile (ADMIN only; publicId is the broker's user id) (REJECT also removes the BROKER role; the user may re-apply)
          * @description VERIFY → VERIFIED (+ verifiedAt). REJECT → REJECTED (reasonCode required, free text up to 50 chars; also revokes a verification). Other actions → 400 ACTION_NOT_APPLICABLE. An admin cannot decide on their own broker profile (403 SELF_MODERATION_NOT_ALLOWED). `version` is ignored here.
          */
         post: {

@@ -117,6 +117,10 @@ public class User extends BaseEntity {
     roles.add(role);
   }
 
+  public void revokeRole(Role role) {
+    roles.remove(role);
+  }
+
   public String getPhone() {
     return phone;
   }

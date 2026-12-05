@@ -153,7 +153,8 @@ class ProfileServiceTest {
     assertThat(saved.getValue().getUserId()).isEqualTo(7L);
     assertThat(saved.getValue().getOperatingCityIds()).containsExactly(1L, 2L);
     assertThat(saved.getValue().isNew()).isTrue();
-    assertThat(user.getRoles()).doesNotContain(com.propertyhub.identity.domain.Role.BROKER);
+    // saving the profile makes the account a BROKER; access stays locked until verified
+    assertThat(user.getRoles()).contains(com.propertyhub.identity.domain.Role.BROKER);
   }
 
   @Test

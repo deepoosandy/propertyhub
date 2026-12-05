@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router'
+import { hasRole, useAuth } from '@/features/auth'
 import type { Notification } from '@/shared/api/types'
 import { formatAgo } from '@/shared/lib/format'
 import { cx } from '@/shared/ui'
@@ -9,10 +10,12 @@ import { targetPath } from './targets'
 export function NotificationList({ items, onNavigate }: { items: Notification[]; onNavigate?: () => void }) {
   const navigate = useNavigate()
   const markRead = useMarkRead()
+  const { user } = useAuth()
+  const crm = hasRole(user, 'BROKER') && user?.brokerProfile?.verificationStatus === 'VERIFIED'
   return (
     <ul className="flex flex-col">
       {items.map((n) => {
-        const to = targetPath(n.target)
+        const to = targetPath(n.target, crm)
         return (
           <li key={n.id}>
             <button

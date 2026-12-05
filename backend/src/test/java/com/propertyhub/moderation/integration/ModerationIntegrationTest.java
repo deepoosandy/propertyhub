@@ -318,7 +318,10 @@ class ModerationIntegrationTest extends AbstractIntegrationTest {
         .andExpect(jsonPath("$.code").value("REASON_CODE_REQUIRED"));
     send(post(verification), admin, "{\"action\":\"REJECT\",\"reasonCode\":\"RERA_INVALID\"}")
         .andExpect(status().isOk());
-    send(post("/api/v1/properties"), broker, body).andExpect(status().isForbidden());
+    // REQ-003 r9: a rejected applicant loses BROKER and goes back to posting as an owner
+    send(post("/api/v1/properties"), broker, body)
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.posterType").value("OWNER"));
 
     assertThat(audit("BROKER_PROFILE", broker.id()))
         .extracting(r -> r.get("action"))

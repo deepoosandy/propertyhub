@@ -1,5 +1,6 @@
 import type { ComponentType, SVGProps } from 'react'
 import { NavLink, Outlet, useMatch } from 'react-router'
+import { hasRole, useAuth } from '@/features/auth'
 import { CalendarIcon, cx, SunIcon, UserIcon, UsersIcon } from '@/shared/ui'
 import { useDashboard } from '../api'
 import { gateStatus } from '../gate'
@@ -45,7 +46,8 @@ function BottomBar() {
 export function CrmLayout() {
   // Access probe: the API decides. Any 403 shows the gate instead of the CRM.
   const probe = useDashboard()
-  const gate = gateStatus(probe.error)
+  const { user } = useAuth()
+  const gate = gateStatus(probe.error, hasRole(user, 'BROKER'))
   const onLead = useMatch('/crm/leads/:id')
   const onLeadDetail = !!onLead && onLead.params.id !== 'new'
   return (
