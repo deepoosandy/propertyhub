@@ -7,6 +7,8 @@ const KEY = 'ph.mock.session'
 export const MOCK_OTP = '123456'
 /** Logging in with this number yields an ADMIN user (dev/tests only). */
 export const MOCK_ADMIN_PHONE = '+919999900000'
+/** Logging in with this number yields a MODERATOR (no broker verification). */
+export const MOCK_MODERATOR_PHONE = '+919999900001'
 
 interface Db {
   users: Record<string, UserProfile> // by phone
@@ -46,6 +48,9 @@ export function currentUser(request: Request): UserProfile | null {
   return db.users[db.session.phone] ?? null
 }
 
+/** Users who signed in during this mock session (for GET /admin/users). */
+export const mockSessionUsers = (): UserProfile[] => Object.values(db.users)
+
 function issue(phone: string) {
   const token = `mock-access-${Date.now()}-${Math.random().toString(36).slice(2)}`
   const tokens = db.session?.phone === phone ? (db.session.tokens ?? []) : []
@@ -70,13 +75,15 @@ export const authHandlers = [
     const { challengeId, code } = (await request.json()) as { challengeId: string; code: string }
     const phone = db.challenges[challengeId]
     if (!phone || code !== MOCK_OTP) return problem(400, 'OTP_INVALID', 'Invalid OTP')
-    db.users[phone] ??= { id: `mock-user-${phone.slice(-4)}`, phone, roles: phone === MOCK_ADMIN_PHONE ? ['USER', 'ADMIN'] : ['USER'] }
+    const roles: UserProfile['roles'] =
+      phone === MOCK_ADMIN_PHONE ? ['USER', 'ADMIN'] : phone === MOCK_MODERATOR_PHONE ? ['USER', 'MODERATOR'] : ['USER']
+    db.users[phone] ??= { id: `mock-user-${phone.slice(-4)}`, phone, roles }
     return HttpResponse.json(issue(phone))
   }),
 
   http.post(`${API}/auth/refresh`, async () => {
     await delay(150)
-    if (!db.session) return problem(401, 'UNAUTHENTICATED', 'No session')
+    if (!db.session) return problem(401, 'UNAUTHORIZED', 'No session')
     return HttpResponse.json(issue(db.session.phone))
   }),
 
@@ -88,12 +95,12 @@ export const authHandlers = [
 
   http.get(`${API}/me`, ({ request }) => {
     const user = currentUser(request)
-    return user ? HttpResponse.json(user) : problem(401, 'UNAUTHENTICATED', 'Login required')
+    return user ? HttpResponse.json(user) : problem(401, 'UNAUTHORIZED', 'Login required')
   }),
 
   http.patch(`${API}/me`, async ({ request }) => {
     const user = currentUser(request)
-    if (!user) return problem(401, 'UNAUTHENTICATED', 'Login required')
+    if (!user) return problem(401, 'UNAUTHORIZED', 'Login required')
     const patch = (await request.json()) as Partial<UserProfile>
     const updated = { ...user, ...patch }
     db.users[user.phone!] = updated

@@ -82,6 +82,7 @@ export async function http<T>(path: string, options: HttpOptions = {}): Promise<
     }
     throw new ApiError(response.status, problem)
   }
-  if (response.status === 204) return undefined as T
-  return (await response.json()) as T
+  // 204, or 200 "Applied (empty body)" (e.g. moderation decisions).
+  const text = response.status === 204 ? '' : await response.text()
+  return (text ? JSON.parse(text) : undefined) as T
 }

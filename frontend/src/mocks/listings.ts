@@ -1,11 +1,11 @@
 // Mock listing write-side for dev/tests (in-memory; resets on reload).
 import { delay, http, HttpResponse } from 'msw'
-import type { MediaAsset, PropertyDetail, PropertyInput, PropertyStatus, PropertySummary } from '@/shared/api/types'
+import type { MediaAsset, PropertyDetail, PropertyInput, PropertyStatus, UserProfile } from '@/shared/api/types'
 import { currentUser } from './auth'
-import { cities, localities, properties } from './data'
+import { cities, localities, properties, resetProperties, seedOwners, toSummary } from './data'
 
 const API = '/api/v1'
-const owners = new Map<string, string>() // listing id → owner phone
+let owners = seedOwners() // listing id → owner phone
 const media = new Map<string, MediaAsset>()
 let seq = 0
 
@@ -15,11 +15,8 @@ export const AMENITIES = [
 ].map(([code, label]) => ({ code: code!, label: label! }))
 
 export function resetMockListings() {
-  for (const id of owners.keys()) {
-    const i = properties.findIndex((p) => p.id === id)
-    if (i >= 0) properties.splice(i, 1)
-  }
-  owners.clear()
+  resetProperties()
+  owners = seedOwners()
   media.clear()
   seq = 0
 }
@@ -29,11 +26,11 @@ const problem = (status: number, code: string, title: string) =>
 
 function owned(request: Request, id: string) {
   const user = currentUser(request)
-  if (!user) return { error: problem(401, 'UNAUTHENTICATED', 'Login required') }
+  if (!user) return { error: problem(401, 'UNAUTHORIZED', 'Login required') }
   const p = properties.find((x) => x.id === id)
-  if (!p) return { error: problem(404, 'LISTING_NOT_FOUND', 'Listing not found') }
-  if (owners.get(id) !== user.phone) return { error: problem(403, 'FORBIDDEN', 'Not your listing') }
-  return { p }
+  // Contract: unknown listings and other users' listings are both 404 LISTING_NOT_FOUND.
+  if (!p || owners.get(id) !== user.phone) return { error: problem(404, 'LISTING_NOT_FOUND', 'Listing not found') }
+  return { p, user }
 }
 
 function apply(p: PropertyDetail, input: PropertyInput): PropertyDetail {
@@ -57,9 +54,27 @@ function apply(p: PropertyDetail, input: PropertyInput): PropertyDetail {
   }
 }
 
-const summary = (p: PropertyDetail): PropertySummary => {
-  const { description: _d, images: _i, amenities: _a, details: _x, poster: _p, ...s } = p
-  return s
+// Backend Property.EDITABLE: EXPIRED, SUSPENDED, SOLD, RENTED are closed for edits.
+const EDITABLE: PropertyStatus[] = ['DRAFT', 'REJECTED', 'PENDING_REVIEW', 'ACTIVE', 'PAUSED']
+/** Mock of `listing.owner-free-active-limit` (backend default 1): owner listings under review, active or paused. */
+const OWNER_FREE_ACTIVE_LIMIT = 1
+const COUNTED_FOR_LIMIT: PropertyStatus[] = ['PENDING_REVIEW', 'ACTIVE', 'PAUSED']
+
+const isUnverifiedBroker = (user: UserProfile) =>
+  !!user.roles?.includes('BROKER') && user.brokerProfile?.verificationStatus !== 'VERIFIED'
+
+/** Submit / RENEW checks (backend ListingService.enterReview): broker verified, owner free limit. */
+function reviewEntryProblem(user: UserProfile) {
+  if (isUnverifiedBroker(user)) return problem(403, 'BROKER_NOT_VERIFIED', 'Broker profile not verified')
+  if (!user.roles?.includes('BROKER')) {
+    const counted = properties.filter((x) => owners.get(x.id!) === user.phone && COUNTED_FOR_LIMIT.includes(x.status!)).length
+    if (counted >= OWNER_FREE_ACTIVE_LIMIT) return problem(409, 'LISTING_LIMIT_REACHED', 'Owner free listing limit reached')
+  }
+  return null
+}
+const replace = (p: PropertyDetail, next: PropertyDetail) => {
+  properties.splice(properties.indexOf(p), 1, next)
+  return HttpResponse.json(next)
 }
 
 export const listingHandlers = [
@@ -67,7 +82,7 @@ export const listingHandlers = [
 
   http.post(`${API}/media`, async ({ request }) => {
     await delay()
-    if (!currentUser(request)) return problem(401, 'UNAUTHENTICATED', 'Login required')
+    if (!currentUser(request)) return problem(401, 'UNAUTHORIZED', 'Login required')
     const file = (await request.formData()).get('file')
     if (!(file instanceof File)) return problem(400, 'VALIDATION_FAILED', 'file is required')
     const bytes = new Uint8Array(await file.arrayBuffer())
@@ -82,11 +97,13 @@ export const listingHandlers = [
   http.post(`${API}/properties`, async ({ request }) => {
     await delay()
     const user = currentUser(request)
-    if (!user) return problem(401, 'UNAUTHENTICATED', 'Login required')
+    if (!user) return problem(401, 'UNAUTHORIZED', 'Login required')
+    if (isUnverifiedBroker(user)) return problem(403, 'BROKER_NOT_VERIFIED', 'Broker profile not verified')
     const input = (await request.json()) as PropertyInput
     const id = `01JMINE${String(++seq).padStart(19, '0')}`
+    const posterType = user.roles?.includes('BROKER') ? 'BROKER' : 'OWNER'
     const created = apply(
-      { id, status: 'DRAFT', posterType: 'OWNER', images: [], version: 0, poster: { name: user.fullName, type: 'OWNER' } },
+      { id, status: 'DRAFT', posterType, images: [], version: 0, poster: { name: user.fullName, type: posterType } },
       input,
     )
     properties.push(created)
@@ -99,10 +116,10 @@ export const listingHandlers = [
     const { p, error } = owned(request, params.id as string)
     if (error) return error
     const input = (await request.json()) as PropertyInput
-    if (input.version !== p.version) return problem(409, 'CONFLICT', 'Version mismatch')
-    const updated = apply(p, input)
-    properties.splice(properties.indexOf(p), 1, updated)
-    return HttpResponse.json(updated)
+    if (input.version === undefined) return problem(400, 'VERSION_REQUIRED', 'version is required')
+    if (input.version !== p.version) return problem(409, 'VERSION_CONFLICT', 'Version mismatch')
+    if (!EDITABLE.includes(p.status!)) return problem(409, 'LISTING_NOT_EDITABLE', 'Listing cannot be edited')
+    return replace(p, apply(p, input))
   }),
 
   http.delete(`${API}/properties/:id`, ({ request, params }) => {
@@ -116,46 +133,89 @@ export const listingHandlers = [
   http.put(`${API}/properties/:id/media`, async ({ request, params }) => {
     const { p, error } = owned(request, params.id as string)
     if (error) return error
+    if (!EDITABLE.includes(p.status!)) return problem(409, 'LISTING_NOT_EDITABLE', 'Listing cannot be edited')
     const { items } = (await request.json()) as { items: Array<{ mediaId: string; isCover?: boolean }> }
-    const images = items.map((it) => ({ ...media.get(it.mediaId), isCover: !!it.isCover }))
+    if (new Set(items.map((i) => i.mediaId)).size !== items.length) return problem(400, 'DUPLICATE_MEDIA', 'Duplicate media')
+    if (items.filter((i) => i.isCover).length > 1) return problem(400, 'MULTIPLE_COVERS', 'Only one cover')
+    const known = new Map([...media.values(), ...(p.images ?? [])].map((m) => [m.id!, m]))
+    // Lenient on unknown ids (tests stub POST /media); the backend answers 422 MEDIA_NOT_OWNED.
+    const images = items.map((it) => ({ id: it.mediaId, ...known.get(it.mediaId), isCover: !!it.isCover }))
     const cover = images.find((i) => i.isCover) ?? images[0]
-    const updated = { ...p, images, coverImageUrl: cover?.urls?.card, version: (p.version ?? 0) + 1 }
-    properties.splice(properties.indexOf(p), 1, updated)
-    return HttpResponse.json(updated)
+    return replace(p, { ...p, images, coverImageUrl: cover?.urls?.card, version: (p.version ?? 0) + 1 })
   }),
 
   http.post(`${API}/properties/:id/submit`, async ({ request, params }) => {
     await delay()
-    const { p, error } = owned(request, params.id as string)
+    const { p, user, error } = owned(request, params.id as string)
     if (error) return error
-    if (p.status !== 'DRAFT' && p.status !== 'REJECTED') return problem(422, 'INVALID_STATUS', 'Cannot submit')
-    const updated = { ...p, status: 'PENDING_REVIEW' as const }
-    properties.splice(properties.indexOf(p), 1, updated)
-    return HttpResponse.json(updated)
+    if (p.status !== 'DRAFT' && p.status !== 'REJECTED') return problem(409, 'INVALID_STATUS_TRANSITION', 'Cannot submit')
+    const refused = reviewEntryProblem(user)
+    if (refused) return refused
+    const { rejectionReason: _r, rejectionNote: _n, ...rest } = p
+    return replace(p, { ...rest, status: 'PENDING_REVIEW', version: (p.version ?? 0) + 1 })
   }),
 
   http.post(`${API}/properties/:id/status`, async ({ request, params }) => {
-    const { p, error } = owned(request, params.id as string)
+    const { p, user, error } = owned(request, params.id as string)
     if (error) return error
     const { action } = (await request.json()) as { action: string }
-    const to: Record<string, PropertyStatus> = { PAUSE: 'PAUSED', RESUME: 'ACTIVE', MARK_SOLD: 'SOLD', MARK_RENTED: 'RENTED', RENEW: 'ACTIVE' }
-    const updated = { ...p, status: to[action] ?? p.status }
-    properties.splice(properties.indexOf(p), 1, updated)
-    return HttpResponse.json(updated)
+    // Contract transitions; RENEW: EXPIRED → PENDING_REVIEW (approval starts a new validity period).
+    const rules: Record<string, [PropertyStatus[], PropertyStatus]> = {
+      PAUSE: [['ACTIVE'], 'PAUSED'],
+      RESUME: [['PAUSED'], 'ACTIVE'],
+      MARK_SOLD: [['ACTIVE', 'PAUSED'], 'SOLD'],
+      MARK_RENTED: [['ACTIVE', 'PAUSED'], 'RENTED'],
+      RENEW: [['EXPIRED'], 'PENDING_REVIEW'],
+    }
+    const rule = rules[action]
+    if (!rule) return problem(400, 'VALIDATION_FAILED', 'Unknown action')
+    if (!rule[0].includes(p.status!)) return problem(409, 'INVALID_STATUS_TRANSITION', 'Not allowed in this status')
+    if (action === 'RENEW') {
+      const refused = reviewEntryProblem(user)
+      if (refused) return refused
+    }
+    return replace(p, { ...p, status: rule[1], version: (p.version ?? 0) + 1 })
   }),
 
   http.get(`${API}/me/properties`, ({ request }) => {
     const user = currentUser(request)
-    if (!user) return problem(401, 'UNAUTHENTICATED', 'Login required')
-    const status = new URL(request.url).searchParams.get('status')
-    const mine = properties.filter((p) => owners.get(p.id!) === user.phone && (!status || p.status === status))
-    return HttpResponse.json({ page: 0, size: 50, totalItems: mine.length, totalPages: 1, items: [...mine].reverse().map(summary) })
+    if (!user) return problem(401, 'UNAUTHORIZED', 'Login required')
+    const sp = new URL(request.url).searchParams
+    const status = sp.get('status')
+    const page = Number(sp.get('page') ?? 0)
+    const size = Number(sp.get('size') ?? 20)
+    if (!Number.isInteger(page) || page < 0 || !Number.isInteger(size) || size < 1 || size > 50) {
+      return problem(400, 'VALIDATION_FAILED', 'Invalid paging')
+    }
+    const mine = properties.filter((p) => owners.get(p.id!) === user.phone && (!status || p.status === status)).reverse()
+    return HttpResponse.json({
+      page,
+      size,
+      totalItems: mine.length,
+      totalPages: Math.ceil(mine.length / size),
+      items: mine.slice(page * size, page * size + size).map(toSummary),
+    })
   }),
 ]
 
-/** Owners may view their own non-active listings (contract: "poster/moderator otherwise"). */
+/** Poster phone of a listing (mock moderation: self-moderation check). */
+export const ownerOf = (id: string) => owners.get(id)
+
+/** Public only if ACTIVE; any other status (incl. SOLD/RENTED) only for the poster and staff (contract + backend). */
 export function canView(request: Request, p: PropertyDetail): boolean {
-  if (p.status === 'ACTIVE' || p.status === 'SOLD' || p.status === 'RENTED') return true
+  if (p.status === 'ACTIVE') return true
   const user = currentUser(request)
-  return !!user && owners.get(p.id!) === user.phone
+  if (!user) return false
+  return owners.get(p.id!) === user.phone || !!user.roles?.some((r) => r === 'MODERATOR' || r === 'ADMIN')
+}
+
+/** Rejection fields are poster/staff only and only while REJECTED (contract). */
+export function viewFor(request: Request, p: PropertyDetail): PropertyDetail {
+  if (p.status === 'REJECTED' && canViewPrivate(request, p)) return p
+  const { rejectionReason: _r, rejectionNote: _n, ...rest } = p
+  return rest
+}
+function canViewPrivate(request: Request, p: PropertyDetail) {
+  const user = currentUser(request)
+  return !!user && (owners.get(p.id!) === user.phone || !!user.roles?.some((r) => r === 'MODERATOR' || r === 'ADMIN'))
 }

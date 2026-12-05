@@ -40,7 +40,7 @@ import tools.jackson.databind.ObjectMapper;
 @Testcontainers(disabledWithoutDocker = true)
 class EnquiryIntegrationTest extends AbstractIntegrationTest {
 
-  private static final AtomicLong PHONES = new AtomicLong(9_866_600_000L);
+  private static final AtomicLong PHONES = new AtomicLong(9_888_800_000L);
   private static final AtomicInteger SEQ = new AtomicInteger();
 
   @Autowired private MockMvc mvc;

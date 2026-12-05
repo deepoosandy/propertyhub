@@ -38,7 +38,7 @@ function toAdminCity(slug: string): AdminCity | undefined {
 
 function guard(request: Request) {
   const user = currentUser(request)
-  if (!user) return problem(401, 'UNAUTHENTICATED', 'Login required')
+  if (!user) return problem(401, 'UNAUTHORIZED', 'Login required')
   if (!user.roles?.includes('ADMIN')) return problem(403, 'FORBIDDEN', 'Admin only')
   return null
 }

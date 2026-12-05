@@ -10,6 +10,7 @@ import com.propertyhub.location.api.LocationApi;
 import com.propertyhub.shared.web.BadRequestException;
 import com.propertyhub.shared.web.ConflictException;
 import com.propertyhub.shared.web.NotFoundException;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -31,12 +32,17 @@ public class ProfileService {
   private final UserRepository users;
   private final BrokerProfileRepository brokerProfiles;
   private final LocationApi locations;
+  private final Clock clock;
 
   public ProfileService(
-      UserRepository users, BrokerProfileRepository brokerProfiles, LocationApi locations) {
+      UserRepository users,
+      BrokerProfileRepository brokerProfiles,
+      LocationApi locations,
+      Clock clock) {
     this.users = users;
     this.brokerProfiles = brokerProfiles;
     this.locations = locations;
+    this.clock = clock;
   }
 
   @Transactional(readOnly = true)
@@ -89,7 +95,7 @@ public class ProfileService {
         cities.stream().map(CityRef::id).toList(),
         command.yearsExperience(),
         blankToNull(command.bio()));
-    profile.requestVerification();
+    profile.requestVerification(clock.instant());
     brokerProfiles.save(profile);
     return toView(profile, cities.stream().map(CityRef::slug).toList());
   }
@@ -129,7 +135,7 @@ public class ProfileService {
         brokerView);
   }
 
-  private static BrokerProfileView toView(BrokerProfile profile, List<String> citySlugs) {
+  static BrokerProfileView toView(BrokerProfile profile, List<String> citySlugs) {
     return new BrokerProfileView(
         profile.getAgencyName(),
         profile.getReraNumber(),

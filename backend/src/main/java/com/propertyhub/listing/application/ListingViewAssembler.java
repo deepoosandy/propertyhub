@@ -18,6 +18,7 @@ import com.propertyhub.listing.domain.PosterType;
 import com.propertyhub.listing.domain.Pricing;
 import com.propertyhub.listing.domain.Property;
 import com.propertyhub.listing.domain.PropertyPhoto;
+import com.propertyhub.listing.domain.ShortlistRepository;
 import com.propertyhub.location.api.CityRef;
 import com.propertyhub.location.api.LocalityRef;
 import com.propertyhub.location.api.LocationApi;
@@ -27,6 +28,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
@@ -39,20 +41,27 @@ class ListingViewAssembler {
   private final LocationApi location;
   private final MediaApi media;
   private final IdentityApi identity;
+  private final ShortlistRepository shortlists;
 
   ListingViewAssembler(
-      AmenityRepository amenities, LocationApi location, MediaApi media, IdentityApi identity) {
+      AmenityRepository amenities,
+      LocationApi location,
+      MediaApi media,
+      IdentityApi identity,
+      ShortlistRepository shortlists) {
     this.amenities = amenities;
     this.location = location;
     this.media = media;
     this.identity = identity;
+    this.shortlists = shortlists;
   }
 
   /**
    * @param fullDetails poster/moderator view; otherwise the exact address and coordinates are
    *     hidden unless the poster chose to show them
+   * @param viewerUserId authenticated caller (sets {@code isShortlisted}); null when anonymous
    */
-  PropertyDetailView detail(Property p, boolean fullDetails) {
+  PropertyDetailView detail(Property p, boolean fullDetails, Long viewerUserId) {
     ListingContent c = p.content();
     Pricing pricing = p.pricing();
     CityRef city = first(location.findCitiesByIds(List.of(c.cityId())));
@@ -135,11 +144,28 @@ class ListingViewAssembler {
         fullDetails ? p.getRejectionReasonCode() : null,
         fullDetails ? p.getRejectionNote() : null,
         p.getExpiresAt(),
-        p.getVersion());
+        p.getVersion(),
+        viewerUserId == null
+            ? null
+            : shortlists.existsByUserIdAndPropertyId(viewerUserId, p.getId()));
   }
 
-  /** Scalar columns only (no amenity collection); photos are batch-fetched for the cover. */
+  /** Staff views: no {@code isShortlisted}. */
   List<PropertySummaryView> summaries(List<Property> list) {
+    return summaries(list, null);
+  }
+
+  /**
+   * Scalar columns only (no amenity collection); photos are batch-fetched for the cover. With a
+   * viewer, one query marks the listings they shortlisted.
+   */
+  List<PropertySummaryView> summaries(List<Property> list, Long viewerUserId) {
+    Set<Long> saved =
+        viewerUserId == null || list.isEmpty()
+            ? Set.of()
+            : Set.copyOf(
+                shortlists.findShortlisted(
+                    viewerUserId, list.stream().map(Property::getId).toList()));
     Map<Long, CityRef> cities =
         location.findCitiesByIds(distinct(list, Property::getCityId)).stream()
             .collect(Collectors.toMap(CityRef::id, Function.identity()));
@@ -172,7 +198,8 @@ class ListingViewAssembler {
                 p.getPosterType().name(),
                 p.isFeatured(),
                 p.getPublishedAt(),
-                p.getVersion()))
+                p.getVersion(),
+                viewerUserId == null ? null : saved.contains(p.getId())))
         .toList();
   }
 

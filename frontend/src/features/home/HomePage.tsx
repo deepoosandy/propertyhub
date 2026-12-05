@@ -137,7 +137,7 @@ export function HomePage() {
                 id="home-q"
                 type="search"
                 autoComplete="off"
-                placeholder="Search locality, e.g. Gomti Nagar"
+                placeholder={popular.data?.[0]?.name ? `Search locality, e.g. ${popular.data[0].name}` : 'Search locality'}
                 className="h-13 w-full rounded-md border border-line-200 bg-surface-50 pr-4 pl-10 text-body"
                 value={text}
                 onChange={(e) => {

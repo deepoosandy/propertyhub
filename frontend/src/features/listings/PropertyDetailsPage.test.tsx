@@ -1,5 +1,7 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { server } from '@/mocks/node'
 import { MOCK_OTP } from '@/mocks/handlers'
 import { properties } from '@/mocks/data'
 import { propertyPath } from '@/shared/lib/format'
@@ -42,7 +44,13 @@ it('sends anonymous users to login when revealing contact', async () => {
   expect(router.state.location.search).toBe(`?next=${encodeURIComponent(propertyPath(active))}`)
 })
 
-it('disables contact for sold listings', async () => {
+it('hides sold listings from the public (404, like the backend)', async () => {
+  renderRoute(propertyPath(sold))
+  expect(await screen.findByText('This listing is no longer available')).toBeInTheDocument()
+})
+
+it('disables contact for sold listings (as the poster or staff sees them)', async () => {
+  server.use(http.get('*/properties/:publicId', () => HttpResponse.json(sold)))
   renderRoute(propertyPath(sold))
   expect(await screen.findByText('This property has been sold.')).toBeInTheDocument()
   for (const b of screen.getAllByRole('button', { name: 'Enquire' })) expect(b).toBeDisabled()

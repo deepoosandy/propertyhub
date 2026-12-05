@@ -448,7 +448,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Search active listings */
+        /**
+         * Search active listings
+         * @description Only ACTIVE listings of an active city; listings in an inactive locality are never returned (with or without a locality filter). Filters are ANDed; values inside a list filter are ORed. Locality slugs that are unknown or inactive in the city match nothing (no error). bedrooms are exact counts. Areas compare the normalised sq ft value. q is matched with MySQL full-text search on title and description (words under 3 letters and stopwords are ignored; punctuation is dropped). sort RELEVANCE = text score when q is given, otherwise NEWEST; ties are broken by newest published, so pages are stable. page * size may be at most 10000 (deeper pages: 400 VALIDATION_FAILED, field page, code MAX_RESULT_WINDOW). isShortlisted is set only for authenticated callers.
+         */
         get: {
             parameters: {
                 query: {
@@ -486,6 +489,10 @@ export interface paths {
                         "application/json": components["schemas"]["PropertySummaryPage"];
                     };
                 };
+                /** @description VALIDATION_FAILED (also page * size > 10000); INVALID_RANGE when minPrice > maxPrice or minAreaSqft > maxAreaSqft */
+                400: components["responses"]["BadRequest"];
+                /** @description CITY_NOT_FOUND (unknown or inactive city) */
+                404: components["responses"]["NotFound"];
             };
         };
         put?: never;
@@ -827,7 +834,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Amenity catalogue */
+        /**
+         * Amenity catalogue
+         * @description All amenities ordered by category, then label (category null last).
+         */
         get: {
             parameters: {
                 query?: never;
@@ -840,6 +850,8 @@ export interface paths {
                 /** @description Amenities */
                 200: {
                     headers: {
+                        /** @description public, max-age=3600 */
+                        "Cache-Control"?: string;
                         [name: string]: unknown;
                     };
                     content: {
@@ -941,7 +953,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** My shortlisted properties */
+        /**
+         * My shortlisted properties
+         * @description Newest saved first. Listings that are no longer ACTIVE (SOLD, RENTED, EXPIRED, PAUSED, SUSPENDED, ...) stay in the list with their status; deleted listings are left out.
+         */
         get: {
             parameters: {
                 query?: {
@@ -963,6 +978,7 @@ export interface paths {
                         "application/json": components["schemas"]["PropertySummaryPage"];
                     };
                 };
+                401: components["responses"]["Unauthorized"];
             };
         };
         put?: never;
@@ -983,7 +999,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Add to shortlist (idempotent) */
+        /**
+         * Add to shortlist (idempotent)
+         * @description Only ACTIVE listings can be added; adding one already in the shortlist is a no-op.
+         */
         put: {
             parameters: {
                 query?: never;
@@ -1002,10 +1021,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                401: components["responses"]["Unauthorized"];
+                /** @description LISTING_NOT_FOUND (unknown */
+                404: components["responses"]["NotFound"];
+                /** @description SHORTLIST_FULL: the shortlist already holds the maximum number of listings (default 500) */
+                409: components["responses"]["Conflict"];
             };
         };
         post?: never;
-        /** Remove from shortlist */
+        /** Remove from shortlist (idempotent) */
         delete: {
             parameters: {
                 query?: never;
@@ -1017,13 +1041,14 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Removed */
+                /** @description Removed (also when it was not in the shortlist) */
                 204: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
+                401: components["responses"]["Unauthorized"];
             };
         };
         options?: never;
@@ -2024,12 +2049,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Search users */
+        /**
+         * Search users (MODERATOR / ADMIN)
+         * @description Newest first. `q` matches name or the last digits of the phone (min 3 chars). `brokerVerification` filters brokers by verification status (e.g. PENDING for the broker verification queue; PENDING sorts oldest submitted first). Phones are shown to staff in full; never logged. Deleted users are never listed. A digits-only `q` (optional leading +) needs at least 3 digits. `page * size` must be at most 10000 (deeper pages: 400 VALIDATION_FAILED, field page, code MAX_RESULT_WINDOW).
+         */
         get: {
             parameters: {
                 query?: {
                     q?: string;
                     role?: components["schemas"]["Role"];
+                    brokerVerification?: "UNVERIFIED" | "PENDING" | "VERIFIED" | "REJECTED";
                     page?: components["parameters"]["Page"];
                     size?: components["parameters"]["Size"];
                 };
@@ -2044,8 +2073,13 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["AdminUserPage"];
+                    };
                 };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
             };
         };
         put?: never;
@@ -2362,6 +2396,14 @@ export interface components {
             avatarUrl?: string;
             brokerProfile?: components["schemas"]["BrokerProfile"];
         };
+        AdminUser: components["schemas"]["UserProfile"] & {
+            active?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        AdminUserPage: components["schemas"]["PageMeta"] & {
+            items?: components["schemas"]["AdminUser"][];
+        };
         UpdateProfile: {
             fullName?: string;
             /** Format: email */
@@ -2484,7 +2526,7 @@ export interface components {
             coverImageUrl?: string;
             posterType?: components["schemas"]["PosterType"];
             isFeatured?: boolean;
-            /** @description Present when authenticated */
+            /** @description Whether the caller shortlisted it; present only when authenticated */
             isShortlisted?: boolean;
             /** Format: date-time */
             publishedAt?: string;
@@ -2699,7 +2741,7 @@ export interface components {
         };
     };
     responses: {
-        /** @description Validation failed */
+        /** @description Validation failed. Invalid, missing or unparseable query/path/body values (wrong type, unknown enum value, missing required parameter) give VALIDATION_FAILED with errors[] (field, code such as REQUIRED, TYPE_MISMATCH, NOT_BLANK, SIZE); a body that is not readable JSON gives MALFORMED_REQUEST. Endpoint-specific codes are listed per endpoint. */
         BadRequest: {
             headers: {
                 [name: string]: unknown;

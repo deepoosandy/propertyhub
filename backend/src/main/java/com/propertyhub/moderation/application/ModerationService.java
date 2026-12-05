@@ -141,7 +141,7 @@ public class ModerationService {
   private Long moderatorId(CurrentUser caller) {
     return identity
         .findActiveUserId(caller.publicId())
-        .orElseThrow(() -> new UnauthorizedException("UNAUTHORIZED", "Authentication required"));
+        .orElseThrow(UnauthorizedException::authenticationRequired);
   }
 
   private static void requireAnyRole(CurrentUser caller, String... roles) {

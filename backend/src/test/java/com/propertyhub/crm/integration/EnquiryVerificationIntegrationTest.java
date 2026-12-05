@@ -50,7 +50,7 @@ import tools.jackson.databind.ObjectMapper;
 @Testcontainers(disabledWithoutDocker = true)
 class EnquiryVerificationIntegrationTest extends AbstractIntegrationTest {
 
-  private static final AtomicLong PHONES = new AtomicLong(9_877_700_000L);
+  private static final AtomicLong PHONES = new AtomicLong(9_899_900_000L);
   private static final AtomicInteger SEQ = new AtomicInteger();
   private static final MutableClock CLOCK =
       new MutableClock(Instant.now().truncatedTo(ChronoUnit.SECONDS));

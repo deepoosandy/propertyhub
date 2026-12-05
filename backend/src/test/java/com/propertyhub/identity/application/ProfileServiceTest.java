@@ -17,7 +17,9 @@ import com.propertyhub.identity.domain.VerificationStatus;
 import com.propertyhub.location.api.CityRef;
 import com.propertyhub.location.api.LocationApi;
 import com.propertyhub.shared.web.ApiException;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +31,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 class ProfileServiceTest {
 
+  private static final Clock CLOCK =
+      Clock.fixed(Instant.parse("2026-12-04T10:00:00Z"), ZoneOffset.UTC);
+
   private static final CityRef LUCKNOW =
       new CityRef(1L, "C1", "lucknow", "Lucknow", true, "Uttar Pradesh", null, null);
   private static final CityRef BALRAMPUR =
@@ -39,7 +44,8 @@ class ProfileServiceTest {
   private final UserRepository users = mock(UserRepository.class);
   private final BrokerProfileRepository brokerProfiles = mock(BrokerProfileRepository.class);
   private final LocationApi locations = mock(LocationApi.class);
-  private final ProfileService service = new ProfileService(users, brokerProfiles, locations);
+  private final ProfileService service =
+      new ProfileService(users, brokerProfiles, locations, CLOCK);
   private User user;
 
   @BeforeEach

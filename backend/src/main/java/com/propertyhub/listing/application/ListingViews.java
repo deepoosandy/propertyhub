@@ -1,5 +1,6 @@
 package com.propertyhub.listing.application;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.propertyhub.listing.api.ListingSummaryViews.AreaView;
 import com.propertyhub.listing.api.ListingSummaryViews.CityView;
@@ -36,7 +37,8 @@ public final class ListingViews {
 
   /**
    * Contract {@code PropertyDetail} (PropertySummary fields flattened plus details). {@code
-   * rejectionReason}/{@code rejectionNote} only for the poster and staff, while REJECTED.
+   * rejectionReason}/{@code rejectionNote} only for the poster and staff, while REJECTED. {@code
+   * isShortlisted} only for authenticated callers (null, omitted, otherwise).
    */
   public record PropertyDetailView(
       String id,
@@ -62,5 +64,7 @@ public final class ListingViews {
       String rejectionReason,
       String rejectionNote,
       Instant expiresAt,
-      int version) {}
+      int version,
+      @JsonProperty("isShortlisted") @JsonInclude(JsonInclude.Include.NON_NULL)
+          Boolean isShortlisted) {}
 }

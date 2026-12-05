@@ -1,6 +1,8 @@
 import type { ComponentType, SVGProps } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigation, useSearchParams } from 'react-router'
 import { hasRole, useAuth } from '@/features/auth'
+// Bootstrap layer: deep import keeps the listings pages out of the entry chunk (only this hook is needed).
+import { useShortlistCount } from '@/features/listings/shortlist/api'
 import type { PropertyType, TransactionType } from '@/shared/api/types'
 import { categoryQuery, detectCategory } from '@/shared/lib/searchCategories'
 import { cx, HeartIcon, HomeIcon, PlusIcon, SearchIcon, UserIcon } from '@/shared/ui'
@@ -40,7 +42,17 @@ function HeaderNav({ city }: { city: string | undefined }) {
   )
 }
 
+function CountBadge({ count, className }: { count: number | undefined; className?: string }) {
+  if (!count) return null
+  return (
+    <span aria-hidden className={cx('min-w-5 rounded-full bg-accent-500 px-1.5 text-center text-caption font-bold text-ink-900', className)}>
+      {count > 99 ? '99+' : count}
+    </span>
+  )
+}
+
 function BottomTabs({ city }: { city: string | undefined }) {
+  const saved = useShortlistCount()
   const tabs: Array<{ to: string; label: string; icon: Icon; end?: boolean }> = [
     { to: '/', label: 'Home', icon: HomeIcon, end: true },
     { to: city ? `/${city}/search` : '/', label: 'Search', icon: SearchIcon },
@@ -58,11 +70,15 @@ function BottomTabs({ city }: { city: string | undefined }) {
           key={label}
           to={to}
           end={end}
+          aria-label={to === '/shortlist' && saved ? `${label}, ${saved}` : undefined}
           className={({ isActive }) =>
             cx('flex h-14 flex-col items-center justify-center gap-0.5 text-caption', isActive ? 'text-primary-600' : 'text-ink-500')
           }
         >
-          <Icon className="size-6" />
+          <span className="relative">
+            <Icon className="size-6" />
+            {to === '/shortlist' && <CountBadge count={saved} className="absolute -top-1 left-4" />}
+          </span>
           {label}
         </NavLink>
       ))}
@@ -100,11 +116,24 @@ function AccountButton() {
   )
 }
 
+function SavedLink() {
+  const saved = useShortlistCount()
+  return (
+    <Link
+      to="/shortlist"
+      aria-label={saved ? `Saved properties, ${saved}` : 'Saved properties'}
+      className="hidden h-11 items-center gap-1 px-2 text-meta font-semibold text-ink-700 hover:text-primary-600 md:flex">
+      <HeartIcon className="size-5" /> Saved
+      <CountBadge count={saved} />
+    </Link>
+  )
+}
+
 function AdminLink() {
   const { user } = useAuth()
-  if (!hasRole(user, 'ADMIN')) return null
+  if (!hasRole(user, 'ADMIN') && !hasRole(user, 'MODERATOR')) return null
   return (
-    <Link to="/admin/cities" className="flex h-11 items-center px-2 text-meta font-semibold text-ink-700 hover:text-primary-600">
+    <Link to="/admin/moderation" className="flex h-11 items-center px-2 text-meta font-semibold text-ink-700 hover:text-primary-600">
       Admin
     </Link>
   )
@@ -135,6 +164,7 @@ export function Layout() {
             >
               Post property <span className="rounded-sm bg-accent-500 px-1.5 text-caption text-ink-900">FREE</span>
             </Link>
+            <SavedLink />
             <AdminLink />
             <AccountButton />
           </div>

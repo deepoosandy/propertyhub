@@ -4,6 +4,8 @@ import { afterAll, afterEach, beforeAll } from 'vitest'
 import { resetMockAdmin } from '@/mocks/admin'
 import { resetMockAuth } from '@/mocks/auth'
 import { resetMockListings } from '@/mocks/listings'
+import { resetMockModeration } from '@/mocks/moderation'
+import { resetMockShortlist } from '@/mocks/shortlist'
 import { server } from '@/mocks/node'
 
 // Lazy routes compile on first import in tests; allow for that.
@@ -25,6 +27,8 @@ afterEach(() => {
   resetMockAuth()
   resetMockAdmin()
   resetMockListings()
+  resetMockModeration()
+  resetMockShortlist()
   sessionStorage.clear()
 })
 afterAll(() => server.close())

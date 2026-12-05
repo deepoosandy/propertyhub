@@ -29,7 +29,7 @@ public class CurrentUserArgumentResolver implements HandlerMethodArgumentResolve
       WebDataBinderFactory binderFactory) {
     Authentication auth = SecurityContextHolder.getContext().getAuthentication();
     if (!(auth instanceof JwtAuthenticationToken jwt) || !jwt.isAuthenticated()) {
-      throw new UnauthorizedException("UNAUTHORIZED", "Authentication required");
+      throw UnauthorizedException.authenticationRequired();
     }
     Set<String> roles =
         jwt.getAuthorities().stream()

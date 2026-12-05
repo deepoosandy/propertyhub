@@ -56,11 +56,11 @@ erDiagram
 
 ### identity
 
-**users**: `id`, `public_id`, `phone` (UNIQUE, nullable until verified), `phone_verified_at`, `email` (UNIQUE, nullable), `email_verified_at`, `password_hash` (nullable), `full_name`, `avatar_media_id` (→ media, no FK), `preferred_city_id` (→ location, no FK), `preferred_language` (`en`/`hi`), `status` (`ACTIVE`, `BLOCKED`, `DELETED`), `last_login_at`, timestamps, `deleted_at`, `version`.
+**users**: `id`, `public_id`, `phone` (UNIQUE, nullable until verified), `phone_verified_at`, `email` (UNIQUE, nullable), `email_verified_at`, `password_hash` (nullable), `full_name`, `avatar_media_id` (→ media, no FK), `preferred_city_id` (→ location, no FK), `preferred_language` (`en`/`hi`), `status` (`ACTIVE`, `BLOCKED`, `DELETED`), `last_login_at`, timestamps, `deleted_at`, `version`, `phone_reversed` (VIRTUAL generated `REVERSE(phone)`, not mapped by JPA). Indexes: `ix_users_preferred_city`, `ix_users_deleted_created` (`deleted_at`, `created_at`; admin user list newest first, soft-deleted rows skipped), `ix_users_phone_reversed` (admin search by the last digits of the phone as a prefix of the reversed phone). Admin name search is a case-insensitive contains match (LIKE with `ESCAPE '!'`) and is not indexed (≤ 100k users); deleted users are excluded.
 
-**user_roles**: `user_id` FK, `role` (`USER`, `BROKER`, `MODERATOR`, `ADMIN`). PK (`user_id`, `role`).
+**user_roles**: `user_id` FK, `role` (`USER`, `BROKER`, `MODERATOR`, `ADMIN`). PK (`user_id`, `role`). Index `ix_user_roles_role` (`role`) for the admin role filter.
 
-**broker_profiles**: `user_id` PK/FK, `agency_name`, `rera_number`, `rera_state` (default `UP`), `office_address`, `operating_city_ids` (JSON array), `years_experience`, `verification_status` (`UNVERIFIED`, `PENDING`, `VERIFIED`, `REJECTED`), `verified_at`, `bio`, timestamps.
+**broker_profiles**: `user_id` PK/FK, `agency_name`, `rera_number`, `rera_state` (default `UP`), `office_address`, `operating_city_ids` (JSON array), `years_experience`, `verification_status` (`UNVERIFIED`, `PENDING`, `VERIFIED`, `REJECTED`), `verified_at`, `verification_requested_at` (set only when the profile enters PENDING; later edits keep it), `bio`, timestamps. Index `ix_broker_profiles_status_requested` (`verification_status`, `verification_requested_at`): admin `brokerVerification` filter and the PENDING queue, oldest request first.
 
 **otp_challenges**: `id`, `public_id` (ULID, returned to clients as `challengeId`), `phone`, `purpose` (`LOGIN`, `VERIFY_PHONE`, `ENQUIRY`), `code_hash`, `attempts`, `expires_at`, `consumed_at`, `request_ip`, `created_at`. Index (`phone`, `created_at`) for rate limiting. Purged after 7 days.
 

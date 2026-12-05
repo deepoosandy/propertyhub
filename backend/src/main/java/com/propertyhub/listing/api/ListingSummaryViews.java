@@ -1,5 +1,6 @@
 package com.propertyhub.listing.api;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -22,8 +23,9 @@ public final class ListingSummaryViews {
   public record LocalityView(String id, String name, String slug, String pincode) {}
 
   /**
-   * Contract {@code PropertySummary} ({@code isShortlisted} arrives with shortlists). {@code
-   * transactionType}, {@code propertyType}, {@code status} and {@code posterType} are enum names.
+   * Contract {@code PropertySummary}. {@code transactionType}, {@code propertyType}, {@code status}
+   * and {@code posterType} are enum names. {@code isShortlisted} is null (omitted) for anonymous
+   * callers and staff views.
    */
   public record PropertySummaryView(
       String id,
@@ -41,5 +43,7 @@ public final class ListingSummaryViews {
       String posterType,
       @JsonProperty("isFeatured") boolean isFeatured,
       Instant publishedAt,
-      int version) {}
+      int version,
+      @JsonProperty("isShortlisted") @JsonInclude(JsonInclude.Include.NON_NULL)
+          Boolean isShortlisted) {}
 }

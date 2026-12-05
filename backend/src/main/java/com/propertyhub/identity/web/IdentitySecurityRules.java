@@ -7,7 +7,10 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AuthorizeHttpRequestsConfigurer;
 import org.springframework.stereotype.Component;
 
-/** Public auth endpoints (contract {@code security: []}); logout and /me need a bearer token. */
+/**
+ * Public auth endpoints (contract {@code security: []}); logout and /me need a bearer token; staff
+ * user search is MODERATOR or ADMIN.
+ */
 @Component
 public class IdentitySecurityRules implements ModuleSecurityRules {
 
@@ -19,6 +22,8 @@ public class IdentitySecurityRules implements ModuleSecurityRules {
     registry
         .requestMatchers(
             HttpMethod.POST, auth + "/otp/request", auth + "/otp/verify", auth + "/refresh")
-        .permitAll();
+        .permitAll()
+        .requestMatchers(ApiPaths.BASE + "/admin/users", ApiPaths.BASE + "/admin/users/**")
+        .hasAnyRole("MODERATOR", "ADMIN");
   }
 }

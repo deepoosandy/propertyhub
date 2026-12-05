@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderRoute } from '@/test/render'
 
-it('shows header links and bottom tabs; tabs open placeholder pages', async () => {
+it('shows header links and bottom tabs; Saved asks anonymous users to log in', async () => {
   const user = userEvent.setup()
   const { router } = renderRoute('/')
   // Header (desktop) + bottom bar (mobile) are both in the DOM; CSS decides which shows.
@@ -10,7 +10,7 @@ it('shows header links and bottom tabs; tabs open placeholder pages', async () =
   expect(await screen.findByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login?next=%2F')
   await user.click(screen.getByRole('link', { name: 'Saved' }))
   await waitFor(() => expect(router.state.location.pathname).toBe('/shortlist'))
-  expect(await screen.findByText('Saved properties — coming soon')).toBeInTheDocument()
+  expect(await screen.findByText('Log in to see your saved properties')).toBeInTheDocument()
 })
 
 it('hides the bottom tab bar on property details', async () => {

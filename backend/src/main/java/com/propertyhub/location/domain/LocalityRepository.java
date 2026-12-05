@@ -25,6 +25,10 @@ public interface LocalityRepository extends JpaRepository<Locality, Long> {
 
   List<Locality> findByIdIn(Collection<Long> ids);
 
+  /** Ids of a city's inactive localities (ix_localities_city_name prefix). */
+  @Query("select l.id from Locality l where l.cityId = :cityId and l.active = false")
+  List<Long> findInactiveIds(Long cityId);
+
   /** One grouped query for total/active locality counts per city. */
   @Query(
       "select new com.propertyhub.location.domain.LocalityCounts(l.cityId, count(l),"

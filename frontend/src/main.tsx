@@ -8,9 +8,11 @@ import { env } from '@/shared/config/env'
 import './index.css'
 
 async function start() {
-  if (env.useMocks) {
-    const { worker } = await import('./mocks/browser')
-    await worker.start({ onUnhandledFrame: 'bypass' })
+  // `import.meta.env.DEV` is a build-time constant: in `vite build` this branch and the MSW chunk
+  // (mock OTP, mock admin numbers) are removed entirely.
+  if (import.meta.env.DEV && (env.useMocks || env.mockUnbuilt)) {
+    const mocks = await import('./mocks/browser')
+    await (env.useMocks ? mocks.startFullMocks() : mocks.startUnbuiltMocks())
   }
   createRoot(document.getElementById('root')!).render(
     <StrictMode>

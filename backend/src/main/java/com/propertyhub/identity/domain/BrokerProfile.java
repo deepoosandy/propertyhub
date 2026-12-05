@@ -55,6 +55,10 @@ public class BrokerProfile implements Persistable<Long> {
   @Column(name = "verified_at")
   private Instant verifiedAt;
 
+  /** When the profile last entered PENDING; the verification queue is ordered by it. */
+  @Column(name = "verification_requested_at")
+  private Instant verificationRequestedAt;
+
   @Column(name = "bio", length = 1000)
   private String bio;
 
@@ -92,10 +96,15 @@ public class BrokerProfile implements Persistable<Long> {
     this.bio = bio;
   }
 
-  /** Submitting the profile queues it for verification; a verified profile stays verified. */
-  public void requestVerification() {
-    if (verificationStatus != VerificationStatus.VERIFIED) {
+  /**
+   * Submitting the profile queues it for verification; a verified profile stays verified. Only the
+   * transition into PENDING stamps the request time, so editing a pending profile keeps its place.
+   */
+  public void requestVerification(Instant now) {
+    if (verificationStatus == VerificationStatus.UNVERIFIED
+        || verificationStatus == VerificationStatus.REJECTED) {
       verificationStatus = VerificationStatus.PENDING;
+      verificationRequestedAt = now;
     }
   }
 
@@ -165,6 +174,10 @@ public class BrokerProfile implements Persistable<Long> {
 
   public Instant getVerifiedAt() {
     return verifiedAt;
+  }
+
+  public Instant getVerificationRequestedAt() {
+    return verificationRequestedAt;
   }
 
   public String getBio() {

@@ -110,6 +110,8 @@ app:
   listing:
     # REQ-002: listings an OWNER may have under review/active/paused without a paid plan.
     owner-free-active-limit: 1
+    # Listings one user may keep in the shortlist (SHORTLIST_FULL beyond it).
+    shortlist-max: ${LISTING_SHORTLIST_MAX:500}
     expiry-job:
       # Moves ACTIVE listings past expires_at to EXPIRED (REQ-002 rule 5). "-" disables it.
       cron: ${LISTING_EXPIRY_CRON:0 7 * * * *}
