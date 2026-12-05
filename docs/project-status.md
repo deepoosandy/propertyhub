@@ -143,10 +143,11 @@ Decided (2026-12-05, REQ-003): every VERIFIED broker gets the full CRM free duri
 
 In progress
 - T-011 (done 2026-12-05 after 2 fix rounds: lead city, own-listing check only after OTP, no 24 h answer before OTP, PHONE_NOT_VERIFIED; 673 tests green incl. 18 QA tests; pushed `5367f0b`; migration `V202612051000__crm_init`; new codes ENQUIRY_TOO_SOON, OWN_LISTING_ENQUIRY, OTP_REQUIRED, RATE_LIMITED; rate limits 30/h per IP, 10/h per phone): all `crm` tables, enquiries (logged in or OTP), lead upsert per (poster, buyer phone), same phone + property max once per 24 h, `/me/enquiries/received|sent`, `EnquiryCreated` event.
-- T-013 notifications (built and review fixes done; merged into `feature/broker-crm`, uncommitted; review approved, 2 minor dispatcher fixes logged for the wiring step; REQ-004: SMS via MSG91 + in-app; follow-up reminder at due time + 08:00 IST daily summary).
+- T-013 notifications (built and review fixes done; committed `bc87353`; review approved; 2 minor dispatcher fixes in T-012a; REQ-004: SMS via MSG91 + in-app; follow-up reminder at due time + 08:00 IST daily summary).
 - T-014 design (done 2026-12-05): `docs/design/flows/crm.md`, `screens/crm.md` (dashboard, leads list/board, lead detail, manual lead, follow-ups, site visits, unverified-broker gate), `screens/enquiry-inbox.md`; contract gaps go to T-012. Stage, visit, lost-reason and archive rules decided (REQ-003 rules 4–8).
 
 Remaining
+- T-012a (running): enquiry SMS + in-app alerts, listing enquiry count, notification links.
 - T-012 `crm` pipeline: leads list/detail, stages, activities, follow-ups, site visits, dashboard, manual leads, `EntitlementApi` stub.
 - T-013 `notification` module: outbox, SMS/email adapters, new-enquiry alerts, follow-up reminders.
 - T-014 `/crm` web build and owner enquiry inbox on the real API (after design and the `feature/search-shortlist` merge).
