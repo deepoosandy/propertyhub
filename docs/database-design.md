@@ -177,6 +177,8 @@ Implemented: `moderation_actions` in `V202612042200__moderation_init.sql` (2026-
 
 **notifications**: `id`, `user_id` (nullable), `channel` (`SMS`, `EMAIL`, `PUSH`, `WHATSAPP`, `IN_APP`), `template_code`, `recipient`, `payload` JSON, `status` (`PENDING`, `SENT`, `FAILED`), `attempts`, `last_error`, `scheduled_at`, `sent_at`, `read_at` (in-app), timestamps. Index (`status`, `scheduled_at`).
 
+Implemented: `notifications` in `V202612051100__notification_init.sql` (2026-12-05, T-013, REQ-004), plus `public_id` (in-app items are addressed by it), `version`, case-sensitive CHECKs on `channel`/`status`, `attempts >= 0`. Indexes: (`status`, `scheduled_at`) for the dispatcher (`FOR UPDATE SKIP LOCKED`), (`user_id`, `channel`, `created_at`) for the in-app list, (`user_id`, `channel`, `read_at`) for the unread count / read-all. Outbox: rows are written in the caller's transaction; IN_APP rows due now are stored as `SENT` at once (future ones become `SENT` when the dispatcher reaches them); SMS rows stay `PENDING` until sent. The dispatcher claims due rows in a short transaction (`attempts` + 1, `scheduled_at` pushed forward by a lease), sends outside any transaction and records the result per row (optimistic `version`); a crash mid-send makes the row due again after the lease (at-least-once). Failures are retried with exponential backoff and `FAILED` after the configured attempts (`last_error` holds a code, never a phone or payload). `payload` holds template variables only. `device_tokens` comes with push.
+
 **device_tokens**: `id`, `user_id`, `platform`, `token` UNIQUE, `last_seen_at`.
 
 ### shared

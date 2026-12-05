@@ -11,3 +11,7 @@ app:
     expiry-job:
       # Tests run the job explicitly.
       cron: "-"
+  notification:
+    dispatcher:
+      # Tests run the dispatcher explicitly.
+      cron: "-"
