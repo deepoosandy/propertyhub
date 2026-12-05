@@ -21,7 +21,7 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 
 **Overall:** of the core workflow (**Listing → Moderation → Search → Enquiry → Broker CRM → Follow-up → Site Visit**), **Listing, Moderation and Search** run end to end on the real backend and web app; **Enquiry and Broker CRM** are in progress (T-011). API coverage: **31 of 55** contract operations implemented in the backend.
 
-**Git:** PRs #7–#12 merged to `main` (#10 search and shortlist; #11 enquiries → leads T-011; #12 notifications T-013). `feature/broker-crm` is level with `main`; T-012a in progress, uncommitted.
+**Git:** PRs #7–#13 merged to `main` (#10 search and shortlist; #11 enquiries → leads; #12 notifications; #13 status docs). `feature/broker-crm` level with `main` plus the automatic-status rule (T-022); T-012a in QA/review, uncommitted.
 
 Percentages are estimates by scope, not effort.
 
@@ -32,7 +32,7 @@ Percentages are estimates by scope, not effort.
 | Frontend unit/component (Vitest) | ✅ 77 / 77 passed ×3 (2026-12-05) | 20 test files |
 | Frontend lint (oxlint) | ✅ Clean | |
 | Frontend build (tsc + Vite) | ✅ Builds | |
-| Backend (`mvnw verify`) | ✅ 725 run, 0 failed, 0 skipped | Spring Boot 4.2.0; Colima (Testcontainers MySQL), orchestrator run 2026-12-04; all migrations through `V202612042330` apply cleanly; counted by summing `tests=` in surefire XML |
+| Backend (`mvnw verify`) | ✅ 734 run, 0 failed, 0 skipped | Spring Boot 4.2.0; Colima (Testcontainers MySQL), orchestrator run 2026-12-04; all migrations through `V202612042330` apply cleanly; counted by summing `tests=` in surefire XML |
 | Live web on real backend (2026-12-04) | ✅ Scripted Playwright run | Owner uploads photos + submits → admin rejects in UI with reason → owner sees reason in My listings → resubmit → admin approves in UI → buyer finds it in search → saves → Saved page; sign-in survives reload (refresh cookie via proxy) |
 | Live API smoke (2026-12-04) | ✅ Manual | Local MySQL + backend: owner posts → submit → admin queue → approve (expires +90 days) → public search finds it → buyer shortlists; bad sort → 400 `VALIDATION_FAILED`; address hidden |
 | Playwright end-to-end | 🔴 Not set up as a suite | Manual scripted tour of all web pages passed on mock API |
@@ -147,7 +147,7 @@ In progress
 - T-014 design (done 2026-12-05): `docs/design/flows/crm.md`, `screens/crm.md` (dashboard, leads list/board, lead detail, manual lead, follow-ups, site visits, unverified-broker gate), `screens/enquiry-inbox.md`; contract gaps go to T-012. Stage, visit, lost-reason and archive rules decided (REQ-003 rules 4–8).
 
 Remaining
-- T-012a (running): enquiry SMS + in-app alerts, listing enquiry count, notification links.
+- T-012a (built, in QA/review; migration `V202612051200__notification_target_and_inbox`; in-app items stored SENT and shown when due): enquiry SMS + in-app alerts, listing enquiry count, notification links, inbox ordered by due time, 2 dispatcher fixes.
 - T-012 `crm` pipeline: leads list/detail, stages, activities, follow-ups, site visits, dashboard, manual leads, `EntitlementApi` stub.
 - T-013 `notification` module: outbox, SMS/email adapters, new-enquiry alerts, follow-up reminders.
 - T-014 `/crm` web build and owner enquiry inbox on the real API (after design and the `feature/search-shortlist` merge).

@@ -5,6 +5,15 @@ description: Update PropertyHub progress tracking after ANY change (code, schema
 
 # Update project status
 
+## Automatic: never wait to be asked (user rule, 2026-12-05)
+The orchestrator runs this skill **on its own, every time** one of these happens, before replying to the user. The user should never have to ask "update the project status and work board".
+- An agent is started or resumed (board row RUNNING / IN REVIEW / fix round), **before** the agent starts.
+- An agent reports (built, QA verdict, review verdict, fix round done).
+- The orchestrator re-runs tests (record the real counts), changes code/docs/config itself, or resolves a conflict.
+- A decision or requirement is made (user answer, ADR, interpretation).
+- A commit, push, merge or PR merge changes the git state (update the **Git** line and the board's **Now** line).
+If the user asks anyway, check that both files already match reality and say so; don't redo work. Updating the files is automatic; committing and pushing them still needs the user's request (CLAUDE.md §12).
+
 Edit only the lines that changed; never rewrite the files. Use `grep -n` to find them.
 
 1. **`docs/project-status.md`**
