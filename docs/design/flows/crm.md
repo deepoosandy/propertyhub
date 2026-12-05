@@ -7,9 +7,9 @@
 ## Who sees what
 | User | `/crm/*` | `/me/enquiries/received` | `/me/enquiries/sent` |
 |---|---|---|---|
-| Broker, `brokerProfile.verificationStatus = VERIFIED` (and entitled) | Full CRM | Yes (each row links to its lead when the API gives `leadId`, see gaps) | Yes |
+| Broker, `brokerProfile.verificationStatus = VERIFIED` (and entitled) | Full CRM | Yes (each row links to its lead via `Enquiry.leadId`) | Yes |
 | Broker, `UNVERIFIED` / `PENDING` / `REJECTED` | Gate screen explaining verification (no CRM data) | Yes | Yes |
-| Owner (no BROKER role) | Not linked in nav; direct URL → redirect to `/me/enquiries/received` | Yes | Yes |
+| Owner (no BROKER role) | Not linked in nav; direct URL → API 403 `CRM_ACCESS_DENIED` → gate "The CRM is for brokers" + Become a broker | Yes | Yes |
 | Buyer / any logged-in user | Same as owner | Shows empty state if no listings | Yes |
 | Anonymous | → login sheet (OTP), then continue | → login | → login |
 
@@ -18,10 +18,11 @@ The UI picks the screen from `GET /me` (roles + `verificationStatus`) only to ch
 ## Routes (web)
 | Route | Screen | API |
 |---|---|---|
-| `/crm` | Dashboard ("Today") | `GET /crm/dashboard`, `GET /crm/leads?followUpDue=OVERDUE`, `?followUpDue=TODAY`, `?stage=NEW`, `GET /crm/site-visits?from&to` (today, this week) |
-| `/crm/leads?stage=&q=&due=` | Leads list (mobile) / board (desktop) | `GET /crm/leads` |
+| `/crm` | Dashboard ("Today") | `GET /crm/dashboard` (counts incl. `visitsThisWeek`, `stageCounts`), `GET /crm/leads?followUpDue=OVERDUE`, `?followUpDue=TODAY`, `?stage=NEW&sort=CREATED`, `GET /crm/site-visits?from&to` (today) |
+| `/crm/leads?stage=&q=&due=&source=&city=&view=` | Leads list (mobile) / board (desktop, `view=list` for the list) | `GET /crm/leads` (default `sort=NEXT_FOLLOW_UP`) |
 | `/crm/leads/new` | Add lead | `POST /crm/leads` |
-| `/crm/leads/:id` | Lead detail | `GET /crm/leads/{id}`, `PATCH`, `POST …/activities`, `…/follow-ups`, `…/site-visits` |
+| `/crm/leads/:id` | Lead detail | `GET /crm/leads/{id}`, `PATCH`, `POST …/activities`, `…/follow-ups`, `…/site-visits`, `…/archive`, `…/unarchive`; older timeline `GET …/activities?page=1..` |
+| `/notifications` | In-app notifications (bell "See all") | `GET /me/notifications`, `POST /me/notifications/{id}/read`, `…/read-all`; bell badge `GET /me/notifications/unread-count` (poll 60 s while visible + on focus) |
 | `/crm/leads/:id/edit` | Edit lead | `PATCH /crm/leads/{id}` |
 | `/crm/visits?week=` | Site visits (week agenda) | `GET /crm/site-visits?from&to`, `PATCH /crm/site-visits/{id}` |
 | `/me/enquiries/received` | Owner inbox | `GET /me/enquiries/received` |
@@ -37,9 +38,12 @@ Filters/search live in the URL query (shareable, back-button safe).
    - When the user returns to the tab (`visibilitychange`), a **"How did it go?"** sheet offers: note (optional), "Mark as Contacted" (only if stage is NEW), "Schedule follow-up" (quick picks). Dismissable; nothing is required.
    - Stage changes are **always explicit user actions** sent as `PATCH {stage, version}`; the UI never infers a stage.
 4. **Follow-up.** Schedule from lead detail or the "How did it go?" sheet: quick picks *Later today 6 PM · Tomorrow 10 AM · In 3 days · Next week · Pick date & time* + note. Complete (`status: DONE`, optional note), Reschedule (`dueAt`), Cancel (`status: CANCELLED`). `MISSED` is set by the backend; UI only displays it.
-5. **Site visit.** Schedule: date/time, property (pick from the lead's enquired properties, or "Other / off-platform" = no `propertyId`), note. After the visit: **Completed** (outcome note, rating — see gaps), **No-show**, **Cancel**, or **Reschedule** (`scheduledAt`). Whether scheduling a visit moves the stage to `SITE_VISIT_SCHEDULED` is a backend rule (open question); the UI refetches the lead after every mutation.
-6. **Negotiation → Won / Lost.** Stage picker on lead detail. **Lost requires a reason** (text, ≤300) in a confirm sheet. Won shows a success toast "Lead marked as won."
-7. **Manual lead.** "+ Add lead" (dashboard, list, CRM bottom bar): name, phone (+91), email, source (Manual / Referral / Walk-in), requirement. Duplicate phone → `409` → "You already have a lead for this number." + **Open lead** link (needs existing lead id in the Problem, see gaps).
+5. **Site visit.** Schedule: date/time, property (pick from the lead's interested properties, or "Other / off-platform" = no `propertyId`), note. After the visit: **Completed** (outcome note, optional `feedbackRating` 1–5), **No-show**, **Cancel**, or **Reschedule** (`scheduledAt`). Scheduling moves a NEW/CONTACTED lead to `SITE_VISIT_SCHEDULED` (backend rule, REQ-003 r5); the UI refetches the lead after every mutation.
+6. **Negotiation → Won / Lost.** Stage picker on lead detail (any move, incl. reopening WON/LOST). **Lost requires a reason** from the fixed list (`lostReason` codes BUDGET_MISMATCH, BOUGHT_ELSEWHERE, NOT_INTERESTED, NOT_REACHABLE, LOCATION_MISMATCH, OTHER; UI labels its own) + optional note (`lostNote` ≤500). Won asks for confirmation, then toast "Lead marked as won."
+7. **Manual lead.** "+ Add lead" (dashboard, list, CRM bottom bar): name, phone (+91), email, source (Manual / Referral / Walk-in), city (required; broker's `operatingCities`), requirement, notes. Duplicate phone → `409 LEAD_DUPLICATE` → "You already have a lead for this number." + **Open existing lead** (Problem member `leadId`).
+8. **Interested properties.** Lead detail → "+ Add": My listings (`GET /me/properties?status=ACTIVE`) or search in the lead's city (`GET /properties`); `PATCH interestedPropertyIds`. Refused → `400 PROPERTY_NOT_ALLOWED` copy below.
+9. **Archive.** More → Archive lead / Restore (`409 LEAD_DUPLICATE` on restore links to the live lead).
+10. **Conflicts.** `409 VERSION_CONFLICT` → toast "This lead changed elsewhere. Reloaded with the latest details." + refetch. `409 CONCURRENT_UPDATE` (follow-up/visit PATCH) → one automatic retry, then toast "Someone updated this at the same moment. Please try again."
 
 ## Steps — owner and buyer
 - **Owner:** notification → `/me/enquiries/received` → list newest first → row shows buyer, phone, message, property, time → **Call** / **WhatsApp** (plain `tel:`/`wa.me`, no CRM logging) → "View listing".
@@ -57,28 +61,27 @@ Filters/search live in the URL query (shareable, back-button safe).
 | Inbox (both) | 4 row skeletons | received: "No enquiries yet. Share your listing to get more views." + "My listings"; sent: "You haven't enquired about any property yet." + "Search properties" | ErrorState + Retry | 401 → login |
 | Gate | — | — | — | copy per verification status (screens/crm.md) |
 
-## Error codes (flow-specific; exact `code` strings not yet in the contract)
+## Error codes (contract `code` → message)
 | Situation | Message |
 |---|---|
-| CRM not available (403, unverified / not entitled) | Gate screen; never a toast |
-| Duplicate lead phone (409) | "You already have a lead for this number." + Open lead |
-| Stale version (409) | "This lead was changed elsewhere. Reloaded with the latest details." |
-| Stage transition not allowed (400/409) | "This stage change isn't allowed. Refresh and try again." |
-| Lost without reason (400) | inline "Tell us why this lead was lost." |
-| Follow-up/visit already closed (409) | "This was already updated. Refreshing." |
-| Invalid phone | "Enter a 10-digit mobile number." |
+| `CRM_BROKER_NOT_VERIFIED` (403, member `verificationStatus`) | Gate per status (screens/crm.md); never a toast |
+| `CRM_ACCESS_DENIED` (403) | Gate "The CRM is for brokers" + Become a broker |
+| `LEAD_DUPLICATE` (409, member `leadId`) | "You already have a lead for this number." + Open existing lead |
+| `VERSION_CONFLICT` (409) | "This lead changed elsewhere. Reloaded with the latest details." |
+| `CONCURRENT_UPDATE` (409, retryable) | auto-retry once, then "Someone updated this at the same moment. Please try again." |
+| `LOST_REASON_REQUIRED` / `INVALID_LOST_REASON` (400) | inline "Tell us why this lead was lost." / "Pick a reason from the list." |
+| `FOLLOW_UP_CLOSED` / `SITE_VISIT_CLOSED` (409) | "This follow-up/visit was already updated. Refreshing." |
+| `TIME_IN_PAST` (400) | "Pick a time in the future." |
+| `PROPERTY_NOT_ALLOWED` (400) | "This listing can't be added. Pick an active listing, one of your own, or one the buyer enquired about." |
+| `CITY_NOT_SERVED` / `CITY_NOT_FOUND` (400) | under City: "That city isn't one of your operating cities." / "Pick a city from the list." |
+| `LEAD_ARCHIVED` (409) | "This lead is archived. Restore it to make changes." |
+| `INVALID_PHONE` | "Enter a 10-digit mobile number." |
+| Enquiry form: `ENQUIRY_TOO_SOON` (429 + `Retry-After`) | "You already enquired about this property today. You can send another in about {n} hours." |
+| Enquiry form: `OWN_LISTING_ENQUIRY` / `PHONE_NOT_VERIFIED` / `RATE_LIMITED` / `OTP_REQUIRED` | own listing / log in with your mobile number / try again later / switches to the OTP step |
 
-## Open questions
-1. Allowed stage transitions (backwards moves? reopen a LOST/WON lead?). UI shows all stages and relies on the API error until answered.
-2. Does scheduling a site visit / completing one change the lead stage automatically (backend), or is it always manual?
-3. Should Lost reasons be a fixed list (reportable) or free text? Contract is free text ≤300; design uses free text.
-4. Can a broker edit a lead's phone? `LeadUpdate` has no `contactPhone`; design shows it read-only.
-5. Is there lead delete/archive? No endpoint; design has none.
+## Resolved (contract of 2026-12)
+Open questions 1–5 and contract gaps 1–6 of the first draft are closed: any stage move incl. reopen; visit scheduling moves NEW/CONTACTED forward (backend); fixed lost-reason codes; `LeadUpdate.contactPhone` editable (duplicate → 409); archive/unarchive endpoints; `GET /crm/leads` has `source`, `city`, `sort`; dashboard has `stageCounts` + `visitsThisWeek`; `Lead` has `city`, `lostReason`, `interestedProperties`; `SiteVisit.feedbackRating`; `Enquiry.leadId`; Problem codes as above.
 
-## Contract gaps (requests to the orchestrator; screens hide these parts until added)
-1. `GET /crm/leads`: no `source` or `city` filter and no `sort` (need next-follow-up-first ordering). Leads have no city at all (DB + contract), although root CLAUDE.md §6 says enquiries/reports are city-aware and the mockup filters by city.
-2. `/crm/dashboard`: no `stageCounts` and no `visitsThisWeek` (week count is derived from `GET /crm/site-visits`; stage counts cannot be without 6 extra calls).
-3. `Lead`: no `lostReason`, no `interestedProperties` (DB has `interested_property_ids`); `LeadInput`/`LeadUpdate` cannot set interested properties.
-4. `SiteVisit`: no `feedbackRating` (DB has `feedback_rating`) in schema or PATCH; POST accepts `note` but `SiteVisit` has no note field and the DB has no column for it.
-5. `Enquiry`: no `leadId` (inbox → lead link); `id` vs `publicId` naming.
-6. 409 duplicate lead: Problem should carry the existing lead id; exact `code` strings needed for CRM 403 (unverified vs not entitled), duplicate lead, stale version, invalid stage transition.
+## Remaining gaps (web)
+- `NotificationTarget` for FOLLOW_UP / SITE_VISIT carries only that item's id (no lead id, no lookup endpoint), so the bell opens `/crm` (Today) / `/crm/visits` instead of the lead.
+- No broker-profile edit screen yet (`PUT /me/broker-profile` exists): gate CTAs link to the Account page broker section, which shows the status only.

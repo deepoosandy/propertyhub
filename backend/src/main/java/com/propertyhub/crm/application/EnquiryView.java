@@ -5,7 +5,8 @@ import java.time.Instant;
 
 /**
  * Contract {@code Enquiry}. {@code buyerPhone} is set only for the poster (inbox); {@code property}
- * is null when the listing has been deleted since.
+ * is null when the listing has been deleted since. {@code leadId} (the lead's public id) is set
+ * only in the poster's inbox.
  */
 public record EnquiryView(
     String id,
@@ -14,4 +15,5 @@ public record EnquiryView(
     String buyerPhone,
     String message,
     String channel,
-    Instant createdAt) {}
+    Instant createdAt,
+    String leadId) {}

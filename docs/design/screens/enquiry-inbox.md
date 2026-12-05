@@ -1,7 +1,7 @@
 # Screens: Enquiry inbox — received (owner) and sent (buyer) (360px first)
 
 Flow: `flows/crm.md` (owner and buyer steps). Tokens: `design-system.md`. Both pages need login (401 → OTP login sheet, then return).
-Entry points: Me tab → "Enquiries received" / "Enquiries sent"; notification deep link; desktop header account menu. On phone the normal bottom bar (Home · Search · Saved · Post · Me) stays, Me highlighted.
+Entry points: Account page cards "Enquiries received" / "Enquiries sent"; notification deep link (ENQUIRY → Sent); CRM rail. On phone the normal bottom bar (Home · Search · Saved · Post · Me) stays, Me highlighted.
 Page switcher at top: Tabs **Received · Sent** (role=tablist, each its own route).
 
 ## Enquiries received `/me/enquiries/received`
@@ -26,7 +26,7 @@ API `GET /me/enquiries/received?page&size=20` → `EnquiryPage` (newest first, o
 │ [ Load more ]                │
 └──────────────────────────────┘
 ```
-- Verified broker: card shows extra link **Open lead ›** → `/crm/leads/:leadId` (needs `leadId` on `Enquiry`, see gaps; hidden until then) and a banner "Manage these in your CRM ›" at the top.
+- BROKER role: card shows **Open lead ›** → `/crm/leads/:leadId` (`Enquiry.leadId`); VERIFIED brokers also get a banner "Manage these in your CRM ›" at the top.
 - Property no longer active (`property.status` ≠ ACTIVE): neutral Badge "Sold" / "Rented" / "Expired" next to the price; contact buttons stay (the buyer can still be called).
 - Channel CALL_CLICK / WHATSAPP_CLICK with no message: body reads "Tapped Call on your listing" / "Tapped WhatsApp on your listing".
 - Desktop (`md+`): max width 800px, card becomes a row: buyer block (240px) · message · property block · actions on the right.

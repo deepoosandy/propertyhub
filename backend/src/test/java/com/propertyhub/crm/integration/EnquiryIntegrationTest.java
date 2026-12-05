@@ -448,7 +448,8 @@ class EnquiryIntegrationTest extends AbstractIntegrationTest {
       assertThat(forFive).isEqualTo(forOne);
       stats.clear();
       assertThat(enquiryService.sent(buyer.publicId(), 0, 20).items()).hasSize(6);
-      assertThat(stats.getPrepareStatementCount()).isEqualTo(forOne);
+      // the buyer's list skips the poster-only lead id lookup
+      assertThat(stats.getPrepareStatementCount()).isEqualTo(forOne - 1);
     } finally {
       stats.setStatisticsEnabled(false);
     }

@@ -29,6 +29,7 @@ import com.propertyhub.shared.web.UnauthorizedException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -141,7 +142,7 @@ public class EnquiryService {
         target.publicId(),
         written.newLead(),
         callerPublicId == null);
-    return view(written.enquiry(), summary, false);
+    return view(written.enquiry(), summary, false, null);
   }
 
   /** Enquiries on the caller's listings (owner inbox), newest first, with the buyer's phone. */
@@ -360,12 +361,19 @@ public class EnquiryService {
     Map<Long, PropertySummaryView> summaries =
         listings.findSummaries(
             result.getContent().stream().map(Enquiry::getPropertyId).distinct().toList());
+    Map<Long, String> leadIds = new HashMap<>();
+    List<Long> ids = result.getContent().stream().map(Enquiry::getLeadId).distinct().toList();
+    if (forPoster && !ids.isEmpty()) {
+      leads.findRefs(ids).forEach(r -> leadIds.put((Long) r[0], (String) r[1]));
+    }
     Function<Enquiry, EnquiryView> mapper =
-        e -> view(e, summaries.get(e.getPropertyId()), forPoster);
+        e -> view(e, summaries.get(e.getPropertyId()), forPoster, leadIds.get(e.getLeadId()));
     return PageResponse.of(result, mapper);
   }
 
-  private static EnquiryView view(Enquiry e, PropertySummaryView property, boolean forPoster) {
+  /** Contract {@code Enquiry}; poster views carry the buyer phone and the lead's public id. */
+  static EnquiryView view(
+      Enquiry e, PropertySummaryView property, boolean forPoster, String leadPublicId) {
     return new EnquiryView(
         e.getPublicId(),
         property,
@@ -373,7 +381,8 @@ public class EnquiryService {
         forPoster ? e.getBuyerPhone() : null,
         e.getMessage(),
         e.getChannel().name(),
-        e.getCreatedAt());
+        e.getCreatedAt(),
+        forPoster ? leadPublicId : null);
   }
 
   private void check(String key, RateLimitRule rule) {

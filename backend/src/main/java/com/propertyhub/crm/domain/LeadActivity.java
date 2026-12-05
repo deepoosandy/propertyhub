@@ -1,5 +1,6 @@
 package com.propertyhub.crm.domain;
 
+import com.propertyhub.shared.util.Ulid;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -24,6 +25,14 @@ public class LeadActivity {
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
+
+  @Column(
+      name = "public_id",
+      nullable = false,
+      updatable = false,
+      length = 26,
+      columnDefinition = "char(26)")
+  private String publicId = Ulid.generate();
 
   @Column(name = "lead_id", nullable = false, updatable = false)
   private Long leadId;
@@ -68,6 +77,28 @@ public class LeadActivity {
         Map.of("kind", KIND_ENQUIRY, "enquiryId", enquiryPublicId, "propertyId", propertyPublicId);
     a.createdAt = now;
     return a;
+  }
+
+  /** Any entry; {@code metadata} holds public ids and codes only. */
+  public static LeadActivity of(
+      Long leadId,
+      Long actorUserId,
+      ActivityType type,
+      String body,
+      Map<String, Object> metadata,
+      Instant now) {
+    LeadActivity a = new LeadActivity();
+    a.leadId = leadId;
+    a.actorUserId = actorUserId;
+    a.type = type;
+    a.body = body;
+    a.metadata = metadata == null || metadata.isEmpty() ? null : metadata;
+    a.createdAt = now;
+    return a;
+  }
+
+  public String getPublicId() {
+    return publicId;
   }
 
   public Long getId() {

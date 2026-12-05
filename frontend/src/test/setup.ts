@@ -5,6 +5,8 @@ import { resetMockAdmin } from '@/mocks/admin'
 import { resetMockAuth } from '@/mocks/auth'
 import { resetMockListings } from '@/mocks/listings'
 import { resetMockModeration } from '@/mocks/moderation'
+import { resetMockCrm } from '@/mocks/crm'
+import { resetMockEnquiries } from '@/mocks/enquiries'
 import { resetMockNotifications } from '@/mocks/notifications'
 import { resetMockShortlist } from '@/mocks/shortlist'
 import { server } from '@/mocks/node'
@@ -31,6 +33,8 @@ afterEach(() => {
   resetMockModeration()
   resetMockShortlist()
   resetMockNotifications()
+  resetMockCrm()
+  resetMockEnquiries()
   sessionStorage.clear()
 })
 afterAll(() => server.close())

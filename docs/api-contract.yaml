@@ -619,15 +619,23 @@ paths:
         '204': { description: All marked read }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
-  # ---------------------------------------------------------------- CRM (role BROKER + plan entitlement)
+  # ---------------------------------------------------------------- CRM (REQ-003; role BROKER + entitlement)
+  # Every /crm endpoint: 401 without a token; 403 CRM_ACCESS_DENIED (not a broker / not entitled) or
+  # CRM_BROKER_NOT_VERIFIED (Problem member `verificationStatus`: UNVERIFIED | PENDING | REJECTED).
+  # Leads, follow-ups and visits of other brokers answer 404 (LEAD_NOT_FOUND, FOLLOW_UP_NOT_FOUND,
+  # SITE_VISIT_NOT_FOUND). Times are UTC; "today" and the dashboard week (Mon-Sun) use Asia/Kolkata.
   /crm/leads:
     get:
       tags: [CRM]
       summary: My leads
       parameters:
         - { name: stage, in: query, schema: { $ref: '#/components/schemas/LeadStage' } }
-        - { name: q, in: query, schema: { type: string }, description: Name or phone }
-        - { name: followUpDue, in: query, schema: { type: string, enum: [OVERDUE, TODAY, UPCOMING] } }
+        - { name: source, in: query, schema: { $ref: '#/components/schemas/LeadSource' } }
+        - { name: city, in: query, schema: { type: string, maxLength: 100 }, description: 'City slug; unknown city gives an empty page' }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: 'Name (contains, case-insensitive) or phone digits (3+ digits; +91/91 prefix ignored)' }
+        - { name: followUpDue, in: query, schema: { type: string, enum: [OVERDUE, TODAY, UPCOMING] }, description: 'By nextFollowUpAt: OVERDUE before now; TODAY from now to the end of today; UPCOMING after today' }
+        - { name: archived, in: query, schema: { type: boolean, default: false }, description: 'true lists only archived leads' }
+        - { name: sort, in: query, schema: { type: string, enum: [NEXT_FOLLOW_UP, LAST_ACTIVITY, CREATED], default: NEXT_FOLLOW_UP }, description: 'NEXT_FOLLOW_UP: soonest first (overdue on top), leads without a follow-up last' }
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
       responses:
@@ -636,10 +644,12 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/LeadPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [CRM]
-      summary: Create a manual lead
+      summary: Create a manual lead (REQ-003 r2)
       requestBody:
         required: true
         content:
@@ -651,21 +661,31 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Lead' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '400': { $ref: '#/components/responses/BadRequest', description: 'VALIDATION_FAILED (also source ENQUIRY), INVALID_PHONE, CITY_NOT_FOUND, CITY_NOT_SERVED (not one of my operating cities), PROPERTY_NOT_ALLOWED (a listing that is neither ACTIVE, nor mine, nor one this lead enquired about or already has; unknown ids give the same answer)' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict', description: 'LEAD_DUPLICATE: I already have a live lead for this phone; Problem member `leadId` = that lead' }
   /crm/leads/{publicId}:
     parameters: [{ $ref: '#/components/parameters/PublicId' }]
     get:
       tags: [CRM]
-      summary: Lead with activities, follow-ups, visits
+      summary: Lead with enquiries (newest 50), latest 20 activities, follow-ups and visits
+      description: Archived leads too (`archived` true).
       responses:
         '200':
           description: Lead
           content:
             application/json:
               schema: { $ref: '#/components/schemas/LeadDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     patch:
       tags: [CRM]
-      summary: Update lead (stage, requirement, contact)
+      summary: Update a lead (stage, contact, city, requirement, notes, interested properties)
+      description: >-
+        Absent fields are unchanged. Any stage move is allowed, including reopening WON/LOST
+        (REQ-003 r4); every change is logged as a STAGE_CHANGE activity. LOST needs `lostReason`.
       requestBody:
         required: true
         content:
@@ -677,98 +697,144 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Lead' }
-  /crm/leads/{publicId}/activities:
+        '400': { $ref: '#/components/responses/BadRequest', description: 'VALIDATION_FAILED, LOST_REASON_REQUIRED, INVALID_LOST_REASON, INVALID_UPDATE (lost fields without stage LOST), INVALID_PHONE, CITY_NOT_FOUND, CITY_NOT_SERVED, PROPERTY_NOT_ALLOWED (a listing that is neither ACTIVE, nor mine, nor one this lead enquired about or already has; unknown ids give the same answer)' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict', description: 'VERSION_CONFLICT (stale `version`), LEAD_DUPLICATE (phone, with `leadId`), LEAD_ARCHIVED' }
+  /crm/leads/{publicId}/archive:
     post:
       tags: [CRM]
-      summary: Log a note/call/WhatsApp activity
+      summary: Archive a lead (REQ-003 r7; idempotent)
+      description: The lead leaves all lists (see `archived=true`); open follow-ups and scheduled visits are cancelled; history is kept. A new enquiry or manual lead for the phone starts a new lead.
       parameters: [{ $ref: '#/components/parameters/PublicId' }]
+      responses:
+        '204': { description: Archived }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /crm/leads/{publicId}/unarchive:
+    post:
+      tags: [CRM]
+      summary: Restore an archived lead (idempotent)
+      parameters: [{ $ref: '#/components/parameters/PublicId' }]
+      responses:
+        '204': { description: Restored }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict', description: 'LEAD_DUPLICATE: a live lead for the phone exists now (`leadId`)' }
+  /crm/leads/{publicId}/activities:
+    parameters: [{ $ref: '#/components/parameters/PublicId' }]
+    get:
+      tags: [CRM]
+      summary: The lead's timeline, newest first
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Activities
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadActivityPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [CRM]
+      summary: Log a note, call, WhatsApp, SMS or email
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [type]
-              properties:
-                type: { type: string, enum: [NOTE, CALL, WHATSAPP, SMS, EMAIL] }
-                body: { type: string, maxLength: 2000 }
+            schema: { $ref: '#/components/schemas/LeadActivityInput' }
       responses:
         '201':
           description: Logged
           content:
             application/json:
               schema: { $ref: '#/components/schemas/LeadActivity' }
+        '400': { $ref: '#/components/responses/BadRequest', description: 'VALIDATION_FAILED, ACTIVITY_BODY_REQUIRED (NOTE without body), ACTIVITY_TYPE_NOT_ALLOWED (system types)' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict', description: LEAD_ARCHIVED }
   /crm/leads/{publicId}/follow-ups:
     post:
       tags: [CRM]
       summary: Schedule a follow-up
+      description: Adds an in-app FOLLOW_UP_DUE reminder at `dueAt` (REQ-004 r3) and updates the lead's nextFollowUpAt.
       parameters: [{ $ref: '#/components/parameters/PublicId' }]
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [dueAt]
-              properties:
-                dueAt: { type: string, format: date-time }
-                note: { type: string, maxLength: 500 }
+            schema: { $ref: '#/components/schemas/FollowUpInput' }
       responses:
         '201':
           description: Scheduled
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FollowUp' }
+        '400': { $ref: '#/components/responses/BadRequest', description: 'VALIDATION_FAILED, TIME_IN_PAST' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict', description: LEAD_ARCHIVED }
   /crm/follow-ups/{publicId}:
     patch:
       tags: [CRM]
-      summary: Complete, reschedule or cancel a follow-up
+      summary: Complete, cancel, reschedule or re-note a PENDING follow-up
+      description: >-
+        One action per request: `status` DONE (`note` = outcome) or CANCELLED; or `dueAt`
+        (reschedule, optional new `note`); or `note` alone. The reminder moves or is withdrawn with it.
       parameters: [{ $ref: '#/components/parameters/PublicId' }]
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              properties:
-                status: { type: string, enum: [DONE, CANCELLED] }
-                dueAt: { type: string, format: date-time }
-                note: { type: string, maxLength: 500 }
+            schema: { $ref: '#/components/schemas/FollowUpUpdate' }
       responses:
         '200':
           description: Updated
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FollowUp' }
+        '400': { $ref: '#/components/responses/BadRequest', description: 'VALIDATION_FAILED, INVALID_UPDATE, TIME_IN_PAST' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict', description: 'FOLLOW_UP_CLOSED, CONCURRENT_UPDATE' }
   /crm/leads/{publicId}/site-visits:
     post:
       tags: [CRM]
       summary: Schedule a site visit
+      description: Moves a NEW or CONTACTED lead to SITE_VISIT_SCHEDULED (REQ-003 r5, logged), never backwards.
       parameters: [{ $ref: '#/components/parameters/PublicId' }]
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [scheduledAt]
-              properties:
-                scheduledAt: { type: string, format: date-time }
-                propertyId: { type: string, description: Optional listing publicId }
-                note: { type: string, maxLength: 500 }
+            schema: { $ref: '#/components/schemas/SiteVisitInput' }
       responses:
         '201':
           description: Scheduled
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SiteVisit' }
+        '400': { $ref: '#/components/responses/BadRequest', description: 'VALIDATION_FAILED, TIME_IN_PAST, PROPERTY_NOT_ALLOWED (a listing that is neither ACTIVE, nor mine, nor one this lead enquired about or already has; unknown ids give the same answer)' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict', description: LEAD_ARCHIVED }
   /crm/site-visits:
     get:
       tags: [CRM]
-      summary: My site visits in a date range (calendar)
+      summary: My site visits with from <= scheduledAt < to, earliest first (calendar)
       parameters:
         - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
-        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time }, description: 'After from, at most 62 days later' }
       responses:
         '200':
           description: Visits
@@ -777,27 +843,30 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/SiteVisit' }
+        '400': { $ref: '#/components/responses/BadRequest', description: 'VALIDATION_FAILED, INVALID_RANGE' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /crm/site-visits/{publicId}:
     patch:
       tags: [CRM]
-      summary: Update visit status/outcome
+      summary: Close (COMPLETED, CANCELLED, NO_SHOW) or reschedule a SCHEDULED visit
       parameters: [{ $ref: '#/components/parameters/PublicId' }]
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              properties:
-                status: { type: string, enum: [COMPLETED, CANCELLED, NO_SHOW] }
-                scheduledAt: { type: string, format: date-time }
-                outcomeNote: { type: string, maxLength: 1000 }
+            schema: { $ref: '#/components/schemas/SiteVisitUpdate' }
       responses:
         '200':
           description: Updated
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SiteVisit' }
+        '400': { $ref: '#/components/responses/BadRequest', description: 'VALIDATION_FAILED, INVALID_UPDATE (status and scheduledAt together, rating without COMPLETED), TIME_IN_PAST' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict', description: 'SITE_VISIT_CLOSED, CONCURRENT_UPDATE' }
   /crm/dashboard:
     get:
       tags: [CRM]
@@ -807,14 +876,9 @@ paths:
           description: Dashboard
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  newLeads: { type: integer }
-                  followUpsDueToday: { type: integer }
-                  overdueFollowUps: { type: integer }
-                  visitsToday: { type: integer }
-                  activeListings: { type: integer }
+              schema: { $ref: '#/components/schemas/CrmDashboard' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   # ---------------------------------------------------------------- Subscriptions
   /plans:
@@ -1125,7 +1189,10 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
-      description: Conflict (duplicate or stale version)
+      description: >-
+        Conflict (duplicate or stale version). Any write may also answer CONCURRENT_UPDATE with `retryable: true`
+        when a row lock could not be taken (lock wait timeout, deadlock): nothing was written, send the same
+        request again.
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -1456,6 +1523,7 @@ components:
         message: { type: string }
         channel: { type: string }
         createdAt: { type: string, format: date-time }
+        leadId: { type: string, description: "The poster's lead for this enquiry; only in /me/enquiries/received and lead details" }
     EnquiryPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -1497,46 +1565,68 @@ components:
       required: [count]
       properties:
         count: { type: integer, format: int64 }
+    LeadSource: { type: string, enum: [ENQUIRY, MANUAL, REFERRAL, WALK_IN] }
     LeadRequirement:
       type: object
       properties:
         transactionType: { $ref: '#/components/schemas/TransactionType' }
-        propertyTypes: { type: array, items: { $ref: '#/components/schemas/PropertyType' } }
-        budgetMin: { type: integer, format: int64 }
-        budgetMax: { type: integer, format: int64 }
-        localities: { type: array, items: { type: string } }
-        bedrooms: { type: array, items: { type: integer } }
+        propertyTypes: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/PropertyType' } }
+        budgetMin: { type: integer, format: int64, minimum: 0, description: Rupees }
+        budgetMax: { type: integer, format: int64, minimum: 0, description: Rupees }
+        localities: { type: array, maxItems: 20, items: { type: string, maxLength: 100 } }
+        bedrooms: { type: array, maxItems: 10, items: { type: integer, minimum: 0, maximum: 20 } }
     LeadInput:
       type: object
-      required: [contactName, contactPhone]
+      required: [contactName, contactPhone, city]
       properties:
-        contactName: { type: string, maxLength: 100 }
-        contactPhone: { type: string }
-        contactEmail: { type: string, format: email }
-        source: { type: string, enum: [MANUAL, REFERRAL, WALK_IN], default: MANUAL }
+        contactName: { type: string, minLength: 1, maxLength: 100, pattern: '\S', description: Not blank; trimmed }
+        contactPhone: { type: string, maxLength: 20, description: 'Indian mobile; normalised to E.164' }
+        contactEmail: { type: string, format: email, maxLength: 254 }
+        source: { type: string, enum: [MANUAL, REFERRAL, WALK_IN], default: MANUAL, description: 'ENQUIRY is set only by enquiries → 400 VALIDATION_FAILED' }
+        city: { type: string, maxLength: 100, description: 'City slug; one of my operating cities (REQ-003 r8)' }
         requirement: { $ref: '#/components/schemas/LeadRequirement' }
+        notes: { type: string, maxLength: 2000 }
+        interestedPropertyIds: { type: array, maxItems: 20, items: { type: string }, description: Listing ids }
     LeadUpdate:
       type: object
+      required: [version]
       properties:
+        version: { type: integer, description: The lead's current version (optimistic lock) }
         stage: { $ref: '#/components/schemas/LeadStage' }
-        lostReason: { type: string, maxLength: 300 }
-        contactName: { type: string }
-        contactEmail: { type: string, format: email }
-        requirement: { $ref: '#/components/schemas/LeadRequirement' }
-        version: { type: integer }
+        lostReason:
+          type: string
+          maxLength: 64
+          description: >-
+            Required with stage LOST, not allowed otherwise. Codes (app.crm.lost-reasons): BUDGET_MISMATCH,
+            BOUGHT_ELSEWHERE, NOT_INTERESTED, NOT_REACHABLE, LOCATION_MISMATCH, OTHER (clients show their own labels)
+        lostNote: { type: string, maxLength: 500, description: Optional, with stage LOST }
+        contactName: { type: string, minLength: 1, maxLength: 100, pattern: '\S', description: Not blank; trimmed }
+        contactPhone: { type: string, maxLength: 20, description: 'Normalised to E.164; one live lead per phone' }
+        contactEmail: { type: string, maxLength: 254, description: Empty string clears it }
+        city: { type: string, maxLength: 100, description: City slug, one of my operating cities }
+        requirement: { $ref: '#/components/schemas/LeadRequirement', description: Replaces the whole requirement }
+        notes: { type: string, maxLength: 2000, description: Empty string clears them }
+        interestedPropertyIds: { type: array, maxItems: 20, items: { type: string }, description: Replaces the list (listing ids) }
     Lead:
       type: object
+      required: [id, contactPhone, source, stage, archived, version, createdAt]
       properties:
         id: { type: string }
         contactName: { type: string }
-        contactPhone: { type: string }
+        contactPhone: { type: string, description: E.164, shown in full to the broker }
         contactEmail: { type: string }
-        source: { type: string }
+        source: { $ref: '#/components/schemas/LeadSource' }
         stage: { $ref: '#/components/schemas/LeadStage' }
+        lostReason: { type: string, description: Lost reason code while stage is LOST }
+        lostNote: { type: string }
+        notes: { type: string }
+        city: { $ref: '#/components/schemas/City' }
         requirement: { $ref: '#/components/schemas/LeadRequirement' }
-        nextFollowUpAt: { type: string, format: date-time }
+        interestedProperties: { type: array, items: { $ref: '#/components/schemas/PropertySummary' }, description: Enquired or added listings (deleted ones left out) }
+        nextFollowUpAt: { type: string, format: date-time, description: Earliest PENDING follow-up }
         lastActivityAt: { type: string, format: date-time }
         createdAt: { type: string, format: date-time }
+        archived: { type: boolean }
         version: { type: integer }
     LeadPage:
       allOf:
@@ -1549,35 +1639,114 @@ components:
         - $ref: '#/components/schemas/Lead'
         - type: object
           properties:
-            enquiries: { type: array, items: { $ref: '#/components/schemas/Enquiry' } }
-            activities: { type: array, items: { $ref: '#/components/schemas/LeadActivity' } }
-            followUps: { type: array, items: { $ref: '#/components/schemas/FollowUp' } }
-            siteVisits: { type: array, items: { $ref: '#/components/schemas/SiteVisit' } }
+            enquiries: { type: array, items: { $ref: '#/components/schemas/Enquiry' }, description: Newest 50 }
+            activities: { type: array, items: { $ref: '#/components/schemas/LeadActivity' }, description: Newest 20; older ones via GET …/activities }
+            followUps: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/FollowUp' }, description: 'Latest due first, at most 50' }
+            siteVisits: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/SiteVisit' }, description: 'Latest first, at most 50' }
+    LeadActivityInput:
+      type: object
+      required: [type]
+      properties:
+        type: { type: string, enum: [NOTE, CALL, WHATSAPP, SMS, EMAIL] }
+        body: { type: string, maxLength: 2000, description: Required for NOTE }
     LeadActivity:
       type: object
+      required: [id, type, createdAt]
       properties:
         id: { type: string }
-        type: { type: string, enum: [NOTE, CALL, WHATSAPP, SMS, EMAIL, STAGE_CHANGE, VISIT] }
+        type:
+          type: string
+          enum: [NOTE, CALL, WHATSAPP, SMS, EMAIL, STAGE_CHANGE, VISIT, FOLLOW_UP]
+          description: STAGE_CHANGE, VISIT and FOLLOW_UP are written by the system; an enquiry is a NOTE with `enquiryId`
         body: { type: string }
         createdAt: { type: string, format: date-time }
-    FollowUp:
+        fromStage: { $ref: '#/components/schemas/LeadStage' }
+        toStage: { $ref: '#/components/schemas/LeadStage' }
+        lostReason: { type: string }
+        enquiryId: { type: string }
+        followUpId: { type: string }
+        siteVisitId: { type: string }
+    LeadActivityPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/LeadActivity' } }
+    FollowUpInput:
+      type: object
+      required: [dueAt]
+      properties:
+        dueAt: { type: string, format: date-time, description: In the future }
+        note: { type: string, maxLength: 500 }
+    FollowUpUpdate:
       type: object
       properties:
-        id: { type: string }
-        leadId: { type: string }
+        status: { type: string, enum: [DONE, CANCELLED] }
         dueAt: { type: string, format: date-time }
-        note: { type: string }
-        status: { type: string, enum: [PENDING, DONE, MISSED, CANCELLED] }
-    SiteVisit:
+        note: { type: string, maxLength: 1000, description: 'With DONE: outcome; with dueAt or alone: the new note' }
+    FollowUp:
       type: object
+      required: [id, leadId, dueAt, status]
       properties:
         id: { type: string }
         leadId: { type: string }
         leadName: { type: string }
-        property: { $ref: '#/components/schemas/PropertySummary' }
+        dueAt: { type: string, format: date-time }
+        note: { type: string }
+        outcomeNote: { type: string }
+        status: { type: string, enum: [PENDING, DONE, MISSED, CANCELLED], description: MISSED is reserved (not set yet) }
+        completedAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+    SiteVisitInput:
+      type: object
+      required: [scheduledAt]
+      properties:
+        scheduledAt: { type: string, format: date-time, description: In the future }
+        propertyId: { type: string, description: Optional listing id (an interested property of the lead or my ACTIVE listing); absent = off-platform }
+        note: { type: string, maxLength: 500 }
+    SiteVisitUpdate:
+      type: object
+      properties:
+        status: { type: string, enum: [COMPLETED, CANCELLED, NO_SHOW] }
+        scheduledAt: { type: string, format: date-time, description: Reschedule (without status) }
+        outcomeNote: { type: string, maxLength: 1000 }
+        feedbackRating: { type: integer, minimum: 1, maximum: 5, description: Only with COMPLETED }
+    SiteVisit:
+      type: object
+      required: [id, leadId, scheduledAt, status]
+      properties:
+        id: { type: string }
+        leadId: { type: string }
+        leadName: { type: string }
+        leadPhone: { type: string }
+        property: { $ref: '#/components/schemas/PropertySummary', description: Absent for an off-platform or deleted listing }
         scheduledAt: { type: string, format: date-time }
         status: { type: string, enum: [SCHEDULED, COMPLETED, CANCELLED, NO_SHOW] }
+        note: { type: string }
         outcomeNote: { type: string }
+        feedbackRating: { type: integer, minimum: 1, maximum: 5 }
+        createdAt: { type: string, format: date-time }
+    CrmDashboard:
+      type: object
+      required: [newLeads, followUpsDueToday, overdueFollowUps, visitsToday, visitsThisWeek, activeListings, stageCounts]
+      properties:
+        newLeads: { type: integer, format: int64, description: Live leads created in the last 7 days }
+        followUpsDueToday: { type: integer, format: int64, description: 'Live leads with nextFollowUpAt from now to the end of today (= followUpDue=TODAY)' }
+        overdueFollowUps: { type: integer, format: int64, description: 'Live leads with nextFollowUpAt before now (= followUpDue=OVERDUE)' }
+        visitsToday: { type: integer, format: int64, description: Not cancelled }
+        visitsThisWeek: { type: integer, format: int64, description: 'Not cancelled, Monday to Sunday' }
+        activeListings: { type: integer, format: int64 }
+        stageCounts:
+          type: object
+          description: Live leads per stage (every stage present)
+          required: [NEW, CONTACTED, SITE_VISIT_SCHEDULED, NEGOTIATION, WON, LOST]
+          properties:
+            NEW: { type: integer, format: int64 }
+            CONTACTED: { type: integer, format: int64 }
+            SITE_VISIT_SCHEDULED: { type: integer, format: int64 }
+            NEGOTIATION: { type: integer, format: int64 }
+            WON: { type: integer, format: int64 }
+            LOST: { type: integer, format: int64 }
 
     # ---- subscriptions
     Plan:

@@ -53,7 +53,7 @@ Requirement summary: `{bedrooms} BHK {types} · {localities[0]} +n · ₹{budget
 │ New leads (12)          All ›│ LeadRow ×3 (stage=NEW)
 ├──────────────────────────────┤
 │ Pipeline                     │ stage count chips: New 12 · Contacted 9 · …
-│ (needs stageCounts, see gaps)│ tap → /crm/leads?stage=
+│ (dashboard.stageCounts)      │ tap → /crm/leads?stage=
 └──────────────────────────────┘
   Today · Leads · (+) · Visits · Me
 ```
@@ -75,9 +75,9 @@ Empty (all zero, no leads): EmptyState "You're all caught up" / "New enquiries o
 │ [ Load more ]                │ button, not infinite scroll
 └──────────────────────────────┘
 ```
-- Sort: next follow-up soonest first (overdue on top), leads without follow-up last — **requires API ordering** (see gaps); UI shows the label "Sorted by next follow-up".
-- Source and City chips: **shown only once the contract supports them** (gaps); until then hidden, not faked client-side.
-- **Desktop board (`lg`):** 6 columns (one `GET /crm/leads?stage=X&size=20` each), column header "New · 12", compact cards (name, phone, follow-up, Call/WA icons). Moving a lead: card menu **Move to ▾** (keyboard/screen-reader friendly); no drag-and-drop (no approved DnD package). Move to Lost opens the Lost-reason sheet. Toggle **Board / List** (list = table: Name · Phone · Stage · Source · Next follow-up · Last activity · Actions).
+- Sort: API default `sort=NEXT_FOLLOW_UP` (overdue on top, none last); UI shows "Sorted by next follow-up".
+- Due / Source / City filters are labelled selects (City lists the broker's `operatingCities`).
+- **Desktop board (`lg`):** 6 columns (one `GET /crm/leads?stage=X&size=20` each), column header "New · 12", compact cards (name, phone, follow-up, Call/WA icons). Moving a lead: card button **Move ▾** opens the stage sheet (dialog: focus trap, Esc); no drag-and-drop (no approved DnD package). Lost opens the Lost-reason step. Toggle **Board / List** (list = table: Name · Phone · Stage · Source · Next follow-up · Last activity · Actions).
 
 ## Lead detail `/crm/leads/:id`
 ```
@@ -110,9 +110,9 @@ Empty (all zero, no leads): EmptyState "You're all caught up" / "New enquiries o
 └──────────────────────────────┘
 │ [📞 Call] [WhatsApp] [⋯ More]│ sticky contact bar 56px + safe area (replaces CRM bar)
 ```
-- **More** sheet: Add note · Log call · Schedule follow-up · Schedule visit · Change stage · Edit lead.
-- **Stage picker:** list of 6 stages with current ticked; selecting LOST opens **Lost reason** sheet (Textarea, required, ≤300, counter, [Mark as lost] danger). WON → confirm "Mark this lead as won?". Others apply immediately (`PATCH {stage, version}`), toast "Stage updated."
-- **"How did it go?" sheet** (after Call/WhatsApp return): title "Call with Rahul"; Textarea "Note (optional)"; checkbox "Mark as Contacted" (only when stage NEW); follow-up quick-pick chips; [Save] / [Skip]. Save posts a NOTE activity with the text (the CALL activity was already logged on tap), then PATCH/POST as chosen.
+- **More** sheet: Add note or log a call · Schedule follow-up · Schedule visit · Change stage · Edit lead · Archive / Restore lead.
+- **Stage picker:** list of 6 stages with current ticked; selecting LOST opens **Lost reason** step (Reason select from the fixed codes, required; Note ≤500 optional; [Mark as lost] danger). WON → confirm "Mark this lead as won?". Others apply immediately (`PATCH {stage, version}`), toast "Stage updated."
+- **"How did it go?" sheet** (after Call/WhatsApp return): title "Call with Rahul"; Textarea "Note (optional)"; checkbox "Mark as Contacted" (only when stage NEW); follow-up quick-pick chips; [Save] / [Skip]. Save posts a NOTE activity with the text (the CALL activity was already logged on tap), then PATCH/POST as chosen. Opens when the tab becomes visible again, or after 1.5 s if it never hid (desktop).
 - **Desktop:** two columns: left 360px (contact, stage, next follow-up, requirement, interested properties); right (visits + activity timeline with inline note composer at top). Contact actions as buttons in the left header, no sticky bar.
 
 ## Add / edit lead `/crm/leads/new`, `/crm/leads/:id/edit`
@@ -120,7 +120,7 @@ Empty (all zero, no leads): EmptyState "You're all caught up" / "New enquiries o
 ┌──────────────────────────────┐
 │ ✕  Add lead          [Save]  │
 │ Name*          [___________] │ ≤100
-│ Mobile*  +91   [__________]  │ PhoneInput (read-only on edit)
+│ Mobile*  +91   [__________]  │ PhoneInput (editable; duplicate → 409)
 │ Email          [___________] │
 │ Source   (Manual)(Referral)(Walk-in) │ Chip single-select, default Manual;
 │                              │  edit: read-only text (incl. "Enquiry")
@@ -135,7 +135,7 @@ Empty (all zero, no leads): EmptyState "You're all caught up" / "New enquiries o
 │ [        Save lead        ]  │ sticky bottom primary lg
 └──────────────────────────────┘
 ```
-react-hook-form + zod mirrors contract limits only (lengths, 10-digit phone, email format). Edit sends `version`. Duplicate phone 409 → error under Mobile + "Open existing lead" link. Desktop: centred card 640px, requirement fields in 2 columns.
+City* select (broker's `operatingCities`). Localities: free text with datalist suggestions from `GET /cities/{city}/localities`. react-hook-form + zod mirrors contract limits only (lengths, 10-digit phone, email format). Edit sends `version`. Duplicate phone 409 → error under Mobile + "Open existing lead" link. Desktop: centred card 640px, requirement fields in 2 columns.
 
 ## Follow-up sheet (create / reschedule)
 ```
@@ -149,7 +149,7 @@ Complete: [✓ Done] → small sheet "Add a note (optional)" + [Mark done] → `
 
 ## Site visit sheets
 - **Schedule:** date + time (native inputs), Property radio list (lead's enquired properties + "Other / not on PropertyHub"), Note ≤500, [Schedule visit].
-- **Completed:** Outcome note (Textarea ≤1000), Rating "How interested was the buyer?" 1–5 radio stars (44px each, labelled "1 of 5"…) — **hidden until contract adds rating** — [Save].
+- **Completed:** Outcome note (Textarea ≤1000), Rating "How interested was the buyer?" 1–5 radio stars (44px each, labelled "1 of 5"…, optional → `feedbackRating`) — [Save].
 - **No-show:** confirm "Mark as no-show?" + optional note → `PATCH {status: NO_SHOW, outcomeNote}`.
 - **Cancel:** confirm + optional reason in `outcomeNote`. **Reschedule:** date/time → `PATCH {scheduledAt}`.
 - Status labels: Scheduled · Completed (✓ success-600 icon) · Cancelled · No-show (danger).
@@ -161,7 +161,7 @@ Complete: [✓ Done] → small sheet "Add a note (optional)" + [Mark done] → `
 │ 11:00 AM Priya Mishra [Sched]│ VisitRow → tap opens lead detail
 │  2 BHK · Indira Nagar        │ [Call] [Completed] [⋯]
 ```
-Desktop: 7-column week grid with visit chips; click → side panel with VisitRow actions.
+Desktop: same agenda in two columns of day groups (a 7-column grid was too narrow for VisitRow actions).
 
 ## Unverified broker gate (any `/crm/*` 403, or BROKER without VERIFIED)
 ```
@@ -180,10 +180,10 @@ Desktop: 7-column week grid with visit chips; click → side panel with VisitRow
 | `verificationStatus` | Status text | Body addition | CTA |
 |---|---|---|---|
 | UNVERIFIED | Not verified | "Complete your broker profile (agency, RERA number, cities) to request verification." | Complete broker profile |
-| PENDING | Under review | "We're checking your details. This usually takes 1–2 working days." (SLA copy needs PO confirmation) | — (only the inbox link) |
+| PENDING | Under review | "We're checking your broker details. You'll get a notification when it's done." (no review-time promise) | — (only the inbox link) |
 | REJECTED | Not approved | "Your verification was not approved. Update your profile and try again." | Update broker profile |
-| VERIFIED but 403 (plan) | CRM not included | "Your current plan doesn't include the CRM." | View plans (milestone 7) |
-Broker-profile route is not designed yet; CTA target TBD.
+| `CRM_ACCESS_DENIED` (not a broker / not entitled) | — | Title "The CRM is for brokers" + "Register as a broker to use it." | Become a broker |
+CTAs link to `/account#broker` (Account page broker section; the profile edit form is not built yet).
 
 ## States summary
 Loading = skeletons (no spinners). Errors = `ErrorState` with global copy (design-system §5) + flow codes (`flows/crm.md`). Mutations: button `loading`, success Toast, errors inline in the open sheet. All sheets: focus trapped, Esc/back closes, return focus to trigger.

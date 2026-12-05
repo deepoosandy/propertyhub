@@ -1,6 +1,8 @@
 package com.propertyhub.shared.web;
 
+import jakarta.persistence.LockTimeoutException;
 import jakarta.persistence.OptimisticLockException;
+import jakarta.persistence.PessimisticLockException;
 import jakarta.validation.ConstraintViolationException;
 import java.util.List;
 import org.hibernate.StaleStateException;
@@ -8,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -43,11 +46,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   /** Optimistic locking failure: the resource changed since the client read it. */
   public static final String VERSION_CONFLICT = "VERSION_CONFLICT";
 
+  public static final String CONCURRENT_UPDATE = "CONCURRENT_UPDATE";
+
   private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
   @ExceptionHandler(ApiException.class)
   public ResponseEntity<ProblemDetail> handleApi(ApiException ex) {
     ProblemDetail body = Problems.of(ex.getStatus(), ex.getCode(), ex.getMessage());
+    ex.getProperties().forEach(body::setProperty);
     if (ex instanceof ValidationFailedException invalid) {
       body.setProperty(Problems.ERRORS, invalid.getErrors());
     }
@@ -88,6 +94,26 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 HttpStatus.CONFLICT,
                 VERSION_CONFLICT,
                 "The resource was changed by someone else; reload it and try again"));
+  }
+
+  /**
+   * A row lock could not be taken (lock wait timeout, deadlock victim): nothing was written, the
+   * same request may simply be sent again.
+   */
+  @ExceptionHandler({
+    PessimisticLockingFailureException.class,
+    PessimisticLockException.class,
+    LockTimeoutException.class
+  })
+  public ResponseEntity<ProblemDetail> handlePessimisticLock(Exception ex) {
+    log.warn("event=lock_failure type={}", ex.getClass().getSimpleName());
+    ProblemDetail problem =
+        Problems.of(
+            HttpStatus.CONFLICT,
+            CONCURRENT_UPDATE,
+            "Someone else is changing this right now; try again in a moment");
+    problem.setProperty("retryable", true);
+    return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
   }
 
   @ExceptionHandler(AccessDeniedException.class)

@@ -10,6 +10,12 @@ export { Switch } from './Switch'
 export { EmptyState, ErrorState } from './States'
 export {
   ArrowRightIcon,
+  BellIcon,
+  CalendarIcon,
+  PhoneIcon,
+  ShieldIcon,
+  SunIcon,
+  UsersIcon,
   BriefcaseIcon,
   BuildingIcon,
   HeartIcon,
@@ -24,3 +30,5 @@ export {
 } from './icons'
 export { Tabs } from './Tabs'
 export { Select } from './Select'
+export { ToastProvider } from './Toast'
+export { useToast } from './toastContext'

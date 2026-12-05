@@ -3,6 +3,8 @@ import { Link, NavLink, Outlet, useLocation, useNavigation, useSearchParams } fr
 import { hasRole, useAuth } from '@/features/auth'
 // Bootstrap layer: deep import keeps the listings pages out of the entry chunk (only this hook is needed).
 import { useShortlistCount } from '@/features/listings/shortlist/api'
+// Deep import keeps the notifications page out of the entry chunk (bootstrap layer).
+import { NotificationBell } from '@/features/notifications/NotificationBell'
 import type { PropertyType, TransactionType } from '@/shared/api/types'
 import { categoryQuery, detectCategory } from '@/shared/lib/searchCategories'
 import { cx, HeartIcon, HomeIcon, PlusIcon, SearchIcon, UserIcon } from '@/shared/ui'
@@ -129,6 +131,22 @@ function SavedLink() {
   )
 }
 
+function CrmLink() {
+  const { user } = useAuth()
+  const { pathname } = useLocation()
+  if (!hasRole(user, 'BROKER')) return null
+  const active = pathname === '/crm' || pathname.startsWith('/crm/')
+  return (
+    <Link
+      to="/crm"
+      aria-current={active ? 'page' : undefined}
+      className={cx('flex h-11 items-center px-2 text-meta font-semibold hover:text-primary-600', active ? 'text-primary-600' : 'text-ink-700')}
+    >
+      CRM
+    </Link>
+  )
+}
+
 function AdminLink() {
   const { user } = useAuth()
   if (!hasRole(user, 'ADMIN') && !hasRole(user, 'MODERATOR')) return null
@@ -144,7 +162,8 @@ export function Layout() {
   const { pathname } = useLocation()
   const city = useCurrentCity()
   // Details pages have their own sticky contact bar, so the tab bar is hidden there.
-  const showTabs = !pathname.includes('/property/')
+  // The CRM area has its own bottom bar.
+  const showTabs = !pathname.includes('/property/') && pathname !== '/crm' && !pathname.startsWith('/crm/')
 
   return (
     <div className="min-h-dvh">
@@ -165,7 +184,9 @@ export function Layout() {
               Post property <span className="rounded-sm bg-accent-500 px-1.5 text-caption text-ink-900">FREE</span>
             </Link>
             <SavedLink />
+            <CrmLink />
             <AdminLink />
+            <NotificationBell />
             <AccountButton />
           </div>
         </div>

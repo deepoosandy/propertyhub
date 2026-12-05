@@ -11,3 +11,11 @@ export async function loginAs(user: ReturnType<typeof userEvent.setup>, phone = 
   await user.type(await screen.findByLabelText('Your name'), name)
   await user.click(screen.getByRole('button', { name: 'Continue' }))
 }
+
+/** OTP login for a mock user that already has a name (e.g. the mock broker +919999900002). */
+export async function loginNamed(user: ReturnType<typeof userEvent.setup>, phone: string) {
+  await user.type(await screen.findByLabelText('Mobile number'), phone)
+  await user.click(screen.getByRole('button', { name: 'Get OTP' }))
+  await user.type(await screen.findByLabelText('Digit 1'), MOCK_OTP)
+  await user.click(screen.getByRole('button', { name: 'Verify & continue' }))
+}

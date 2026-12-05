@@ -14,6 +14,7 @@ import com.propertyhub.shared.web.BadRequestException;
 import com.propertyhub.shared.web.ConflictException;
 import com.propertyhub.shared.web.NotFoundException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -121,5 +122,13 @@ public class IdentityApiService implements IdentityApi {
         user.getRoles().stream().map(Role::name).collect(Collectors.toUnmodifiableSet()),
         broker.map(b -> b.getVerificationStatus().name()).orElse(null),
         broker.map(BrokerProfile::getAgencyName).orElse(null));
+  }
+
+  @Override
+  public List<Long> findBrokerOperatingCityIds(Long userId) {
+    return brokerProfiles
+        .findById(userId)
+        .map(BrokerProfile::getOperatingCityIds)
+        .orElse(List.of());
   }
 }

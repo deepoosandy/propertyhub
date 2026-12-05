@@ -9,6 +9,8 @@ export const MOCK_OTP = '123456'
 export const MOCK_ADMIN_PHONE = '+919999900000'
 /** Logging in with this number yields a MODERATOR (no broker verification). */
 export const MOCK_MODERATOR_PHONE = '+919999900001'
+/** Logging in with this number yields a VERIFIED BROKER (CRM, dev/tests only). */
+export const MOCK_BROKER_PHONE = '+919999900002'
 
 interface Db {
   users: Record<string, UserProfile> // by phone
@@ -77,7 +79,20 @@ export const authHandlers = [
     if (!phone || code !== MOCK_OTP) return problem(400, 'OTP_INVALID', 'Invalid OTP')
     const roles: UserProfile['roles'] =
       phone === MOCK_ADMIN_PHONE ? ['USER', 'ADMIN'] : phone === MOCK_MODERATOR_PHONE ? ['USER', 'MODERATOR'] : ['USER']
-    db.users[phone] ??= { id: `mock-user-${phone.slice(-4)}`, phone, roles }
+    db.users[phone] ??=
+      phone === MOCK_BROKER_PHONE
+        ? {
+            id: `mock-user-${phone.slice(-4)}`,
+            phone,
+            fullName: 'Amit Broker',
+            roles: ['USER', 'BROKER'],
+            brokerProfile: {
+              agencyName: 'Awadh Properties',
+              operatingCities: ['lucknow', 'balrampur'],
+              verificationStatus: 'VERIFIED',
+            },
+          }
+        : { id: `mock-user-${phone.slice(-4)}`, phone, roles }
     return HttpResponse.json(issue(phone))
   }),
 

@@ -87,7 +87,8 @@ Font: system stack (`Inter` optional later) — zero download cost; Devanagari f
 - **Phone:** header = logo + Login; bottom tab bar (56px + safe area): Home · Search · Saved · Post · Me. Hidden on property details (its contact bar takes the bottom).
 - Search tabs are filter presets: Buy = SALE, Rent = RENT, Commercial = Shop/Office/Warehouse/Showroom, Plot = SALE + Plot/Agricultural land.
 - Not-yet-built targets show a "coming soon" page. Saved shows a coral count badge when logged in (screens/shortlist.md).
-- **CRM area `/crm/*`** (BROKER users): desktop header gets a `CRM` link + left rail; on phone the bottom bar becomes Today · Leads · (+) Add · Visits · Me. See `screens/crm.md`.
+- **CRM area `/crm/*`** (BROKER users): header gets a `CRM` link + left rail (desktop); on phone the bottom bar becomes Today · Leads · (+) Add · Visits · Me (lead detail: sticky Call · WhatsApp · More instead). See `screens/crm.md`.
+- **Notification bell** (signed-in users): header icon button with coral unread badge (`aria-label` "Notifications, n unread"); dropdown (latest 10, Mark all read, See all → `/notifications`), Esc / outside click closes.
 
 ## 5. Global error copy (Problem `code` → message)
 | Code / status | Message |

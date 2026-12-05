@@ -2,6 +2,7 @@ package com.propertyhub.listing.application;
 
 import com.propertyhub.listing.api.EnquiryTarget;
 import com.propertyhub.listing.api.ListingLookupApi;
+import com.propertyhub.listing.api.ListingRef;
 import com.propertyhub.listing.api.ListingSummaryViews.PropertySummaryView;
 import com.propertyhub.listing.domain.Property;
 import com.propertyhub.listing.domain.PropertyRepository;
@@ -55,5 +56,29 @@ public class ListingLookupService implements ListingLookupApi {
   @Transactional(propagation = Propagation.MANDATORY)
   public void recordEnquiry(long propertyId) {
     properties.incrementEnquiryCount(propertyId);
+  }
+
+  @Override
+  public Map<String, ListingRef> findRefsByPublicIds(Collection<String> publicIds) {
+    if (publicIds.isEmpty()) {
+      return Map.of();
+    }
+    Map<String, ListingRef> refs = new HashMap<>();
+    for (Property p : properties.findByPublicIdInAndDeletedAtIsNull(publicIds)) {
+      refs.put(
+          p.getPublicId(),
+          new ListingRef(
+              p.getId(),
+              p.getPublicId(),
+              p.getPostedByUserId(),
+              p.getStatus() == PropertyStatus.ACTIVE));
+    }
+    return refs;
+  }
+
+  @Override
+  public long countActiveByPoster(long posterUserId) {
+    return properties.countByPostedByUserIdAndStatusInAndDeletedAtIsNull(
+        posterUserId, List.of(PropertyStatus.ACTIVE));
   }
 }

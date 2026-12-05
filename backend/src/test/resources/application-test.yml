@@ -15,3 +15,7 @@ app:
     dispatcher:
       # Tests run the dispatcher explicitly.
       cron: "-"
+  crm:
+    daily-summary:
+      # Tests run the summary job explicitly.
+      cron: "-"

@@ -6,12 +6,21 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string | undefined
   readonly problem: Problem | undefined
+  /** Seconds from the `Retry-After` header (429), when present. */
+  readonly retryAfter: number | undefined
 
-  constructor(status: number, problem?: Problem) {
+  constructor(status: number, problem?: Problem, retryAfter?: number) {
     super(problem?.title ?? `HTTP ${status}`)
     this.status = status
     this.code = problem?.code
     this.problem = problem
+    this.retryAfter = retryAfter
+  }
+
+  /** A Problem extension member (e.g. `leadId`, `verificationStatus`) when it is a string. */
+  member(name: string): string | undefined {
+    const value = (this.problem as Record<string, unknown> | undefined)?.[name]
+    return typeof value === 'string' ? value : undefined
   }
 }
 
@@ -80,7 +89,8 @@ export async function http<T>(path: string, options: HttpOptions = {}): Promise<
     } catch {
       problem = undefined
     }
-    throw new ApiError(response.status, problem)
+    const retryAfter = Number(response.headers.get('Retry-After'))
+    throw new ApiError(response.status, problem, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined)
   }
   // 204, or 200 "Applied (empty body)" (e.g. moderation decisions).
   const text = response.status === 204 ? '' : await response.text()

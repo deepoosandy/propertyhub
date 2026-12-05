@@ -202,18 +202,21 @@ export function PropertyDetailsPage() {
         open={enquireOpen}
         onClose={() => setEnquireOpen(false)}
         publicId={publicId}
-        posterName={p.poster?.name}
+        posterName={p.poster?.name?.trim() || undefined}
       />
     </div>
   )
 }
 
 function Poster({ poster }: { poster: NonNullable<PropertyDetail['poster']> }) {
+  // The API omits `name` when the poster has not set one (null is dropped from JSON): show the role alone.
+  const role = poster.type === 'BROKER' ? 'Broker' : 'Owner'
+  const name = poster.name?.trim()
   return (
     <div className="flex flex-col gap-1">
       <p className="text-meta text-ink-500">Posted by</p>
       <p className="text-body font-semibold text-ink-900">
-        {poster.name} · {poster.type === 'BROKER' ? 'Broker' : 'Owner'}
+        {name ? `${name} · ${role}` : role}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         {poster.brokerVerified && <Badge tone="verified">✔ Verified</Badge>}

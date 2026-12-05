@@ -1,6 +1,7 @@
 package com.propertyhub.crm.domain;
 
 import java.time.Instant;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -21,4 +22,11 @@ public interface EnquiryRepository extends JpaRepository<Enquiry, Long> {
 
   /** Buyer history (ix_enquiries_buyer_created). */
   Page<Enquiry> findByBuyerUserId(Long buyerUserId, Pageable pageable);
+
+  /** Enquiries joined to a lead, newest first. */
+  List<Enquiry> findByLeadIdOrderByCreatedAtDescIdDesc(Long leadId, Pageable limit);
+
+  /** Listings this lead enquired about (index of fk_enquiries_lead). */
+  @Query("select distinct e.propertyId from Enquiry e where e.leadId = :leadId")
+  List<Long> findPropertyIdsByLeadId(Long leadId);
 }
