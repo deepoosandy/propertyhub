@@ -21,7 +21,7 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 
 **Overall:** of the core workflow (**Listing → Moderation → Search → Enquiry → Broker CRM → Follow-up → Site Visit**), **Listing, Moderation and Search** run end to end on the real backend and web app; **Enquiry and Broker CRM** are in progress (T-011). API coverage: **31 of 55** contract operations implemented in the backend.
 
-**Git:** PRs #7, #8 and #9 (CRM rules and designs, docs only) merged to `main`. `feature/search-shortlist` (T-009, T-010, T-020) is up to date with `main` (merge `73a9660`, doc conflicts resolved) and ready to merge. CRM code (T-011, T-013) continues on local `feature/broker-crm`; it will be pushed again after review.
+**Git:** PRs #7, #8 and #9 (CRM rules and designs) merged to `main`. `feature/search-shortlist` (T-009, T-010, T-020) is up to date with `main` (`73a9660`) and ready to merge. `feature/broker-crm` pushed again with T-011 (`5367f0b`); T-013 notifications is in a worktree, to be merged after its fix round.
 
 Percentages are estimates by scope, not effort.
 
@@ -142,7 +142,7 @@ Known issues
 Decided (2026-12-05, REQ-003): every VERIFIED broker gets the full CRM free during launch (one entitlement check, plans can restrict later); owners get an enquiry inbox; brokers can add leads manually (MANUAL, REFERRAL, WALK_IN); one live lead per contact phone per broker.
 
 In progress
-- T-011 (done 2026-12-05 after 2 fix rounds: lead city, own-listing check only after OTP, no 24 h answer before OTP, PHONE_NOT_VERIFIED; 673 tests green incl. 18 QA tests; uncommitted; migration `V202612051000__crm_init`; new codes ENQUIRY_TOO_SOON, OWN_LISTING_ENQUIRY, OTP_REQUIRED, RATE_LIMITED; rate limits 30/h per IP, 10/h per phone): all `crm` tables, enquiries (logged in or OTP), lead upsert per (poster, buyer phone), same phone + property max once per 24 h, `/me/enquiries/received|sent`, `EnquiryCreated` event.
+- T-011 (done 2026-12-05 after 2 fix rounds: lead city, own-listing check only after OTP, no 24 h answer before OTP, PHONE_NOT_VERIFIED; 673 tests green incl. 18 QA tests; pushed `5367f0b`; migration `V202612051000__crm_init`; new codes ENQUIRY_TOO_SOON, OWN_LISTING_ENQUIRY, OTP_REQUIRED, RATE_LIMITED; rate limits 30/h per IP, 10/h per phone): all `crm` tables, enquiries (logged in or OTP), lead upsert per (poster, buyer phone), same phone + property max once per 24 h, `/me/enquiries/received|sent`, `EnquiryCreated` event.
 - T-013 notifications (built, commit `63b80fc` in a worktree, 532 tests green on its base; review approved with follow-ups, fix round running; REQ-004: SMS via MSG91 + in-app; follow-up reminder at due time + 08:00 IST daily summary).
 - T-014 design (done 2026-12-05): `docs/design/flows/crm.md`, `screens/crm.md` (dashboard, leads list/board, lead detail, manual lead, follow-ups, site visits, unverified-broker gate), `screens/enquiry-inbox.md`; contract gaps go to T-012. Stage, visit, lost-reason and archive rules decided (REQ-003 rules 4–8).
 
