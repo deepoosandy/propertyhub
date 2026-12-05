@@ -21,7 +21,7 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 
 **Overall:** of the core workflow (**Listing → Moderation → Search → Enquiry → Broker CRM → Follow-up → Site Visit**), **Listing, Moderation and Search** run end to end on the real backend and web app; **Enquiry and Broker CRM** are in progress (T-011). API coverage: **31 of 55** contract operations implemented in the backend.
 
-**Git:** PRs #7–#12 merged to `main` (#10 search and shortlist; #11 enquiries → leads T-011; #12 notifications T-013). `feature/broker-crm` is level with `main`; T-012a in progress, uncommitted.
+**Git:** PRs #7–#13 merged to `main` (#10 search and shortlist; #11 enquiries → leads; #12 notifications; #13 status docs). `feature/broker-crm` level with `main` plus the automatic-status rule (T-022); T-012a in QA/review, uncommitted.
 
 Percentages are estimates by scope, not effort.
 

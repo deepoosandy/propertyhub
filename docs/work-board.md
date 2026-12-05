@@ -9,7 +9,7 @@ Verdicts: QA = PASS / FAIL / NOT VERIFIED / not run · Review = APPROVE / CHANGE
 
 Plan agreed 2026-12-04: finish milestone 4 (property APIs), then milestone 6 (Broker CRM). Moderation approve/reject and broker verification are pulled forward from milestone 7 because REQ-002 makes listings and brokers unusable without them.
 
-**Now (2026-12-05):** `main` has search/shortlist (PR #10), enquiries → leads T-011 (PR #11) and notifications T-013 (PR #12). `feature/broker-crm` level with `main`. T-012a (enquiry alerts) IN REVIEW, then T-012 pipeline, then T-014 web. Rules: REQ-003 (CRM), REQ-004 (notifications).
+**Now (2026-12-05):** `main` has search/shortlist (PR #10), enquiries → leads T-011 (PR #11) and notifications T-013 (PR #12); PR #13 docs. `feature/broker-crm` level with `main`. T-012a (enquiry alerts) IN REVIEW, then T-012 pipeline, then T-014 web. Rules: REQ-003 (CRM), REQ-004 (notifications).
 
 | ID | Task | Milestone | Agent | State | Started | Notes |
 |---|---|---|---|---|---|---|
