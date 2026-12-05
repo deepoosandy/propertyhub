@@ -72,7 +72,7 @@ class EnquiryServiceTest {
   private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
   private final PlatformTransactionManager txManager = mock(PlatformTransactionManager.class);
   private final CrmProperties properties =
-      new CrmProperties(
+      CrmTestProperties.of(
           Duration.ofHours(24),
           new CrmProperties.RateLimits(
               new RateLimitRule(3, Duration.ofHours(1)),

@@ -6,6 +6,10 @@ spring:
     url: ${DB_URL}
     username: ${DB_USER}
     password: ${DB_PASSWORD}
+    hikari:
+      # Row-lock waits (e.g. two writes on one CRM lead) give up after this many seconds and answer
+      # 409 CONCURRENT_UPDATE instead of hanging for MySQL's 50 s default.
+      connection-init-sql: SET SESSION innodb_lock_wait_timeout = ${DB_LOCK_WAIT_TIMEOUT_SECONDS:5}
   jpa:
     open-in-view: false
     hibernate:
@@ -127,6 +131,15 @@ app:
     rate-limit:
       enquiry-per-ip: { limit: 30, window: 1h }
       enquiry-per-phone: { limit: 10, window: 1h }
+    # CRM "today", dashboard week (Mon-Sun) and the morning summary use this zone.
+    time-zone: ${CRM_TIME_ZONE:Asia/Kolkata}
+    # REQ-003 r6: reasons a lead can be marked LOST (codes; clients show their own labels).
+    lost-reasons: [BUDGET_MISMATCH, BOUGHT_ELSEWHERE, NOT_INTERESTED, NOT_REACHABLE, LOCATION_MISMATCH, OTHER]
+    new-lead-window: 7d
+    max-visit-range: 62d
+    daily-summary:
+      # REQ-004 r3: 08:00 summary of today's follow-ups and visits (in time-zone). "-" disables it.
+      cron: ${CRM_DAILY_SUMMARY_CRON:0 0 8 * * *}
   notification:
     # DLT template variables are length limited: SMS payload values are cut to this (in-app keeps them whole).
     sms-variable-max-length: ${NOTIFICATION_SMS_VARIABLE_MAX_LENGTH:30}
@@ -155,7 +168,7 @@ app:
         msg91-template-id: ${MSG91_TEMPLATE_ENQUIRY_CONFIRMATION:}
       FOLLOW_UP_DUE:
         title: "Follow-up due"
-        body: "Follow up with {leadName}: {note}"
+        body: "Follow up with {leadName}. {note}"
         msg91-template-id: ${MSG91_TEMPLATE_FOLLOW_UP_DUE:}
       DAILY_SUMMARY:
         title: "Today's plan"

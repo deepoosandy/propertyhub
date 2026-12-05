@@ -1363,9 +1363,17 @@ export interface paths {
             parameters: {
                 query?: {
                     stage?: components["schemas"]["LeadStage"];
-                    /** @description Name or phone */
+                    source?: components["schemas"]["LeadSource"];
+                    /** @description City slug; unknown city gives an empty page */
+                    city?: string;
+                    /** @description Name (contains, case-insensitive) or phone digits (3+ digits; +91/91 prefix ignored) */
                     q?: string;
+                    /** @description By nextFollowUpAt: OVERDUE before now; TODAY from now to the end of today; UPCOMING after today */
                     followUpDue?: "OVERDUE" | "TODAY" | "UPCOMING";
+                    /** @description true lists only archived leads */
+                    archived?: boolean;
+                    /** @description NEXT_FOLLOW_UP: soonest first (overdue on top), leads without a follow-up last */
+                    sort?: "NEXT_FOLLOW_UP" | "LAST_ACTIVITY" | "CREATED";
                     page?: components["parameters"]["Page"];
                     size?: components["parameters"]["Size"];
                 };
@@ -1384,11 +1392,13 @@ export interface paths {
                         "application/json": components["schemas"]["LeadPage"];
                     };
                 };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
             };
         };
         put?: never;
-        /** Create a manual lead */
+        /** Create a manual lead (REQ-003 r2) */
         post: {
             parameters: {
                 query?: never;
@@ -1411,6 +1421,11 @@ export interface paths {
                         "application/json": components["schemas"]["Lead"];
                     };
                 };
+                /** @description VALIDATION_FAILED (also source ENQUIRY), INVALID_PHONE, CITY_NOT_FOUND, CITY_NOT_SERVED (not one of my operating cities), PROPERTY_NOT_ALLOWED (a listing that is neither ACTIVE, nor mine, nor one this lead enquired about or already has; unknown ids give the same answer) */
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description LEAD_DUPLICATE: I already have a live lead for this phone; Problem member `leadId` = that lead */
                 409: components["responses"]["Conflict"];
             };
         };
@@ -1429,7 +1444,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Lead with activities, follow-ups, visits */
+        /**
+         * Lead with enquiries (newest 50), latest 20 activities, follow-ups and visits
+         * @description Archived leads too (`archived` true).
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1450,6 +1468,9 @@ export interface paths {
                         "application/json": components["schemas"]["LeadDetail"];
                     };
                 };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
             };
         };
         put?: never;
@@ -1457,7 +1478,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update lead (stage, requirement, contact) */
+        /**
+         * Update a lead (stage, contact, city, requirement, notes, interested properties)
+         * @description Absent fields are unchanged. Any stage move is allowed, including reopening WON/LOST (REQ-003 r4); every change is logged as a STAGE_CHANGE activity. LOST needs `lostReason`.
+         */
         patch: {
             parameters: {
                 query?: never;
@@ -1482,11 +1506,18 @@ export interface paths {
                         "application/json": components["schemas"]["Lead"];
                     };
                 };
+                /** @description VALIDATION_FAILED, LOST_REASON_REQUIRED, INVALID_LOST_REASON, INVALID_UPDATE (lost fields without stage LOST), INVALID_PHONE, CITY_NOT_FOUND, CITY_NOT_SERVED, PROPERTY_NOT_ALLOWED (a listing that is neither ACTIVE, nor mine, nor one this lead enquired about or already has; unknown ids give the same answer) */
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                /** @description VERSION_CONFLICT (stale `version`), LEAD_DUPLICATE (phone, with `leadId`), LEAD_ARCHIVED */
+                409: components["responses"]["Conflict"];
             };
         };
         trace?: never;
     };
-    "/crm/leads/{publicId}/activities": {
+    "/crm/leads/{publicId}/archive": {
         parameters: {
             query?: never;
             header?: never;
@@ -1495,7 +1526,120 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Log a note/call/WhatsApp activity */
+        /**
+         * Archive a lead (REQ-003 r7; idempotent)
+         * @description The lead leaves all lists (see `archived=true`); open follow-ups and scheduled visits are cancelled; history is kept. A new enquiry or manual lead for the phone starts a new lead.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    publicId: components["parameters"]["PublicId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Archived */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crm/leads/{publicId}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore an archived lead (idempotent) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    publicId: components["parameters"]["PublicId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Restored */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                /** @description LEAD_DUPLICATE: a live lead for the phone exists now (`leadId`) */
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crm/leads/{publicId}/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicId: components["parameters"]["PublicId"];
+            };
+            cookie?: never;
+        };
+        /** The lead's timeline, newest first */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["Page"];
+                    size?: components["parameters"]["Size"];
+                };
+                header?: never;
+                path: {
+                    publicId: components["parameters"]["PublicId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Activities */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LeadActivityPage"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        /** Log a note, call, WhatsApp, SMS or email */
         post: {
             parameters: {
                 query?: never;
@@ -1507,11 +1651,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        type: "NOTE" | "CALL" | "WHATSAPP" | "SMS" | "EMAIL";
-                        body?: string;
-                    };
+                    "application/json": components["schemas"]["LeadActivityInput"];
                 };
             };
             responses: {
@@ -1524,6 +1664,13 @@ export interface paths {
                         "application/json": components["schemas"]["LeadActivity"];
                     };
                 };
+                /** @description VALIDATION_FAILED, ACTIVITY_BODY_REQUIRED (NOTE without body), ACTIVITY_TYPE_NOT_ALLOWED (system types) */
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                /** @description LEAD_ARCHIVED */
+                409: components["responses"]["Conflict"];
             };
         };
         delete?: never;
@@ -1541,7 +1688,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Schedule a follow-up */
+        /**
+         * Schedule a follow-up
+         * @description Adds an in-app FOLLOW_UP_DUE reminder at `dueAt` (REQ-004 r3) and updates the lead's nextFollowUpAt.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -1553,11 +1703,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": {
-                        /** Format: date-time */
-                        dueAt: string;
-                        note?: string;
-                    };
+                    "application/json": components["schemas"]["FollowUpInput"];
                 };
             };
             responses: {
@@ -1570,6 +1716,13 @@ export interface paths {
                         "application/json": components["schemas"]["FollowUp"];
                     };
                 };
+                /** @description VALIDATION_FAILED, TIME_IN_PAST */
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                /** @description LEAD_ARCHIVED */
+                409: components["responses"]["Conflict"];
             };
         };
         delete?: never;
@@ -1591,7 +1744,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Complete, reschedule or cancel a follow-up */
+        /**
+         * Complete, cancel, reschedule or re-note a PENDING follow-up
+         * @description One action per request: `status` DONE (`note` = outcome) or CANCELLED; or `dueAt` (reschedule, optional new `note`); or `note` alone. The reminder moves or is withdrawn with it.
+         */
         patch: {
             parameters: {
                 query?: never;
@@ -1603,13 +1759,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        status?: "DONE" | "CANCELLED";
-                        /** Format: date-time */
-                        dueAt?: string;
-                        note?: string;
-                    };
+                    "application/json": components["schemas"]["FollowUpUpdate"];
                 };
             };
             responses: {
@@ -1622,6 +1772,13 @@ export interface paths {
                         "application/json": components["schemas"]["FollowUp"];
                     };
                 };
+                /** @description VALIDATION_FAILED, INVALID_UPDATE, TIME_IN_PAST */
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                /** @description FOLLOW_UP_CLOSED, CONCURRENT_UPDATE */
+                409: components["responses"]["Conflict"];
             };
         };
         trace?: never;
@@ -1635,7 +1792,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Schedule a site visit */
+        /**
+         * Schedule a site visit
+         * @description Moves a NEW or CONTACTED lead to SITE_VISIT_SCHEDULED (REQ-003 r5, logged), never backwards.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -1647,13 +1807,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": {
-                        /** Format: date-time */
-                        scheduledAt: string;
-                        /** @description Optional listing publicId */
-                        propertyId?: string;
-                        note?: string;
-                    };
+                    "application/json": components["schemas"]["SiteVisitInput"];
                 };
             };
             responses: {
@@ -1666,6 +1820,13 @@ export interface paths {
                         "application/json": components["schemas"]["SiteVisit"];
                     };
                 };
+                /** @description VALIDATION_FAILED, TIME_IN_PAST, PROPERTY_NOT_ALLOWED (a listing that is neither ACTIVE, nor mine, nor one this lead enquired about or already has; unknown ids give the same answer) */
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                /** @description LEAD_ARCHIVED */
+                409: components["responses"]["Conflict"];
             };
         };
         delete?: never;
@@ -1681,11 +1842,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** My site visits in a date range (calendar) */
+        /** My site visits with from <= scheduledAt < to, earliest first (calendar) */
         get: {
             parameters: {
                 query: {
                     from: string;
+                    /** @description After from, at most 62 days later */
                     to: string;
                 };
                 header?: never;
@@ -1703,6 +1865,10 @@ export interface paths {
                         "application/json": components["schemas"]["SiteVisit"][];
                     };
                 };
+                /** @description VALIDATION_FAILED, INVALID_RANGE */
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
             };
         };
         put?: never;
@@ -1726,7 +1892,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update visit status/outcome */
+        /** Close (COMPLETED, CANCELLED, NO_SHOW) or reschedule a SCHEDULED visit */
         patch: {
             parameters: {
                 query?: never;
@@ -1738,13 +1904,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        status?: "COMPLETED" | "CANCELLED" | "NO_SHOW";
-                        /** Format: date-time */
-                        scheduledAt?: string;
-                        outcomeNote?: string;
-                    };
+                    "application/json": components["schemas"]["SiteVisitUpdate"];
                 };
             };
             responses: {
@@ -1757,6 +1917,13 @@ export interface paths {
                         "application/json": components["schemas"]["SiteVisit"];
                     };
                 };
+                /** @description VALIDATION_FAILED, INVALID_UPDATE (status and scheduledAt together, rating without COMPLETED), TIME_IN_PAST */
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                /** @description SITE_VISIT_CLOSED, CONCURRENT_UPDATE */
+                409: components["responses"]["Conflict"];
             };
         };
         trace?: never;
@@ -1784,15 +1951,11 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            newLeads?: number;
-                            followUpsDueToday?: number;
-                            overdueFollowUps?: number;
-                            visitsToday?: number;
-                            activeListings?: number;
-                        };
+                        "application/json": components["schemas"]["CrmDashboard"];
                     };
                 };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
             };
         };
         put?: never;
@@ -2750,6 +2913,8 @@ export interface components {
             channel?: string;
             /** Format: date-time */
             createdAt?: string;
+            /** @description The poster's lead for this enquiry; only in /me/enquiries/received and lead details */
+            leadId?: string;
         };
         EnquiryPage: components["schemas"]["PageMeta"] & {
             items?: components["schemas"]["Enquiry"][];
@@ -2783,89 +2948,250 @@ export interface components {
             /** Format: int64 */
             count: number;
         };
+        /** @enum {string} */
+        LeadSource: "ENQUIRY" | "MANUAL" | "REFERRAL" | "WALK_IN";
         LeadRequirement: {
             transactionType?: components["schemas"]["TransactionType"];
             propertyTypes?: components["schemas"]["PropertyType"][];
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Rupees
+             */
             budgetMin?: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Rupees
+             */
             budgetMax?: number;
             localities?: string[];
             bedrooms?: number[];
         };
         LeadInput: {
+            /** @description Not blank; trimmed */
             contactName: string;
+            /** @description Indian mobile; normalised to E.164 */
             contactPhone: string;
             /** Format: email */
             contactEmail?: string;
             /**
+             * @description ENQUIRY is set only by enquiries → 400 VALIDATION_FAILED
              * @default MANUAL
              * @enum {string}
              */
             source: "MANUAL" | "REFERRAL" | "WALK_IN";
+            /** @description City slug; one of my operating cities (REQ-003 r8) */
+            city: string;
             requirement?: components["schemas"]["LeadRequirement"];
+            notes?: string;
+            /** @description Listing ids */
+            interestedPropertyIds?: string[];
         };
         LeadUpdate: {
+            /** @description The lead's current version (optimistic lock) */
+            version: number;
             stage?: components["schemas"]["LeadStage"];
+            /** @description Required with stage LOST, not allowed otherwise. Codes (app.crm.lost-reasons): BUDGET_MISMATCH, BOUGHT_ELSEWHERE, NOT_INTERESTED, NOT_REACHABLE, LOCATION_MISMATCH, OTHER (clients show their own labels) */
             lostReason?: string;
+            /** @description Optional */
+            lostNote?: string;
+            /** @description Not blank; trimmed */
             contactName?: string;
-            /** Format: email */
+            /** @description Normalised to E.164; one live lead per phone */
+            contactPhone?: string;
+            /** @description Empty string clears it */
             contactEmail?: string;
+            /** @description City slug */
+            city?: string;
+            /** @description Replaces the whole requirement */
             requirement?: components["schemas"]["LeadRequirement"];
-            version?: number;
+            /** @description Empty string clears them */
+            notes?: string;
+            /** @description Replaces the list (listing ids) */
+            interestedPropertyIds?: string[];
         };
         Lead: {
-            id?: string;
+            id: string;
             contactName?: string;
-            contactPhone?: string;
+            /** @description E.164 */
+            contactPhone: string;
             contactEmail?: string;
-            source?: string;
-            stage?: components["schemas"]["LeadStage"];
+            source: components["schemas"]["LeadSource"];
+            stage: components["schemas"]["LeadStage"];
+            /** @description Lost reason code while stage is LOST */
+            lostReason?: string;
+            lostNote?: string;
+            notes?: string;
+            city?: components["schemas"]["City"];
             requirement?: components["schemas"]["LeadRequirement"];
-            /** Format: date-time */
+            /** @description Enquired or added listings (deleted ones left out) */
+            interestedProperties?: components["schemas"]["PropertySummary"][];
+            /**
+             * Format: date-time
+             * @description Earliest PENDING follow-up
+             */
             nextFollowUpAt?: string;
             /** Format: date-time */
             lastActivityAt?: string;
             /** Format: date-time */
-            createdAt?: string;
-            version?: number;
+            createdAt: string;
+            archived: boolean;
+            version: number;
         };
         LeadPage: components["schemas"]["PageMeta"] & {
             items?: components["schemas"]["Lead"][];
         };
         LeadDetail: components["schemas"]["Lead"] & {
+            /** @description Newest 50 */
             enquiries?: components["schemas"]["Enquiry"][];
+            /** @description Newest 20; older ones via GET …/activities */
             activities?: components["schemas"]["LeadActivity"][];
+            /** @description Latest due first, at most 50 */
             followUps?: components["schemas"]["FollowUp"][];
+            /** @description Latest first, at most 50 */
             siteVisits?: components["schemas"]["SiteVisit"][];
         };
-        LeadActivity: {
-            id?: string;
+        LeadActivityInput: {
             /** @enum {string} */
-            type?: "NOTE" | "CALL" | "WHATSAPP" | "SMS" | "EMAIL" | "STAGE_CHANGE" | "VISIT";
+            type: "NOTE" | "CALL" | "WHATSAPP" | "SMS" | "EMAIL";
+            /** @description Required for NOTE */
             body?: string;
+        };
+        LeadActivity: {
+            id: string;
+            /**
+             * @description STAGE_CHANGE, VISIT and FOLLOW_UP are written by the system; an enquiry is a NOTE with `enquiryId`
+             * @enum {string}
+             */
+            type: "NOTE" | "CALL" | "WHATSAPP" | "SMS" | "EMAIL" | "STAGE_CHANGE" | "VISIT" | "FOLLOW_UP";
+            body?: string;
+            /** Format: date-time */
+            createdAt: string;
+            fromStage?: components["schemas"]["LeadStage"];
+            toStage?: components["schemas"]["LeadStage"];
+            lostReason?: string;
+            enquiryId?: string;
+            followUpId?: string;
+            siteVisitId?: string;
+        };
+        LeadActivityPage: components["schemas"]["PageMeta"] & {
+            items?: components["schemas"]["LeadActivity"][];
+        };
+        FollowUpInput: {
+            /**
+             * Format: date-time
+             * @description In the future
+             */
+            dueAt: string;
+            note?: string;
+        };
+        FollowUpUpdate: {
+            /** @enum {string} */
+            status?: "DONE" | "CANCELLED";
+            /** Format: date-time */
+            dueAt?: string;
+            /** @description With DONE: outcome; with dueAt or alone: the new note */
+            note?: string;
+        };
+        FollowUp: {
+            id: string;
+            leadId: string;
+            leadName?: string;
+            /** Format: date-time */
+            dueAt: string;
+            note?: string;
+            outcomeNote?: string;
+            /**
+             * @description MISSED is reserved (not set yet)
+             * @enum {string}
+             */
+            status: "PENDING" | "DONE" | "MISSED" | "CANCELLED";
+            /** Format: date-time */
+            completedAt?: string;
             /** Format: date-time */
             createdAt?: string;
         };
-        FollowUp: {
-            id?: string;
-            leadId?: string;
-            /** Format: date-time */
-            dueAt?: string;
+        SiteVisitInput: {
+            /**
+             * Format: date-time
+             * @description In the future
+             */
+            scheduledAt: string;
+            /** @description Optional listing id (an interested property of the lead or my ACTIVE listing); absent = off-platform */
+            propertyId?: string;
             note?: string;
+        };
+        SiteVisitUpdate: {
             /** @enum {string} */
-            status?: "PENDING" | "DONE" | "MISSED" | "CANCELLED";
+            status?: "COMPLETED" | "CANCELLED" | "NO_SHOW";
+            /**
+             * Format: date-time
+             * @description Reschedule (without status)
+             */
+            scheduledAt?: string;
+            outcomeNote?: string;
+            /** @description Only with COMPLETED */
+            feedbackRating?: number;
         };
         SiteVisit: {
-            id?: string;
-            leadId?: string;
+            id: string;
+            leadId: string;
             leadName?: string;
+            leadPhone?: string;
+            /** @description Absent for an off-platform or deleted listing */
             property?: components["schemas"]["PropertySummary"];
             /** Format: date-time */
-            scheduledAt?: string;
+            scheduledAt: string;
             /** @enum {string} */
-            status?: "SCHEDULED" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+            status: "SCHEDULED" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+            note?: string;
             outcomeNote?: string;
+            feedbackRating?: number;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        CrmDashboard: {
+            /**
+             * Format: int64
+             * @description Live leads created in the last 7 days
+             */
+            newLeads: number;
+            /**
+             * Format: int64
+             * @description Live leads with nextFollowUpAt from now to the end of today (= followUpDue=TODAY)
+             */
+            followUpsDueToday: number;
+            /**
+             * Format: int64
+             * @description Live leads with nextFollowUpAt before now (= followUpDue=OVERDUE)
+             */
+            overdueFollowUps: number;
+            /**
+             * Format: int64
+             * @description Not cancelled
+             */
+            visitsToday: number;
+            /**
+             * Format: int64
+             * @description Not cancelled, Monday to Sunday
+             */
+            visitsThisWeek: number;
+            /** Format: int64 */
+            activeListings: number;
+            /** @description Live leads per stage (every stage present) */
+            stageCounts: {
+                /** Format: int64 */
+                NEW: number;
+                /** Format: int64 */
+                CONTACTED: number;
+                /** Format: int64 */
+                SITE_VISIT_SCHEDULED: number;
+                /** Format: int64 */
+                NEGOTIATION: number;
+                /** Format: int64 */
+                WON: number;
+                /** Format: int64 */
+                LOST: number;
+            };
         };
         Plan: {
             code?: string;
@@ -2960,7 +3286,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Conflict (duplicate or stale version) */
+        /** @description Conflict (duplicate or stale version). Any write may also answer CONCURRENT_UPDATE with `retryable: true` when a row lock could not be taken (lock wait timeout, deadlock): nothing was written, send the same request again. */
         Conflict: {
             headers: {
                 [name: string]: unknown;

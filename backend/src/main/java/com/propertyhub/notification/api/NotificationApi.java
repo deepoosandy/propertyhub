@@ -17,4 +17,11 @@ public interface NotificationApi {
    *     come later), IN_APP without user or SMS without recipient
    */
   String enqueue(NotificationRequest request);
+
+  /**
+   * Withdraws the notifications for {@code target} that nobody has seen yet: IN_APP items not yet
+   * visible (scheduled in the future) and undelivered (PENDING) rows. Items already shown stay.
+   * Same transaction rules as {@link #enqueue}. Returns the number of rows removed.
+   */
+  int cancelUpcoming(NotificationTarget target);
 }

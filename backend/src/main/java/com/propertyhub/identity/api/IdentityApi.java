@@ -1,6 +1,7 @@
 package com.propertyhub.identity.api;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 /** Public facade of the identity module for other modules. */
@@ -40,4 +41,10 @@ public interface IdentityApi {
    * {@code OTP_EXPIRED}, 400 {@code OTP_ATTEMPTS_EXCEEDED}, 429 {@code RATE_LIMITED}.
    */
   String verifyEnquiryOtp(String challengeId, String code, String phone, String ip);
+
+  /**
+   * Internal ids of the cities a broker operates in (broker profile); empty when the user has no
+   * broker profile.
+   */
+  List<Long> findBrokerOperatingCityIds(Long userId);
 }

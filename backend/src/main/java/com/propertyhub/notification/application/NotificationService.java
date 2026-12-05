@@ -4,6 +4,7 @@ import com.propertyhub.identity.api.IdentityApi;
 import com.propertyhub.notification.api.NotificationApi;
 import com.propertyhub.notification.api.NotificationChannel;
 import com.propertyhub.notification.api.NotificationRequest;
+import com.propertyhub.notification.api.NotificationTarget;
 import com.propertyhub.notification.application.NotificationTemplateCatalog.Rendered;
 import com.propertyhub.notification.domain.Notification;
 import com.propertyhub.notification.domain.NotificationErrors;
@@ -107,6 +108,20 @@ public class NotificationService implements NotificationApi {
         notification.getTemplateCode(),
         notification.getStatus());
     return notification.getPublicId();
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int cancelUpcoming(NotificationTarget target) {
+    int removed = notifications.deleteUpcoming(target.type(), target.publicId(), clock.instant());
+    if (removed > 0) {
+      log.info(
+          "event=notification_cancelled targetType={} target={} count={}",
+          target.type(),
+          target.publicId(),
+          removed);
+    }
+    return removed;
   }
 
   @Transactional(readOnly = true)

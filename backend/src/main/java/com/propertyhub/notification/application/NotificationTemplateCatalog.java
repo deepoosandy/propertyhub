@@ -33,7 +33,9 @@ public class NotificationTemplateCatalog {
     if (template == null) {
       return new Rendered(code, "");
     }
-    return new Rendered(fill(template.title(), payload), fill(template.body(), payload));
+    return new Rendered(
+        fill(template.title(), payload).stripTrailing(),
+        fill(template.body(), payload).stripTrailing());
   }
 
   static String fill(String pattern, Map<String, String> payload) {

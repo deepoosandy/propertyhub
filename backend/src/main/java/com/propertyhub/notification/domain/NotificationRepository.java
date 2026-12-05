@@ -1,5 +1,6 @@
 package com.propertyhub.notification.domain;
 
+import com.propertyhub.notification.api.NotificationTarget;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -79,4 +80,20 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
       "update Notification n set n.readAt = :now, n.updatedAt = :now, n.version = n.version + 1"
           + " where n.id in :ids and n.readAt is null")
   int markRead(@Param("ids") List<Long> ids, @Param("now") Instant now);
+
+  /**
+   * Not yet seen rows of a link target (ix_notifications_target). Does not clear the persistence
+   * context: callers keep working with their loaded entities (notification rows are never loaded in
+   * the same unit of work).
+   */
+  @Modifying(flushAutomatically = true)
+  @Query(
+      "delete from Notification n where n.targetType = :type and n.targetPublicId = :publicId"
+          + " and (n.status = com.propertyhub.notification.domain.NotificationStatus.PENDING"
+          + " or (n.channel = com.propertyhub.notification.api.NotificationChannel.IN_APP"
+          + " and n.scheduledAt > :now))")
+  int deleteUpcoming(
+      @Param("type") NotificationTarget.Type type,
+      @Param("publicId") String publicId,
+      @Param("now") Instant now);
 }

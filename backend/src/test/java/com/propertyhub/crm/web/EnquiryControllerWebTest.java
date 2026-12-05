@@ -67,7 +67,8 @@ class EnquiryControllerWebTest {
         phone,
         "Hi",
         "FORM",
-        Instant.parse("2026-12-05T10:00:00Z"));
+        Instant.parse("2026-12-05T10:00:00Z"),
+        phone == null ? null : "01JLEAD0000000000000000000");
   }
 
   @Test
@@ -159,13 +160,15 @@ class EnquiryControllerWebTest {
     mvc.perform(get(RECEIVED).param("page", "1").param("size", "5").with(user()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items[0].buyerPhone").value("+919876541234"))
+        .andExpect(jsonPath("$.items[0].leadId").value("01JLEAD0000000000000000000"))
         .andExpect(jsonPath("$.totalItems").value(6))
         .andExpect(jsonPath("$.totalPages").value(2));
     when(enquiries.sent("01USER", 0, 20))
         .thenReturn(new PageResponse<>(List.of(view(null)), 0, 20, 1, 1));
     mvc.perform(get(SENT).with(user()))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.items[0].buyerPhone").doesNotExist());
+        .andExpect(jsonPath("$.items[0].buyerPhone").doesNotExist())
+        .andExpect(jsonPath("$.items[0].leadId").doesNotExist());
   }
 
   @ParameterizedTest

@@ -9,6 +9,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -54,8 +55,20 @@ public class Lead extends BaseEntity {
   @Column(name = "stage", nullable = false, length = 32)
   private LeadStage stage;
 
+  /** Code from {@code app.crm.lost-reasons} while the stage is LOST, else null. */
   @Column(name = "lost_reason")
   private String lostReason;
+
+  @Column(name = "lost_note", length = 500)
+  private String lostNote;
+
+  @Column(name = "notes", length = 2000)
+  private String notes;
+
+  /** Contract {@code LeadRequirement} as JSON (keys as in the contract). */
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "requirement")
+  private Map<String, Object> requirement;
 
   /** Internal listing ids, in the order of first interest. */
   @JdbcTypeCode(SqlTypes.JSON)
@@ -113,6 +126,96 @@ public class Lead extends BaseEntity {
     lastActivityAt = now;
   }
 
+  /** Lead added by hand (REQ-003 r2): stage NEW. */
+  public static Lead manual(
+      Long ownerUserId,
+      Long cityId,
+      String name,
+      String phone,
+      String email,
+      LeadSource source,
+      Instant now) {
+    if (source == LeadSource.ENQUIRY) {
+      throw new IllegalArgumentException("Manual leads cannot have source ENQUIRY");
+    }
+    Lead lead = fromEnquiry(ownerUserId, cityId, name, phone, email, now);
+    lead.source = source;
+    return lead;
+  }
+
+  public boolean isArchived() {
+    return deletedAt != null;
+  }
+
+  /**
+   * Moves to {@code to} (any move, REQ-003 r4). LOST takes the reason (and optional note); leaving
+   * LOST clears them. Returns the previous stage.
+   */
+  public LeadStage changeStage(LeadStage to, String lostReason, String lostNote, Instant now) {
+    LeadStage from = stage;
+    if (to == LeadStage.LOST) {
+      if (lostReason == null) {
+        throw new IllegalArgumentException("LOST needs a reason");
+      }
+      this.lostReason = lostReason;
+      this.lostNote = lostNote;
+    } else {
+      this.lostReason = null;
+      this.lostNote = null;
+    }
+    stage = to;
+    lastActivityAt = now;
+    return from;
+  }
+
+  /** REQ-003 r5: a scheduled visit moves NEW/CONTACTED forward, never backwards. */
+  public boolean advanceForSiteVisit(Instant now) {
+    if (stage == LeadStage.NEW || stage == LeadStage.CONTACTED) {
+      changeStage(LeadStage.SITE_VISIT_SCHEDULED, null, null, now);
+      return true;
+    }
+    return false;
+  }
+
+  public void updateContact(String name, String email) {
+    if (name != null) {
+      contactName = name;
+    }
+    if (email != null) {
+      contactEmail = email.isBlank() ? null : email;
+    }
+  }
+
+  public void changePhone(String phone) {
+    contactPhone = phone;
+  }
+
+  public void moveToCity(Long cityId) {
+    this.cityId = cityId;
+  }
+
+  public void setNotes(String notes) {
+    this.notes = notes == null || notes.isBlank() ? null : notes;
+  }
+
+  public void setRequirement(Map<String, Object> requirement) {
+    this.requirement = requirement == null || requirement.isEmpty() ? null : requirement;
+  }
+
+  public void setInterestedPropertyIds(List<Long> ids) {
+    this.interestedPropertyIds = new ArrayList<>(ids);
+  }
+
+  /** Soft delete (REQ-003 r7): leaves every list; a new lead for the phone may be created. */
+  public void archive(Instant now) {
+    deletedAt = now;
+    nextFollowUpAt = null;
+  }
+
+  public void unarchive() {
+    deletedAt = null;
+  }
+
   private static boolean isBlank(String s) {
     return s == null || s.isBlank();
   }
@@ -151,6 +254,26 @@ public class Lead extends BaseEntity {
 
   public Instant getLastActivityAt() {
     return lastActivityAt;
+  }
+
+  public String getLostReason() {
+    return lostReason;
+  }
+
+  public String getLostNote() {
+    return lostNote;
+  }
+
+  public String getNotes() {
+    return notes;
+  }
+
+  public Map<String, Object> getRequirement() {
+    return requirement;
+  }
+
+  public Instant getNextFollowUpAt() {
+    return nextFollowUpAt;
   }
 
   public Instant getDeletedAt() {

@@ -23,4 +23,10 @@ public interface ListingLookupApi {
    * MANDATORY), so it rolls back with the enquiry.
    */
   void recordEnquiry(long propertyId);
+
+  /** The not-deleted listings with these public ids, by public id; unknown ids are absent. */
+  Map<String, ListingRef> findRefsByPublicIds(Collection<String> publicIds);
+
+  /** Number of the user's ACTIVE (not deleted) listings. */
+  long countActiveByPoster(long posterUserId);
 }

@@ -180,7 +180,7 @@ class NotificationIntegrationTest extends AbstractIntegrationTest {
     assertThat(page.get("items").get(0).get("id").asText()).isEqualTo(third);
     assertThat(page.get("items").get(0).get("title").asText()).isEqualTo("Follow-up due");
     assertThat(page.get("items").get(0).get("body").asText())
-        .isEqualTo("Follow up with Third: call");
+        .isEqualTo("Follow up with Third. call");
     assertThat(page.get("items").get(0).get("read").asBoolean()).isFalse();
     assertThat(page.get("items").get(0).has("target")).isFalse();
     assertThat(unread(a)).isEqualTo(3);
