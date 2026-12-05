@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import type { SiteVisit } from '@/shared/api/types'
 import { formatHeadline, formatPhone, formatTime } from '@/shared/lib/format'
@@ -27,6 +27,24 @@ export function VisitStatus({ status }: { status: SiteVisit['status'] }) {
 export function VisitRow({ visit, showLead = true, when }: { visit: SiteVisit; showLead?: boolean; when?: string }) {
   const [action, setAction] = useState<VisitAction | null>(null)
   const [more, setMore] = useState(false)
+  const menu = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!more) return
+    const onDown = (e: MouseEvent) => !menu.current?.contains(e.target as Node) && setMore(false)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMore(false)
+        trigger.current?.focus()
+      }
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [more])
   const p = visit.property
   const name = visit.leadName || (visit.leadPhone ? formatPhone(visit.leadPhone) : 'Lead')
   const act = (kind: Exclude<VisitAction['kind'], 'schedule'>) => {
@@ -57,14 +75,21 @@ export function VisitRow({ visit, showLead = true, when }: { visit: SiteVisit; s
         <div className="mt-1 flex flex-wrap gap-2">
           {visit.leadPhone && showLead && <ContactButtons leadId={visit.leadId} name={visit.leadName ?? ''} phone={visit.leadPhone} compact />}
           <Button variant="secondary" onClick={() => act('complete')} aria-label={`Mark visit with ${name} completed`}>Completed</Button>
-          <div className="relative">
-            <Button variant="ghost" aria-haspopup="true" aria-expanded={more} onClick={() => setMore((m) => !m)} aria-label={`More actions for visit with ${name}`}>
+          <div ref={menu} className="relative">
+            <button
+              ref={trigger}
+              type="button"
+              aria-haspopup="true"
+              aria-expanded={more}
+              onClick={() => setMore((m) => !m)}
+              aria-label={`More actions for visit with ${name}`}
+              className="inline-flex h-11 items-center rounded-md px-4 text-meta font-semibold text-primary-600 hover:bg-primary-50"
+            >
               ⋯
-            </Button>
+            </button>
             {more && (
               <div
                 className="absolute right-0 z-10 mt-1 flex w-44 flex-col rounded-md border border-line-200 bg-white py-1 shadow-sheet"
-                onKeyDown={(e) => e.key === 'Escape' && setMore(false)}
               >
                 <button type="button" autoFocus className="h-11 px-3 text-left text-meta hover:bg-primary-50" onClick={() => act('no-show')}>No-show</button>
                 <button type="button" className="h-11 px-3 text-left text-meta hover:bg-primary-50" onClick={() => act('reschedule')}>Reschedule</button>

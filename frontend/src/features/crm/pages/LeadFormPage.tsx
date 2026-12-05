@@ -8,13 +8,14 @@ import { useCities, useLocalities } from '@/features/locations'
 import { BEDROOM_OPTIONS, BUDGET_STEPS, PROPERTY_TYPES } from '@/features/search'
 import { ApiError } from '@/shared/api/http'
 import type { LeadDetail, LeadRequirement, PropertyType, TransactionType } from '@/shared/api/types'
-import { errorMessage, fieldErrors } from '@/shared/lib/errors'
+import { fieldErrors } from '@/shared/lib/errors'
 import { formatPrice, PROPERTY_TYPE_LABEL } from '@/shared/lib/format'
 import { useDocumentTitle } from '@/shared/lib/useDocumentTitle'
 import { Button, Chip, Input, PhoneInput, Select, Sheet, Skeleton, Textarea, useToast } from '@/shared/ui'
 import { useCreateLead, useLead, useUpdateLead } from '../api'
 import { CrmError } from '../components/CrmGate'
 import { CRM_ERRORS, CRM_FIELD_LABELS, MANUAL_SOURCES, SOURCE_LABEL } from '../labels'
+import { crmErrorText } from '../useMutationErrorText'
 
 // Mirrors contract limits only (LeadInput / LeadUpdate); the API validates the rest.
 const schema = z
@@ -137,7 +138,7 @@ function LeadForm({ lead }: { lead?: LeadDetail }) {
       if (fields.contactPhone) form.setError('phone', { message: fields.contactPhone })
       if (e instanceof ApiError && e.code === 'INVALID_PHONE') form.setError('phone', { message: CRM_ERRORS.INVALID_PHONE })
       else if (e instanceof ApiError && (e.code === 'CITY_NOT_SERVED' || e.code === 'CITY_NOT_FOUND')) form.setError('city', { message: CRM_ERRORS[e.code] })
-      else setError(errorMessage(e, CRM_ERRORS, CRM_FIELD_LABELS))
+      else setError(crmErrorText(e))
     }
   })
 

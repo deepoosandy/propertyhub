@@ -1,7 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
-/** "Now" fixed at mount (render stays pure); lists refetch often enough for overdue labels. */
+/** "Now", refreshed every minute (render stays pure; overdue labels catch up). */
 export function useNow(): number {
-  const [now] = useState(() => Date.now())
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000)
+    return () => clearInterval(t)
+  }, [])
   return now
 }

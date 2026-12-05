@@ -90,7 +90,7 @@ export const formatTime = (iso: string): string => timeFmt.format(new Date(iso))
 /** "2026-12-05": the calendar day in Asia/Kolkata (for grouping and comparisons). */
 export const istDayKey = (d: Date | string): string => dayKeyFmt.format(typeof d === 'string' ? new Date(d) : d)
 
-/** "Today, 5:00 PM" · "Tomorrow, 10:00 AM" · "Yesterday 5:00 PM" · "Fri, 4:30 PM" (this week) · "12 Dec, 4:30 PM". */
+/** "Today, 5:00 PM" · "Tomorrow, 10:00 AM" · "Yesterday, 5:00 PM" · "Fri, 4:30 PM" (next 6 days) · "12 Dec, 4:30 PM". */
 export function formatDayTime(iso: string, now: Date = new Date()): string {
   const date = new Date(iso)
   const dayMs = 86_400_000
@@ -99,7 +99,9 @@ export function formatDayTime(iso: string, now: Date = new Date()): string {
   if (key === istDayKey(now)) return `Today, ${time}`
   if (key === istDayKey(new Date(now.getTime() + dayMs))) return `Tomorrow, ${time}`
   if (key === istDayKey(new Date(now.getTime() - dayMs))) return `Yesterday, ${time}`
-  if (Math.abs(date.getTime() - now.getTime()) < 6 * dayMs) return `${weekdayFmt.format(date)}, ${time}`
+  // Weekday names only for the coming days; past dates always show the date.
+  const ahead = date.getTime() - now.getTime()
+  if (ahead > 0 && ahead < 6 * dayMs) return `${weekdayFmt.format(date)}, ${time}`
   return `${dayMonthFmt.format(date)}, ${time}`
 }
 

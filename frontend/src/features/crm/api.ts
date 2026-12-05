@@ -1,5 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, http } from '@/shared/api/http'
+import { useToast } from '@/shared/ui'
+import { CRM_ERRORS } from './labels'
 import type {
   CrmDashboard,
   FollowUp,
@@ -51,7 +53,7 @@ export function useLeadsPreview(filters: LeadFilters) {
 }
 
 /** Leads list with "Load more" (screens/crm.md: 20 per page, API ordering NEXT_FOLLOW_UP). */
-export function useLeads(filters: LeadFilters) {
+export function useLeads(filters: LeadFilters, enabled = true) {
   return useInfiniteQuery({
     queryKey: ['crm', 'leads', 'list', filters],
     queryFn: ({ signal, pageParam }) =>
@@ -59,6 +61,7 @@ export function useLeads(filters: LeadFilters) {
     initialPageParam: 0,
     getNextPageParam: (last) => (last.page + 1 < last.totalPages ? last.page + 1 : undefined),
     placeholderData: keepPreviousData,
+    enabled,
   })
 }
 
@@ -91,8 +94,8 @@ export function usePropertyPicker(source: 'mine' | 'search', city: string | unde
   })
 }
 
-const isConcurrent = (e: unknown) => e instanceof ApiError && e.code === 'CONCURRENT_UPDATE'
-/** 409 CONCURRENT_UPDATE is retryable: try once more, then let the caller show a toast. */
+export const isConcurrent = (e: unknown) => e instanceof ApiError && e.code === 'CONCURRENT_UPDATE'
+/** 409 CONCURRENT_UPDATE (lock failure, nothing written) is retryable: try once more. */
 async function retryConcurrent<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn()
@@ -102,10 +105,15 @@ async function retryConcurrent<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Every CRM write: one automatic retry on CONCURRENT_UPDATE, then a toast (sheets show other errors inline). */
 function useCrmMutation<V, R>(fn: (v: V) => Promise<R>) {
   const qc = useQueryClient()
+  const toast = useToast()
   return useMutation({
-    mutationFn: fn,
+    mutationFn: (v: V) => retryConcurrent(() => fn(v)),
+    onError: (e) => {
+      if (isConcurrent(e)) toast.show(CRM_ERRORS.CONCURRENT_UPDATE!, 'error')
+    },
     // Every change can move counts, stages and timelines: refetch the CRM queries.
     onSettled: () => qc.invalidateQueries({ queryKey: ['crm'] }),
   })
@@ -135,7 +143,7 @@ export const useCreateFollowUp = () =>
 
 export const useUpdateFollowUp = () =>
   useCrmMutation(({ id, ...body }: FollowUpUpdate & { id: string }) =>
-    retryConcurrent(() => http<FollowUp>(`/crm/follow-ups/${enc(id)}`, { method: 'PATCH', body })),
+    http<FollowUp>(`/crm/follow-ups/${enc(id)}`, { method: 'PATCH', body }),
   )
 
 export const useCreateVisit = () =>
@@ -145,7 +153,7 @@ export const useCreateVisit = () =>
 
 export const useUpdateVisit = () =>
   useCrmMutation(({ id, ...body }: SiteVisitUpdate & { id: string }) =>
-    retryConcurrent(() => http<SiteVisit>(`/crm/site-visits/${enc(id)}`, { method: 'PATCH', body })),
+    http<SiteVisit>(`/crm/site-visits/${enc(id)}`, { method: 'PATCH', body }),
   )
 
 /** Fire-and-forget CALL/WHATSAPP log before opening the dialer (never blocks the call). */

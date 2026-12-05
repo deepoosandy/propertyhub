@@ -91,7 +91,7 @@ export function DashboardPage() {
           <Tile label="Overdue" value={d?.overdueFollowUps} to="/crm/leads?due=OVERDUE" danger />
           <Tile label="Due today" value={d?.followUpsDueToday} to="/crm/leads?due=TODAY" />
           <Tile label="Visits today" value={d?.visitsToday} to="/crm/visits" />
-          <Tile label="New leads (7 days)" value={d?.newLeads} to="/crm/leads?stage=NEW" />
+          <Tile label="New leads (7 days)" value={d?.newLeads} to="/crm/leads?sort=CREATED" />
           <Tile label="Visits this week" value={d?.visitsThisWeek} to="/crm/visits" />
         </div>
       )}
@@ -128,7 +128,7 @@ export function DashboardPage() {
                 </div>
               )}
             </Section>
-            <LeadSection title="New leads" filters={{ stage: 'NEW', sort: 'CREATED' }} more="/crm/leads?stage=NEW" emptyText="No new leads." />
+            <LeadSection title="Not contacted yet" filters={{ stage: 'NEW', sort: 'CREATED' }} more="/crm/leads?stage=NEW&sort=CREATED" emptyText="Every lead has been contacted." />
           </div>
         </div>
       )}

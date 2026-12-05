@@ -41,6 +41,7 @@ function readFilters(sp: URLSearchParams): LeadFilters {
     followUpDue: pick<FollowUpDue>('due', ['OVERDUE', 'TODAY', 'UPCOMING']),
     city: sp.get('city') || undefined,
     q: sp.get('q') || undefined,
+    sort: pick<NonNullable<LeadFilters['sort']>>('sort', ['NEXT_FOLLOW_UP', 'LAST_ACTIVITY', 'CREATED']),
   }
 }
 
@@ -123,7 +124,8 @@ export function LeadsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text])
 
-  const list = useLeads(filters)
+  // Board mode loads one page per stage column instead.
+  const list = useLeads(filters, !board)
   const leads = list.data?.pages.flatMap((p) => p.items ?? []) ?? []
   const total = list.data?.pages[0]?.totalItems
   const filtered = !!(filters.stage || filters.source || filters.city || filters.q || filters.followUpDue)
@@ -199,7 +201,7 @@ export function LeadsPage() {
       ) : (
         <>
           <p className="text-meta text-ink-500">
-            {total} {total === 1 ? 'lead' : 'leads'} · Sorted by next follow-up
+            {total} {total === 1 ? 'lead' : 'leads'} · {filters.sort === 'CREATED' ? 'Newest first' : filters.sort === 'LAST_ACTIVITY' ? 'Latest activity first' : 'Sorted by next follow-up'}
           </p>
           <div className={cx('flex flex-col gap-2', list.isPlaceholderData && 'opacity-60')}>
             {leads.map((l) => (

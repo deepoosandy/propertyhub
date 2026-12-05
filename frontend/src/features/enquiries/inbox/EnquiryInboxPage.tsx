@@ -174,7 +174,7 @@ export function EnquiryInboxPage() {
         <>
           <p className="text-meta text-ink-500">{total} {total === 1 ? 'enquiry' : 'enquiries'}</p>
           <div className={box === 'sent' ? 'grid gap-4 md:grid-cols-2' : 'flex flex-col gap-3'}>
-            {items.map((e, i) => (box === 'sent' ? <SentCard key={e.id ?? i} e={e} /> : <ReceivedCard key={e.id ?? i} e={e} showLead={broker} />))}
+            {items.map((e, i) => (box === 'sent' ? <SentCard key={e.id ?? i} e={e} /> : <ReceivedCard key={e.id ?? i} e={e} showLead={verified} />))}
           </div>
           {q.isFetchNextPageError && <p role="alert" className="text-meta text-danger-600">{errorMessage(q.error)}</p>}
           {q.hasNextPage && (

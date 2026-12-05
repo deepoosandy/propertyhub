@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { ApiError } from '@/shared/api/http'
 import type { Lead, LeadStage } from '@/shared/api/types'
-import { errorMessage } from '@/shared/lib/errors'
 import { Button, Select, Sheet, Textarea, useToast } from '@/shared/ui'
 import { useUpdateLead } from '../api'
 import { CRM_ERRORS, LOST_REASONS, STAGE_LABEL, STAGES } from '../labels'
+import { crmErrorText } from '../useMutationErrorText'
 
 interface Props {
   lead: Pick<Lead, 'id' | 'stage' | 'version' | 'contactName'>
@@ -53,9 +53,8 @@ export function StageSheet({ lead, open, onClose }: Props) {
     void apply(stage)
   }
 
-  const error = update.error && !(update.error instanceof ApiError && update.error.code === 'VERSION_CONFLICT') && (
-    <p role="alert" className="text-meta text-danger-600">{errorMessage(update.error, CRM_ERRORS)}</p>
-  )
+  const errorText = update.error instanceof ApiError && update.error.code === 'VERSION_CONFLICT' ? undefined : crmErrorText(update.error)
+  const error = errorText && <p role="alert" className="text-meta text-danger-600">{errorText}</p>
 
   const title = step.kind === 'lost' ? 'Why was this lead lost?' : step.kind === 'won' ? 'Mark as won?' : 'Move to'
 

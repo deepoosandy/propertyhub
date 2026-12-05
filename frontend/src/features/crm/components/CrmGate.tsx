@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { hasRole, useAuth } from '@/features/auth'
 import { errorMessage } from '@/shared/lib/errors'
 import { Badge, ErrorState, ShieldIcon } from '@/shared/ui'
 import { gateStatus, type GateStatus } from '../gate'
@@ -15,13 +16,17 @@ const COPY: Record<GateStatus, { title: string; status?: string; body: string; c
   PENDING: {
     title: 'Your verification is under review',
     status: 'Under review',
-    body: "We're checking your broker details. You'll get a notification when it's done.",
+    body: "We're checking your broker details.",
   },
   REJECTED: {
     title: 'Get verified to use the CRM',
     status: 'Not approved',
     body: 'Your verification was not approved. Update your broker profile and try again.',
     cta: 'Update broker profile',
+  },
+  NOT_AVAILABLE: {
+    title: "The CRM isn't available on your account right now",
+    body: 'Your enquiries are still in the inbox below.',
   },
   NOT_BROKER: {
     title: 'The CRM is for brokers',
@@ -36,7 +41,7 @@ export function CrmGate({ status }: { status: GateStatus }) {
     <section aria-labelledby="crm-gate-title" className="mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-12 text-center">
       <ShieldIcon className="size-12 text-primary-600" />
       <h1 id="crm-gate-title" className="text-display font-bold text-ink-900">{c.title}</h1>
-      {status !== 'NOT_BROKER' && (
+      {status !== 'NOT_BROKER' && status !== 'NOT_AVAILABLE' && (
         <p className="text-body text-ink-700">Verified brokers get a free lead pipeline, follow-up reminders and site visit planning.</p>
       )}
       {c.status && (
@@ -62,7 +67,8 @@ export function CrmGate({ status }: { status: GateStatus }) {
 
 /** Error area for CRM queries: the gate on 403, else ErrorState with CRM copy. */
 export function CrmError({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
-  const gate = gateStatus(error)
+  const { user } = useAuth()
+  const gate = gateStatus(error, hasRole(user, 'BROKER'))
   if (gate) return <CrmGate status={gate} />
   return <ErrorState message={errorMessage(error, CRM_ERRORS)} onRetry={onRetry} />
 }

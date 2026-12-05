@@ -20,7 +20,10 @@ export const SOURCE_LABEL: Record<LeadSource, string> = {
 /** Sources a broker can pick for a manual lead (ENQUIRY is set by the system). */
 export const MANUAL_SOURCES = ['MANUAL', 'REFERRAL', 'WALK_IN'] as const
 
-/** Lost reason codes from the contract (LeadUpdate.lostReason); labels are ours. */
+/**
+ * Lost reason codes from the contract (LeadUpdate.lostReason). They mirror the server config
+ * `app.crm.lost-reasons`: keep both in sync. Labels are ours.
+ */
 export const LOST_REASONS = [
   ['BUDGET_MISMATCH', "Budget doesn't match"],
   ['BOUGHT_ELSEWHERE', 'Bought or rented elsewhere'],

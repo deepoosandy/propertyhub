@@ -39,7 +39,7 @@ Requirement summary: `{bedrooms} BHK {types} · {localities[0]} +n · ₹{budget
 │ ┌Overdue┐┌Due today┐┌Visits┐ │ count tiles 2×2 grid, tap → filtered list
 │ │  3 ⚠  ││    4    ││today 1│ │ overdue tile: danger text when >0
 │ └───────┘└─────────┘└──────┘ │
-│ ┌New leads┐┌Visits this week┐│
+│ ┌New leads (7 days)┐┌Visits wk┐│ New leads → /crm/leads?sort=CREATED
 │ │   12    ││       3        ││ (week = GET /crm/site-visits Mon–Sun)
 │ └─────────┘└────────────────┘│
 ├──────────────────────────────┤
@@ -50,7 +50,7 @@ Requirement summary: `{bedrooms} BHK {types} · {localities[0]} +n · ₹{budget
 │ Visits today                 │ VisitRow: 11:00 AM · Priya M. · 2 BHK Indira Nagar
 │                              │  [Navigate*] [Call] [Done ▾]
 ├──────────────────────────────┤
-│ New leads (12)          All ›│ LeadRow ×3 (stage=NEW)
+│ Not contacted yet (12)  All ›│ LeadRow ×3 (stage=NEW, sort=CREATED)
 ├──────────────────────────────┤
 │ Pipeline                     │ stage count chips: New 12 · Contacted 9 · …
 │ (dashboard.stageCounts)      │ tap → /crm/leads?stage=
@@ -110,7 +110,8 @@ Empty (all zero, no leads): EmptyState "You're all caught up" / "New enquiries o
 └──────────────────────────────┘
 │ [📞 Call] [WhatsApp] [⋯ More]│ sticky contact bar 56px + safe area (replaces CRM bar)
 ```
-- **More** sheet: Add note or log a call · Schedule follow-up · Schedule visit · Change stage · Edit lead · Archive / Restore lead.
+- **More** sheet (phone bar "⋯ More"; desktop "⋯" next to Call/WhatsApp): Add note or log a call · Schedule follow-up · Schedule visit · Change stage · Edit lead · Archive / Restore lead. Archive asks first: dialog "Archive this lead?" ("It leaves your lists, and its open follow-ups and scheduled visits are cancelled. The history is kept and you can restore it later.") [Keep] [Archive danger].
+- **Timeline labels:** STAGE_CHANGE "Stage → X (reason)", CALL "Called", NOTE with `enquiryId` "Enquiry" (message quoted), FOLLOW_UP "Follow-up", VISIT "Site visit" (the activity payload does not say whether the item was created or updated, so the label stays neutral; its body, if any, shows the note).
 - **Stage picker:** list of 6 stages with current ticked; selecting LOST opens **Lost reason** step (Reason select from the fixed codes, required; Note ≤500 optional; [Mark as lost] danger). WON → confirm "Mark this lead as won?". Others apply immediately (`PATCH {stage, version}`), toast "Stage updated."
 - **"How did it go?" sheet** (after Call/WhatsApp return): title "Call with Rahul"; Textarea "Note (optional)"; checkbox "Mark as Contacted" (only when stage NEW); follow-up quick-pick chips; [Save] / [Skip]. Save posts a NOTE activity with the text (the CALL activity was already logged on tap), then PATCH/POST as chosen. Opens when the tab becomes visible again, or after 1.5 s if it never hid (desktop).
 - **Desktop:** two columns: left 360px (contact, stage, next follow-up, requirement, interested properties); right (visits + activity timeline with inline note composer at top). Contact actions as buttons in the left header, no sticky bar.
@@ -177,12 +178,13 @@ Desktop: same agenda in two columns of day groups (a 7-column grid was too narro
 │ Enquiries received ›         │ link to /me/enquiries/received (always available)
 └──────────────────────────────┘
 ```
-| `verificationStatus` | Status text | Body addition | CTA |
+| Case | Title / status badge | Body addition | CTA |
 |---|---|---|---|
-| UNVERIFIED | Not verified | "Complete your broker profile (agency, RERA number, cities) to request verification." | Complete broker profile |
-| PENDING | Under review | "We're checking your broker details. You'll get a notification when it's done." (no review-time promise) | — (only the inbox link) |
-| REJECTED | Not approved | "Your verification was not approved. Update your profile and try again." | Update broker profile |
-| `CRM_ACCESS_DENIED` (not a broker / not entitled) | — | Title "The CRM is for brokers" + "Register as a broker to use it." | Become a broker |
+| UNVERIFIED | "Get verified to use the CRM" / Not verified | "Complete your broker profile (agency, RERA number, cities) to request verification." | Complete broker profile |
+| PENDING | "Your verification is under review" / Under review | "We're checking your broker details." (no review-time or notification promise) | — (only the inbox link) |
+| REJECTED | "Get verified to use the CRM" / Not approved | "Your verification was not approved. Update your broker profile and try again." | Update broker profile |
+| `CRM_ACCESS_DENIED`, user without BROKER role | "The CRM is for brokers" / — | "Brokers get a free lead pipeline, follow-up reminders and site visit planning. Register as a broker to use it." (replaces the shared intro line) | Become a broker |
+| `CRM_ACCESS_DENIED`, user with BROKER role (e.g. not entitled) | "The CRM isn't available on your account right now" / — | "Your enquiries are still in the inbox below." | — |
 CTAs link to `/account#broker` (Account page broker section; the profile edit form is not built yet).
 
 ## States summary
