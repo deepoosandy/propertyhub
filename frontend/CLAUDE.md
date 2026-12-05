@@ -68,7 +68,11 @@ npm run gen:api      # regenerate types from docs/api-contract.yaml
 ## Tooling notes
 
 - TypeScript pinned to 5.9: `openapi-typescript` does not support TS 7 yet. Lint is `oxlint` (Vite template default).
-- **Mock API:** `.env.development` sets `VITE_USE_MOCKS=true`, so `npm run dev` serves `src/mocks/` via MSW (no backend needed; mock OTP is `123456`). Set it to `false` to proxy `/api` to the backend on :8080. Tests always use the same handlers via `msw/node`.
+- **API modes** (`src/shared/config/env.ts`; values in `.env.development`, no secrets):
+  - *Real backend (dev default):* `VITE_USE_MOCKS=false`, `VITE_MOCK_UNBUILT=true`. Vite proxies `/api` and `/media` (image URLs are relative in the backend's local profile) to :8080. MSW (`src/mocks/unbuilt.ts`) serves **only** endpoints the backend lacks (contact reveal, enquiries) and passes everything else through; any bearer token counts as logged in there. The OTP is the backend's dev code; UI copy never shows a code.
+  - *Full mock:* `VITE_USE_MOCKS=true npm run dev` (or edit `.env.development`): all of `src/mocks/handlers.ts`, no backend. OTP `123456`; `+919999900000` = ADMIN, `+919999900001` = MODERATOR, `+919876543210` owns a seeded rejected + expired listing.
+  - Tests always run full mock (`vite.config.ts` test env) via `msw/node`; `src/test/setup.ts` resets mock state after each test.
+  - When the backend builds an endpoint, move its handler from `unbuilt.ts` into `handlers.ts`.
 - Search and details routes are lazy-loaded; keep new areas (`/crm`, `/admin`) lazy too.
 - **Keep mocks in sync:** every endpoint added to or changed in `docs/api-contract.yaml` gets `npm run gen:api` plus a matching MSW handler in `src/mocks/` in the same change. Mocks never invent fields the contract lacks.
 - **Images:** marketing photos live in `src/assets/` (hero, property-type tiles) and are served locally; never hotlink. Use only photos we own or that have a free commercial licence (e.g. Unsplash), and never copy assets or branding from competitors (99acres, MagicBricks, …): layout inspiration only. Listing photos come from the API, not `src/assets/`.

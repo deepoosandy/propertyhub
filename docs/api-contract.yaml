@@ -227,17 +227,27 @@ paths:
     get:
       tags: [Properties]
       summary: Search active listings
+      description: >
+        Only ACTIVE listings of an active city; listings in an inactive locality are never returned
+        (with or without a locality filter). Filters are ANDed; values inside a list filter are
+        ORed. Locality slugs that are unknown or inactive in the city match nothing (no error).
+        bedrooms are exact counts. Areas compare the normalised sq ft value. q is matched with
+        MySQL full-text search on title and description (words under 3 letters and stopwords are
+        ignored; punctuation is dropped). sort RELEVANCE = text score when q is given, otherwise
+        NEWEST; ties are broken by newest published, so pages are stable. page * size may be at
+        most 10000 (deeper pages: 400 VALIDATION_FAILED, field page, code MAX_RESULT_WINDOW).
+        isShortlisted is set only for authenticated callers.
       security: []
       parameters:
         - { name: city, in: query, required: true, schema: { type: string }, description: City slug }
-        - { name: localities, in: query, schema: { type: array, items: { type: string } }, style: form, explode: false, description: Locality slugs }
+        - { name: localities, in: query, schema: { type: array, maxItems: 20, items: { type: string } }, style: form, explode: false, description: Locality slugs }
         - { name: transactionType, in: query, schema: { $ref: '#/components/schemas/TransactionType' } }
         - { name: propertyTypes, in: query, schema: { type: array, items: { $ref: '#/components/schemas/PropertyType' } }, style: form, explode: false }
         - { name: minPrice, in: query, schema: { type: integer, format: int64, minimum: 0 } }
         - { name: maxPrice, in: query, schema: { type: integer, format: int64, minimum: 0 } }
-        - { name: bedrooms, in: query, schema: { type: array, items: { type: integer, minimum: 0 } }, style: form, explode: false }
-        - { name: minAreaSqft, in: query, schema: { type: number } }
-        - { name: maxAreaSqft, in: query, schema: { type: number } }
+        - { name: bedrooms, in: query, schema: { type: array, maxItems: 21, items: { type: integer, minimum: 0, maximum: 20 } }, style: form, explode: false }
+        - { name: minAreaSqft, in: query, schema: { type: number, minimum: 0 } }
+        - { name: maxAreaSqft, in: query, schema: { type: number, minimum: 0 } }
         - { name: furnishing, in: query, schema: { $ref: '#/components/schemas/Furnishing' } }
         - { name: posterType, in: query, schema: { $ref: '#/components/schemas/PosterType' } }
         - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: Free text }
@@ -252,6 +262,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PropertySummaryPage' }
+        '400': { $ref: '#/components/responses/BadRequest', description: 'VALIDATION_FAILED (also page * size > 10000); INVALID_RANGE when minPrice > maxPrice or minAreaSqft > maxAreaSqft' }
+        '404': { $ref: '#/components/responses/NotFound', description: CITY_NOT_FOUND (unknown or inactive city) }
     post:
       tags: [Properties]
       summary: Create a listing as DRAFT
@@ -401,10 +413,13 @@ paths:
     get:
       tags: [Properties]
       summary: Amenity catalogue
+      description: All amenities ordered by category, then label (category null last).
       security: []
       responses:
         '200':
           description: Amenities
+          headers:
+            Cache-Control: { schema: { type: string }, description: 'public, max-age=3600' }
           content:
             application/json:
               schema:
@@ -463,6 +478,9 @@ paths:
     get:
       tags: [Shortlist]
       summary: My shortlisted properties
+      description: >
+        Newest saved first. Listings that are no longer ACTIVE (SOLD, RENTED, EXPIRED, PAUSED,
+        SUSPENDED, ...) stay in the list with their status; deleted listings are left out.
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
@@ -472,18 +490,24 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PropertySummaryPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /me/shortlist/{publicId}:
     parameters: [{ $ref: '#/components/parameters/PublicId' }]
     put:
       tags: [Shortlist]
       summary: Add to shortlist (idempotent)
+      description: Only ACTIVE listings can be added; adding one already in the shortlist is a no-op.
       responses:
         '204': { description: Added }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound', description: LISTING_NOT_FOUND (unknown, deleted or not ACTIVE) }
+        '409': { $ref: '#/components/responses/Conflict', description: 'SHORTLIST_FULL: the shortlist already holds the maximum number of listings (default 500)' }
     delete:
       tags: [Shortlist]
-      summary: Remove from shortlist
+      summary: Remove from shortlist (idempotent)
       responses:
-        '204': { description: Removed }
+        '204': { description: Removed (also when it was not in the shortlist) }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   # ---------------------------------------------------------------- Enquiries
   /properties/{publicId}/enquiries:
@@ -883,14 +907,29 @@ paths:
   /admin/users:
     get:
       tags: [Admin]
-      summary: Search users
+      summary: Search users (MODERATOR / ADMIN)
+      description: >-
+        Newest first. `q` matches name or the last digits of the phone (min 3 chars).
+        `brokerVerification` filters brokers by verification status (e.g. PENDING for the
+        broker verification queue; PENDING sorts oldest submitted first). Phones are shown
+        to staff in full; never logged. Deleted users are never listed. A digits-only `q`
+        (optional leading +) needs at least 3 digits. `page * size` must be at most 10000 (deeper pages:
+        400 VALIDATION_FAILED, field page, code MAX_RESULT_WINDOW).
       parameters:
-        - { name: q, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string, minLength: 3, maxLength: 100 } }
         - { name: role, in: query, schema: { $ref: '#/components/schemas/Role' } }
+        - { name: brokerVerification, in: query, schema: { type: string, enum: [UNVERIFIED, PENDING, VERIFIED, REJECTED] } }
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
       responses:
-        '200': { description: Users page }
+        '200':
+          description: Users page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /admin/cities:
     get:
       tags: [Admin]
@@ -998,7 +1037,11 @@ components:
 
   responses:
     BadRequest:
-      description: Validation failed
+      description: >
+        Validation failed. Invalid, missing or unparseable query/path/body values (wrong type, unknown
+        enum value, missing required parameter) give VALIDATION_FAILED with errors[] (field, code
+        such as REQUIRED, TYPE_MISMATCH, NOT_BLANK, SIZE); a body that is not readable JSON gives
+        MALFORMED_REQUEST. Endpoint-specific codes are listed per endpoint.
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -1136,6 +1179,19 @@ components:
         preferredLanguage: { type: string, enum: [en, hi] }
         avatarUrl: { type: string, format: uri }
         brokerProfile: { $ref: '#/components/schemas/BrokerProfile' }
+    AdminUser:
+      allOf:
+        - $ref: '#/components/schemas/UserProfile'
+        - type: object
+          properties:
+            active: { type: boolean }
+            createdAt: { type: string, format: date-time }
+    AdminUserPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/AdminUser' } }
     UpdateProfile:
       type: object
       properties:
@@ -1270,7 +1326,7 @@ components:
         coverImageUrl: { type: string, format: uri }
         posterType: { $ref: '#/components/schemas/PosterType' }
         isFeatured: { type: boolean }
-        isShortlisted: { type: boolean, description: Present when authenticated }
+        isShortlisted: { type: boolean, description: 'Whether the caller shortlisted it; present only when authenticated' }
         publishedAt: { type: string, format: date-time }
         version: { type: integer, description: Optimistic-lock version (send it back as ModerationDecision.version) }
     PropertySummaryPage:

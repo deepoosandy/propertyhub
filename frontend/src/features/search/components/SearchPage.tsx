@@ -12,6 +12,10 @@ import { useSearch } from '../api'
 import { activeFilterCount, parseFilters, SORT_LABEL, SORTS, toParams, type SearchFilters, type Sort } from '../filters'
 import { EMPTY_FILTERS, FiltersForm, FiltersSheet } from './FiltersSheet'
 
+const SEARCH_ERRORS: Record<string, string> = {
+  INVALID_RANGE: 'The minimum is higher than the maximum. Adjust the budget or area range.',
+}
+
 export function SearchPage() {
   const { city = '' } = useParams()
   const [params, setParams] = useSearchParams()
@@ -146,7 +150,7 @@ export function SearchPage() {
               {Array.from({ length: 6 }, (_, i) => <PropertyCardSkeleton key={i} />)}
             </div>
           ) : search.isError && items.length === 0 ? (
-            <ErrorState message={errorMessage(search.error)} onRetry={() => void search.refetch()} />
+            <ErrorState message={errorMessage(search.error, SEARCH_ERRORS)} onRetry={() => void search.refetch()} />
           ) : items.length === 0 ? (
             <EmptyState
               title="No properties match these filters"
@@ -160,7 +164,7 @@ export function SearchPage() {
               </div>
               {search.isFetchNextPageError && (
                 <p role="alert" className="mt-4 text-center text-meta text-danger-600">
-                  {errorMessage(search.error)}
+                  {errorMessage(search.error, SEARCH_ERRORS)}
                 </p>
               )}
               {search.hasNextPage && (

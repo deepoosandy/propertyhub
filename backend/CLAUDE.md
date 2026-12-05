@@ -93,7 +93,7 @@ The machine default JDK may be newer (e.g. 27). The backend must always compile,
 
 - Profiles: `local`, `test`, `prod`. All secrets via env vars (`DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID`, …).
 - `application.yml` holds non-secret defaults only.
-- Non-secret env settings: `ADMIN_PHONES` (`app.identity.admin-phones`, comma-separated E.164; those users get ADMIN + MODERATOR on OTP login), `LISTING_EXPIRY_CRON` (`app.listing.expiry-job.cron`, default hourly), `CORS_ALLOWED_ORIGINS`, `MEDIA_*`. Moderation reason codes: `app.moderation.rejection-reasons`.
+- Non-secret env settings: `ADMIN_PHONES` (`app.identity.admin-phones`, comma-separated E.164; those users get ADMIN + MODERATOR on OTP login), `LISTING_EXPIRY_CRON` (`app.listing.expiry-job.cron`, default hourly), `LISTING_SHORTLIST_MAX` (`app.listing.shortlist-max`, default 500), `CORS_ALLOWED_ORIGINS`, `MEDIA_*`. Moderation reason codes: `app.moderation.rejection-reasons`.
 
 ## Commands
 

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import type { MediaAsset } from '@/shared/api/types'
 import { errorMessage } from '@/shared/lib/errors'
 import { Button, cx } from '@/shared/ui'
-import { listingApi } from './api'
+import { listingApi, MEDIA_ERRORS } from './api'
 
 export interface Photo {
   media: MediaAsset
@@ -11,7 +11,7 @@ export interface Photo {
 
 const MAX_PHOTOS = 30 // contract: items maxItems 30
 const MAX_BYTES = 10 * 1024 * 1024 // contract: ≤ 10 MB
-const TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']
+const TYPES = ['image/jpeg', 'image/png', 'image/webp'] // contract: HEIC → 415 MEDIA_UNSUPPORTED_TYPE
 
 interface Props {
   photos: Photo[]
@@ -30,7 +30,7 @@ export function PhotosStep({ photos, onChange }: Props) {
     const problems: string[] = []
     if (files.length > room) problems.push(`Only ${MAX_PHOTOS} photos are allowed per listing.`)
     const valid = picked.filter((f) => {
-      if (!TYPES.includes(f.type)) problems.push(`${f.name}: use JPG, PNG, WebP or HEIC.`)
+      if (!TYPES.includes(f.type)) problems.push(`${f.name}: use JPG, PNG or WebP.`)
       else if (f.size > MAX_BYTES) problems.push(`${f.name}: larger than 10 MB.`)
       else return true
       return false
@@ -44,7 +44,7 @@ export function PhotosStep({ photos, onChange }: Props) {
         next = [...next, { media, isCover: next.length === 0 }]
         onChange(next)
       } catch (e) {
-        problems.push(`${file.name}: ${errorMessage(e, {})}`)
+        problems.push(`${file.name}: ${errorMessage(e, MEDIA_ERRORS)}`)
       } finally {
         setUploading((n) => n - 1)
       }
@@ -85,7 +85,7 @@ export function PhotosStep({ photos, onChange }: Props) {
         }}
       >
         <span className="text-title font-semibold text-primary-600">+ Add photos</span>
-        <span className="text-meta text-ink-500">Tap to choose or drag &amp; drop · JPG, PNG, WebP, HEIC · max 10 MB each</span>
+        <span className="text-meta text-ink-500">Tap to choose or drag &amp; drop · JPG, PNG, WebP · max 10 MB each</span>
         <input
           ref={input}
           type="file"

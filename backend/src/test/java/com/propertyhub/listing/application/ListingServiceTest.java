@@ -64,7 +64,14 @@ class ListingServiceTest {
   private final Clock clock = Clock.fixed(Instant.parse("2026-12-04T10:00:00Z"), ZoneOffset.UTC);
   private final ListingService service =
       new ListingService(
-          properties, amenities, identity, location, media, views, new ListingProperties(1), clock);
+          properties,
+          amenities,
+          identity,
+          location,
+          media,
+          views,
+          new ListingProperties(1, 500),
+          clock);
 
   @BeforeEach
   void setUp() {
@@ -193,7 +200,7 @@ class ListingServiceTest {
     assertThat(p.content().cityId()).isEqualTo(1L);
     assertThat(p.content().localityId()).isEqualTo(10L);
     assertThat(p.getSlug()).isEqualTo("2-bhk-flat-near-metro-gomti-nagar");
-    verify(views).detail(p, true);
+    verify(views).detail(eq(p), eq(true), any());
   }
 
   @Test
@@ -623,7 +630,7 @@ class ListingServiceTest {
   void activeListingIsPublicOtherStatusesOnlyForPosterAndStaff() {
     Property p = stored(PropertyStatus.ACTIVE, 99L);
     service.get(null, Set.of(), LISTING);
-    verify(views).detail(p, false);
+    verify(views).detail(p, false, null);
 
     TestStatus.force(p, PropertyStatus.PENDING_REVIEW);
     assertProblem(
@@ -634,14 +641,14 @@ class ListingServiceTest {
         "LISTING_NOT_FOUND");
 
     service.get(CALLER, Set.of("MODERATOR"), LISTING);
-    verify(views).detail(p, true);
+    verify(views).detail(eq(p), eq(true), any());
   }
 
   @Test
   void posterSeesOwnDraft() {
     Property p = stored(PropertyStatus.DRAFT, USER_ID);
     service.get(CALLER, Set.of("USER"), LISTING);
-    verify(views).detail(p, true);
+    verify(views).detail(eq(p), eq(true), any());
   }
 
   @Test
@@ -664,6 +671,6 @@ class ListingServiceTest {
   void unknownCallerIsUnauthorized() {
     when(identity.findActiveUserId(CALLER)).thenReturn(Optional.empty());
     assertProblem(() -> service.create(CALLER, input()), HttpStatus.UNAUTHORIZED, "UNAUTHORIZED");
-    verify(views, never()).detail(any(), anyBoolean());
+    verify(views, never()).detail(any(), anyBoolean(), any());
   }
 }

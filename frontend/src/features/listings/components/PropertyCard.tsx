@@ -2,18 +2,19 @@ import { Link } from 'react-router'
 import type { PropertySummary } from '@/shared/api/types'
 import { formatArea, formatHeadline, formatPosted, formatPrice, propertyPath } from '@/shared/lib/format'
 import { Badge } from '@/shared/ui'
+import { ShortlistButton } from '../shortlist/ShortlistButton'
 
-export function PropertyCard({ property: p }: { property: PropertySummary }) {
+export function PropertyCard({ property: p, showSave = true }: { property: PropertySummary; showSave?: boolean }) {
   const place = [p.locality?.name, p.city?.name].filter(Boolean).join(', ')
   return (
-    <article className="group overflow-hidden rounded-lg border border-line-200 bg-white shadow-card transition hover:-translate-y-1 hover:border-primary-500 hover:shadow-lg hover:shadow-primary-900/10">
+    <article className="group relative overflow-hidden rounded-lg border border-line-200 bg-white shadow-card transition hover:-translate-y-1 hover:border-primary-500 hover:shadow-lg hover:shadow-primary-900/10">
       <Link to={propertyPath(p)} className="block focus-visible:outline-offset-[-2px]">
         <div className="relative aspect-[16/10] overflow-hidden bg-line-200">
           {p.coverImageUrl && (
             <img src={p.coverImageUrl} alt="" loading="lazy" decoding="async" className="size-full object-cover transition duration-300 group-hover:scale-[1.03]" />
           )}
           {p.transactionType && (
-            <span className="absolute top-2 right-2 rounded-sm bg-white/90 px-2 py-0.5 text-caption font-semibold text-ink-900 backdrop-blur">
+            <span className="absolute bottom-2 left-2 rounded-sm bg-white/90 px-2 py-0.5 text-caption font-semibold text-ink-900 backdrop-blur">
               {p.transactionType === 'RENT' ? 'For rent' : 'For sale'}
             </span>
           )}
@@ -39,6 +40,9 @@ export function PropertyCard({ property: p }: { property: PropertySummary }) {
           {p.publishedAt && <p className="text-caption text-ink-500">{formatPosted(p.publishedAt)}</p>}
         </div>
       </Link>
+      {showSave && p.id && p.status === 'ACTIVE' && (
+        <ShortlistButton id={p.id} saved={!!p.isShortlisted} className="absolute top-2 right-2" />
+      )}
     </article>
   )
 }

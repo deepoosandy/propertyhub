@@ -8,8 +8,9 @@ import org.springframework.security.config.annotation.web.configurers.AuthorizeH
 import org.springframework.stereotype.Component;
 
 /**
- * Listing details are readable anonymously (the service hides non-ACTIVE listings from everyone but
- * the poster and moderators); every other listing endpoint needs authentication.
+ * Search, the amenity catalogue and listing details are readable anonymously (the service hides
+ * non-ACTIVE listings from everyone but the poster and moderators); every other listing endpoint
+ * needs authentication.
  */
 @Component
 public class ListingSecurityRules implements ModuleSecurityRules {
@@ -18,6 +19,12 @@ public class ListingSecurityRules implements ModuleSecurityRules {
   public void configure(
       AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry
           registry) {
-    registry.requestMatchers(HttpMethod.GET, ApiPaths.BASE + "/properties/*").permitAll();
+    registry
+        .requestMatchers(
+            HttpMethod.GET,
+            ApiPaths.BASE + "/properties",
+            ApiPaths.BASE + "/properties/*",
+            ApiPaths.BASE + "/amenities")
+        .permitAll();
   }
 }

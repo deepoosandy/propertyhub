@@ -58,6 +58,9 @@ const dateFmt = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata',
 })
 
+/** "12 Nov 2026" (Asia/Kolkata). */
+export const formatDate = (iso: string): string => dateFmt.format(new Date(iso))
+
 /** "Posted today" / "Posted 3 days ago" under 7 days, else "Posted 12 Nov 2026". */
 export function formatPosted(iso: string, now: Date = new Date()): string {
   const date = new Date(iso)

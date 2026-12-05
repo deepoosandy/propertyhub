@@ -20,6 +20,8 @@ public final class ListingErrors {
   public static final String MULTIPLE_COVERS = "MULTIPLE_COVERS";
   public static final String INVALID_ATTRIBUTES = "INVALID_ATTRIBUTES";
   public static final String SELF_MODERATION_NOT_ALLOWED = "SELF_MODERATION_NOT_ALLOWED";
+  public static final String INVALID_RANGE = "INVALID_RANGE";
+  public static final String SHORTLIST_FULL = "SHORTLIST_FULL";
 
   private ListingErrors() {}
 }

@@ -20,7 +20,7 @@ it('lists cities with locality counts and shows localities of the selected city'
   const lucknow = await screen.findByRole('button', { name: /Lucknow/ })
   expect(lucknow).toHaveTextContent('Uttar Pradesh · 9 of 9 localities active')
   expect(screen.getByRole('switch', { name: 'Balrampur active' })).toHaveAttribute('aria-checked', 'true')
-  expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin/cities')
+  expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin/moderation')
 
   await user.click(lucknow)
   expect(await screen.findByRole('switch', { name: 'Hazratganj active' })).toBeInTheDocument()

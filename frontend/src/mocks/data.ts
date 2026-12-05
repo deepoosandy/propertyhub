@@ -1,5 +1,5 @@
 // Dev/test fixtures only. Real cities and localities come from the database via GET /cities.
-import type { City, Locality, PropertyDetail, PropertyType } from '@/shared/api/types'
+import type { City, Locality, PropertyDetail, PropertyStatus, PropertySummary, PropertyType } from '@/shared/api/types'
 
 export const cities: City[] = [
   { id: '01JCITYLKO0000000000000000', name: 'Lucknow', slug: 'lucknow', state: 'Uttar Pradesh' },
@@ -127,7 +127,50 @@ function makeProperty(i: number): PropertyDetail {
       agencyName: posterType === 'BROKER' ? 'Awadh Properties' : undefined,
     },
     version: 1,
+    expiresAt: new Date(NOW + (80 - (i % 12)) * DAY).toISOString(),
   }
 }
 
-export const properties: PropertyDetail[] = Array.from({ length: 48 }, (_, i) => makeProperty(i + 1))
+/** Phones of the seeded non-public listings' posters (listing id → phone). */
+export const MOCK_OWNER_PHONE = '+919876543210' // the default test login (Asha Verma)
+export const MOCK_ADMIN_POSTER = '+919999900000' // the mock admin, for the self-moderation case
+
+function seeded(i: number, status: PropertyStatus, title: string, extra: Partial<PropertyDetail> = {}): PropertyDetail {
+  const p = makeProperty(i)
+  return { ...p, title, slug: title.toLowerCase().replace(/[^a-z0-9]+/g, '-'), status, publishedAt: undefined, details: { ...p.details!, title }, ...extra }
+}
+
+/** Seeded review-queue and poster-side listings (not ACTIVE, so search results are unchanged). */
+function extras(): Array<[PropertyDetail, string]> {
+  return [
+    [seeded(49, 'PENDING_REVIEW', '2 BHK apartment near Jankipuram park'), '+919800000049'],
+    [seeded(50, 'PENDING_REVIEW', 'Corner shop on Pahalwara main road'), '+919800000050'],
+    [seeded(53, 'PENDING_REVIEW', 'Admin test flat in Hazratganj for sale'), MOCK_ADMIN_POSTER],
+    [seeded(57, 'SUSPENDED', 'Builder floor near Jankipuram crossing'), '+919800000057', ],
+    [
+      seeded(58, 'REJECTED', 'Two bedroom flat near Aashiana park', {
+        rejectionReason: 'POOR_PHOTOS',
+        rejectionNote: 'Photos are blurry; please add clear photos of every room.',
+      }),
+      MOCK_OWNER_PHONE,
+    ],
+    [seeded(59, 'EXPIRED', 'Independent house in Mahanagar colony', { expiresAt: new Date(NOW - 2 * DAY).toISOString() }), MOCK_OWNER_PHONE],
+  ]
+}
+
+function seed(): PropertyDetail[] {
+  return [...Array.from({ length: 48 }, (_, i) => makeProperty(i + 1)), ...extras().map(([p]) => p)]
+}
+
+export const properties: PropertyDetail[] = seed()
+export const seedOwners = (): Map<string, string> => new Map(extras().map(([p, phone]) => [p.id!, phone]))
+/** Restores the seeded listings (tests mutate statuses). */
+export function resetProperties() {
+  properties.splice(0, properties.length, ...seed())
+}
+
+/** PropertyDetail → PropertySummary (drops detail-only fields, like the backend). */
+export function toSummary(p: PropertyDetail): PropertySummary {
+  const { description: _d, images: _i, amenities: _a, details: _x, poster: _p, rejectionReason: _r, rejectionNote: _n, expiresAt: _e, ...summary } = p
+  return summary
+}
