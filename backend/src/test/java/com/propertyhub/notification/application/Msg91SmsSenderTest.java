@@ -101,9 +101,28 @@ class Msg91SmsSenderTest {
   }
 
   @Test
+  void transientMessagesWithRequestLikeWordsAreRetried() {
+    for (String message :
+        List.of(
+            "authentication service unavailable",
+            "mobile network busy",
+            "flow execution failed, retry",
+            "invalid response from upstream")) {
+      assertThat(Msg91SmsSender.isPermanentRejection(message)).as(message).isFalse();
+    }
+  }
+
+  @Test
   void requestErrorsReportedByMsg91AreNotRetried() {
     for (String message :
-        List.of("Invalid template id", "DLT template not approved", "Authentication failure")) {
+        List.of(
+            "Invalid template id",
+            "DLT template not approved",
+            "Authentication failure",
+            "Invalid mobile number",
+            "Invalid authkey",
+            "Unauthorized",
+            "Invalid flow id")) {
       server.reset();
       server
           .expect(requestTo(URL))

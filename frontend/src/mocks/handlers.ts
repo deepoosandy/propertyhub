@@ -5,6 +5,7 @@ import { authHandlers, MOCK_OTP } from './auth'
 import { cities, localities, properties, toSummary } from './data'
 import { canView, listingHandlers, viewFor } from './listings'
 import { moderationHandlers } from './moderation'
+import { notificationHandlers } from './notifications'
 import { shortlistHandlers, withShortlist } from './shortlist'
 import { unbuiltHandlers } from './unbuilt'
 
@@ -27,6 +28,7 @@ export const handlers = [
   ...adminHandlers,
   ...moderationHandlers,
   ...shortlistHandlers,
+  ...notificationHandlers,
   ...unbuiltHandlers(),
 
   http.get(`${API}/cities`, async () => {

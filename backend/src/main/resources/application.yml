@@ -128,8 +128,10 @@ app:
       enquiry-per-ip: { limit: 30, window: 1h }
       enquiry-per-phone: { limit: 10, window: 1h }
   notification:
+    # DLT template variables are length limited: SMS payload values are cut to this (in-app keeps them whole).
+    sms-variable-max-length: ${NOTIFICATION_SMS_VARIABLE_MAX_LENGTH:30}
     dispatcher:
-      # Delivers due PENDING outbox rows (SMS, scheduled in-app). "-" disables it.
+      # Delivers due PENDING outbox rows (SMS; in-app rows need no delivery). "-" disables it.
       cron: ${NOTIFICATION_DISPATCH_CRON:*/15 * * * * *}
       batch-size: 20
       # Failed SMS: retry after initial-backoff, doubling, capped at max-backoff; FAILED after max-attempts.

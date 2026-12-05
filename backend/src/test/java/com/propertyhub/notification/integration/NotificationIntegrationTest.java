@@ -163,12 +163,16 @@ class NotificationIntegrationTest extends AbstractIntegrationTest {
     String third = inApp(a, "Third");
     String bItem = inApp(b, "Other");
     // Not in the inbox: a future in-app item and an SMS.
-    tx.executeWithoutResult(s -> {
-      api.enqueue(
-          NotificationRequest.inApp(
-              a.id(), "FOLLOW_UP_DUE", Map.of(), Instant.now().plus(Duration.ofDays(1))));
-      api.enqueue(NotificationRequest.sms(a.id(), a.phone(), "ENQUIRY_RECEIVED", Map.of()));
-    });
+    String future =
+        tx.execute(s -> {
+          api.enqueue(NotificationRequest.sms(a.id(), a.phone(), "ENQUIRY_RECEIVED", Map.of()));
+          return api.enqueue(
+              NotificationRequest.inApp(
+                  a.id(),
+                  "FOLLOW_UP_DUE",
+                  Map.of("leadName", "Later", "note", "call"),
+                  Instant.now().plus(Duration.ofDays(1))));
+        });
 
     JsonNode page = getJson(BASE + "?size=2", a);
     assertThat(page.get("totalItems").asLong()).isEqualTo(3);
@@ -178,6 +182,7 @@ class NotificationIntegrationTest extends AbstractIntegrationTest {
     assertThat(page.get("items").get(0).get("body").asText())
         .isEqualTo("Follow up with Third: call");
     assertThat(page.get("items").get(0).get("read").asBoolean()).isFalse();
+    assertThat(page.get("items").get(0).has("target")).isFalse();
     assertThat(unread(a)).isEqualTo(3);
 
     // Another user's item is invisible.
@@ -201,8 +206,21 @@ class NotificationIntegrationTest extends AbstractIntegrationTest {
     assertThat(unread(b)).isEqualTo(1);
     assertThat(getJson(BASE, b).get("items").get(0).get("id").asText()).isEqualTo(bItem);
 
-    // The future in-app item stays hidden until it is due.
+    // The future in-app item stays hidden (and unread) until it is due ...
     assertThat(getJson(BASE, a).get("totalItems").asLong()).isEqualTo(3);
+    mvc.perform(post(BASE + "/" + future + "/read").header("Authorization", a.bearer()))
+        .andExpect(status().isNotFound());
+
+    // ... then shows up by its due time (newest due first), not by when it was written.
+    jdbc.update(
+        "update notifications set scheduled_at = ? where public_id = ?",
+        java.sql.Timestamp.from(Instant.now().minus(Duration.ofDays(1))),
+        future);
+    JsonNode due = getJson(BASE, a);
+    assertThat(due.get("totalItems").asLong()).isEqualTo(4);
+    assertThat(due.get("items").get(3).get("id").asText()).isEqualTo(future);
+    assertThat(due.get("items").get(0).get("id").asText()).isEqualTo(third);
+    assertThat(unread(a)).isEqualTo(1);
   }
 
   @Test

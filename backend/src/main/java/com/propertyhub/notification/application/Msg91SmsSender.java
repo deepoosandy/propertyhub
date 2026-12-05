@@ -104,8 +104,9 @@ public class Msg91SmsSender implements SmsSender {
 
   /**
    * MSG91 answers {@code type=error} with a message; errors about the request itself (template,
-   * DLT, auth key, number) do not go away on retry. Anything else (e.g. a provider-side hiccup) is
-   * retried. The message itself is never stored or logged (it may echo request data).
+   * DLT, auth key, number) do not go away on retry; they are recognised by the specific phrases in
+   * {@link #PERMANENT_HINTS}. Anything else (e.g. a provider-side hiccup) is retried. The message
+   * itself is never stored or logged (it may echo request data).
    */
   static boolean isPermanentRejection(String message) {
     if (message == null) {
@@ -115,8 +116,19 @@ public class Msg91SmsSender implements SmsSender {
     return PERMANENT_HINTS.stream().anyMatch(m::contains);
   }
 
+  /**
+   * Specific phrases only: broad words ("auth", "mobile", "flow", "invalid") also occur in
+   * transient errors such as "authentication service unavailable" or "mobile network busy".
+   */
   private static final List<String> PERMANENT_HINTS =
-      List.of("template", "dlt", "auth", "invalid", "mobile", "flow", "unauthori", "blocked");
+      List.of(
+          "template",
+          "dlt",
+          "invalid mobile",
+          "invalid authkey",
+          "authentication failure",
+          "unauthorized",
+          "invalid flow id");
 
   record Msg91Response(String type, String message) {}
 }

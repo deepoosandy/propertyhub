@@ -1,6 +1,7 @@
 package com.propertyhub.notification.domain;
 
 import com.propertyhub.notification.api.NotificationChannel;
+import com.propertyhub.notification.api.NotificationTarget;
 import com.propertyhub.shared.persistence.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
@@ -54,6 +55,13 @@ public class Notification extends BaseEntity {
   @Column(name = "read_at")
   private Instant readAt;
 
+  @Enumerated(EnumType.STRING)
+  @Column(name = "target_type", length = 32)
+  private NotificationTarget.Type targetType;
+
+  @Column(name = "target_public_id", length = 26)
+  private String targetPublicId;
+
   protected Notification() {}
 
   public Notification(
@@ -62,7 +70,8 @@ public class Notification extends BaseEntity {
       String templateCode,
       String recipient,
       Map<String, String> payload,
-      Instant scheduledAt) {
+      Instant scheduledAt,
+      NotificationTarget target) {
     this.userId = userId;
     this.channel = channel;
     this.templateCode = templateCode;
@@ -70,6 +79,10 @@ public class Notification extends BaseEntity {
     this.payload = Map.copyOf(payload);
     this.status = NotificationStatus.PENDING;
     this.scheduledAt = scheduledAt;
+    if (target != null) {
+      this.targetType = target.type();
+      this.targetPublicId = target.publicId();
+    }
   }
 
   public void markSent(Instant now) {
@@ -150,5 +163,10 @@ public class Notification extends BaseEntity {
 
   public Instant getReadAt() {
     return readAt;
+  }
+
+  /** The link target, or {@code null}. */
+  public NotificationTarget getTarget() {
+    return targetType == null ? null : new NotificationTarget(targetType, targetPublicId);
   }
 }

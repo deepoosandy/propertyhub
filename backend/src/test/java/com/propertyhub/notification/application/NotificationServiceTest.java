@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.propertyhub.identity.api.IdentityApi;
 import com.propertyhub.notification.api.NotificationChannel;
 import com.propertyhub.notification.api.NotificationRequest;
+import com.propertyhub.notification.api.NotificationTarget;
 import com.propertyhub.notification.application.NotificationProperties.Template;
 import com.propertyhub.notification.domain.Notification;
 import com.propertyhub.notification.domain.NotificationRepository;
@@ -35,12 +36,18 @@ class NotificationServiceTest {
 
   private final NotificationRepository repo = mock(NotificationRepository.class);
   private final IdentityApi identity = mock(IdentityApi.class);
+  private final NotificationProperties props =
+      new NotificationProperties(
+          Map.of(
+              "FOLLOW_UP_DUE", new Template("Follow-up", "{leadName}", ""),
+              "ENQUIRY_RECEIVED", new Template("New enquiry", "{buyerName}", "")),
+          null,
+          10);
   private final NotificationService service =
       new NotificationService(
           repo,
-          new NotificationTemplateCatalog(
-              new NotificationProperties(
-                  Map.of("FOLLOW_UP_DUE", new Template("Follow-up", "{leadName}", "")), null)),
+          new NotificationTemplateCatalog(props),
+          props,
           identity,
           Clock.fixed(NOW, ZoneOffset.UTC));
 
@@ -63,12 +70,33 @@ class NotificationServiceTest {
   }
 
   @Test
-  void futureInAppItemWaitsForTheDispatcher() {
+  void futureInAppItemIsStoredSentAndKeepsItsScheduledTime() {
     Instant later = NOW.plus(Duration.ofHours(2));
     service.enqueue(NotificationRequest.inApp(5L, "FOLLOW_UP_DUE", Map.of(), later));
     Notification n = saved();
-    assertThat(n.getStatus()).isEqualTo(NotificationStatus.PENDING);
+    assertThat(n.getStatus()).isEqualTo(NotificationStatus.SENT);
     assertThat(n.getScheduledAt()).isEqualTo(later);
+    assertThat(n.getSentAt()).isEqualTo(later);
+  }
+
+  @Test
+  void smsVariablesAreCappedButInAppKeepsFullValues() {
+    Map<String, String> payload =
+        Map.of("buyerName", "Asha", "propertyTitle", "3 BHK villa in Gomti");
+    service.enqueue(NotificationRequest.sms(5L, "+919876543210", "ENQUIRY_RECEIVED", payload));
+    assertThat(saved().getPayload())
+        .containsEntry("buyerName", "Asha")
+        .containsEntry("propertyTitle", "3 BHK vil…");
+    org.mockito.Mockito.clearInvocations(repo);
+    service.enqueue(NotificationRequest.inApp(5L, "ENQUIRY_RECEIVED", payload, null));
+    assertThat(saved().getPayload()).isEqualTo(payload);
+  }
+
+  @Test
+  void inAppTargetIsStoredAndSmsTargetIgnored() {
+    NotificationTarget lead = NotificationTarget.lead("01KAAAAAAAAAAAAAAAAAAAAAAA");
+    service.enqueue(NotificationRequest.inApp(5L, "FOLLOW_UP_DUE", Map.of(), null, lead));
+    assertThat(saved().getTarget()).isEqualTo(lead);
   }
 
   @Test
@@ -91,12 +119,12 @@ class NotificationServiceTest {
     assertThatThrownBy(() ->
             service.enqueue(
                 new NotificationRequest(
-                    null, NotificationChannel.IN_APP, "FOLLOW_UP_DUE", null, null, null)))
+                    null, NotificationChannel.IN_APP, "FOLLOW_UP_DUE", null, null, null, null)))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
             service.enqueue(
                 new NotificationRequest(
-                    5L, NotificationChannel.EMAIL, "FOLLOW_UP_DUE", "a@b.c", null, null)))
+                    5L, NotificationChannel.EMAIL, "FOLLOW_UP_DUE", "a@b.c", null, null, null)))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("not supported");
     verify(repo, never()).save(any());
@@ -105,7 +133,7 @@ class NotificationServiceTest {
   @Test
   void markReadOfAnotherUsersItemIsNotFound() {
     when(identity.findActiveUserId("01CALLER")).thenReturn(Optional.of(5L));
-    when(repo.findInboxItemId("01OTHER", 5L)).thenReturn(Optional.empty());
+    when(repo.findInboxItemId("01OTHER", 5L, NOW)).thenReturn(Optional.empty());
     assertThatThrownBy(() -> service.markRead(CALLER, "01OTHER"))
         .isInstanceOfSatisfying(
             NotFoundException.class,
@@ -116,7 +144,7 @@ class NotificationServiceTest {
   @Test
   void markReadUpdatesByIdAndAnAlreadyReadItemIsANoOp() {
     when(identity.findActiveUserId("01CALLER")).thenReturn(Optional.of(5L));
-    when(repo.findInboxItemId("01ID", 5L)).thenReturn(Optional.of(42L));
+    when(repo.findInboxItemId("01ID", 5L, NOW)).thenReturn(Optional.of(42L));
     when(repo.markRead(java.util.List.of(42L), NOW)).thenReturn(0);
     service.markRead(CALLER, "01ID");
     verify(repo).markRead(java.util.List.of(42L), NOW);
@@ -126,7 +154,7 @@ class NotificationServiceTest {
   void readAllUpdatesInChunks() {
     when(identity.findActiveUserId("01CALLER")).thenReturn(Optional.of(5L));
     java.util.List<Long> ids = java.util.stream.LongStream.rangeClosed(1, 1200).boxed().toList();
-    when(repo.findUnreadIds(5L)).thenReturn(ids);
+    when(repo.findUnreadIds(5L, NOW)).thenReturn(ids);
     when(repo.markRead(any(), any()))
         .thenAnswer(inv -> ((java.util.List<?>) inv.getArgument(0)).size());
     assertThat(service.markAllRead(CALLER)).isEqualTo(1200);

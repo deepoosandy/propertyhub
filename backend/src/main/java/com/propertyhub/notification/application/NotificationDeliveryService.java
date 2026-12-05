@@ -1,5 +1,6 @@
 package com.propertyhub.notification.application;
 
+import com.propertyhub.notification.api.NotificationChannel;
 import com.propertyhub.notification.application.NotificationProperties.Dispatcher;
 import com.propertyhub.notification.application.NotificationProperties.Template;
 import com.propertyhub.notification.domain.Notification;
@@ -67,9 +68,13 @@ public class NotificationDeliveryService {
     Instant leaseUntil = now.plus(settings.lease());
     List<Notification> toSend = new ArrayList<>();
     for (Notification n : due) {
+      if (n.getChannel() == NotificationChannel.IN_APP) {
+        // Not expected (IN_APP rows are stored SENT); settle without moving scheduled_at.
+        n.markSent(now);
+        continue;
+      }
       n.claim(leaseUntil);
       switch (n.getChannel()) {
-        case IN_APP -> n.markSent(now);
         case SMS -> {
           if (templates.find(n.getTemplateCode()).isPresent()) {
             toSend.add(n);

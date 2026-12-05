@@ -12,6 +12,7 @@ import java.util.Objects;
  * @param recipient E.164 phone for SMS; ignored for IN_APP
  * @param payload template variables (no secrets); never logged
  * @param scheduledAt earliest delivery time; {@code null} means now
+ * @param target what an IN_APP item links to; optional, ignored for other channels
  */
 public record NotificationRequest(
     Long userId,
@@ -19,7 +20,8 @@ public record NotificationRequest(
     String templateCode,
     String recipient,
     Map<String, String> payload,
-    Instant scheduledAt) {
+    Instant scheduledAt,
+    NotificationTarget target) {
 
   public NotificationRequest {
     Objects.requireNonNull(channel, "channel");
@@ -42,18 +44,29 @@ public record NotificationRequest(
         + payload.keySet()
         + ", scheduledAt="
         + scheduledAt
+        + ", target="
+        + target
         + "]";
   }
 
   public static NotificationRequest inApp(
       long userId, String templateCode, Map<String, String> payload, Instant scheduledAt) {
+    return inApp(userId, templateCode, payload, scheduledAt, null);
+  }
+
+  public static NotificationRequest inApp(
+      long userId,
+      String templateCode,
+      Map<String, String> payload,
+      Instant scheduledAt,
+      NotificationTarget target) {
     return new NotificationRequest(
-        userId, NotificationChannel.IN_APP, templateCode, null, payload, scheduledAt);
+        userId, NotificationChannel.IN_APP, templateCode, null, payload, scheduledAt, target);
   }
 
   public static NotificationRequest sms(
       Long userId, String phone, String templateCode, Map<String, String> payload) {
     return new NotificationRequest(
-        userId, NotificationChannel.SMS, templateCode, phone, payload, null);
+        userId, NotificationChannel.SMS, templateCode, phone, payload, null, null);
   }
 }

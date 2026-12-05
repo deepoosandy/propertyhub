@@ -2,7 +2,9 @@ package com.propertyhub.notification.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -30,9 +32,15 @@ class NotificationDispatcherTest {
   private final NotificationProperties props =
       new NotificationProperties(
           Map.of(),
-          new Dispatcher(3, 5, Duration.ofMinutes(1), Duration.ofHours(1), Duration.ofMinutes(2)));
+          new Dispatcher(3, 5, Duration.ofMinutes(1), Duration.ofHours(1), Duration.ofMinutes(2)),
+          null);
+
+  /** connect 3 s + read 5 s: a send may take up to 8 s. */
+  private final Msg91SmsProperties msg91 =
+      new Msg91SmsProperties("http://msg91", "key", Duration.ofSeconds(3), Duration.ofSeconds(5));
+
   private final NotificationDispatcher dispatcher =
-      new NotificationDispatcher(delivery, sms, props, clock);
+      new NotificationDispatcher(delivery, sms, props, msg91, clock);
 
   private static SmsClaim claim(long id) {
     return new SmsClaim(
@@ -91,6 +99,46 @@ class NotificationDispatcherTest {
 
     verify(sms, never()).send(any(), any(), any());
     verify(delivery, never()).recordSent(any(), any());
+    verify(delivery, never()).recordFailure(any(), any(), anyBoolean(), any());
+  }
+
+  @Test
+  void stopsWhenASendCouldOutliveTheLeaseAndReleasesTheUnsentClaims() {
+    // Lease ends at NOW + 120 s; the second send would start at NOW + 112 s (+ 8 s budget = lease).
+    when(delivery.claimDue(NOW)).thenReturn(new Batch(3, List.of(claim(1), claim(2), claim(3))));
+    doAnswer(
+            inv -> {
+              clock.advance(Duration.ofSeconds(112));
+              return null;
+            })
+        .when(sms)
+        .send(eq("+919876543211"), any(), any());
+
+    dispatcher.run();
+
+    verify(sms, times(1)).send(any(), any(), any());
+    verify(delivery).recordSent(claim(1), NOW.plusSeconds(112));
+    verify(delivery).release(claim(2), NOW.plusSeconds(112));
+    verify(delivery).release(claim(3), NOW.plusSeconds(112));
+    verify(delivery, never()).recordFailure(any(), any(), anyBoolean(), any());
+    verify(delivery, times(1)).claimDue(any());
+  }
+
+  @Test
+  void sendsWhileTheBudgetStillFitsInTheLease() {
+    when(delivery.claimDue(NOW)).thenReturn(new Batch(2, List.of(claim(1), claim(2))));
+    doAnswer(
+            inv -> {
+              clock.advance(Duration.ofSeconds(111));
+              return null;
+            })
+        .when(sms)
+        .send(eq("+919876543211"), any(), any());
+
+    dispatcher.run();
+
+    verify(sms, times(2)).send(any(), any(), any());
+    verify(delivery, never()).release(any(), any());
   }
 
   @Test
@@ -100,7 +148,7 @@ class NotificationDispatcherTest {
 
     NotificationDeliveryService full = mock(NotificationDeliveryService.class);
     when(full.claimDue(NOW)).thenReturn(new Batch(3, List.of()));
-    assertThat(new NotificationDispatcher(full, sms, props, clock).run())
+    assertThat(new NotificationDispatcher(full, sms, props, msg91, clock).run())
         .isEqualTo(3 * NotificationDispatcher.MAX_BATCHES_PER_RUN);
   }
 }

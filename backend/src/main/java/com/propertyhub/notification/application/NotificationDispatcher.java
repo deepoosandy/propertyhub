@@ -3,6 +3,7 @@ package com.propertyhub.notification.application;
 import com.propertyhub.notification.application.NotificationDeliveryService.Batch;
 import com.propertyhub.notification.application.NotificationDeliveryService.SmsClaim;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,8 +14,10 @@ import org.springframework.stereotype.Component;
  * Scheduled outbox dispatcher ({@code app.notification.dispatcher.cron}), claim-then-send: rows are
  * claimed in a short transaction, SMS are sent with no transaction or DB connection held, and each
  * outcome is recorded in its own short transaction. Safe with several instances (SKIP LOCKED +
- * lease). Stops the run when the provider is unreachable, and never sends a claim whose lease has
- * run out (another dispatcher may own it by then). At most {@link #MAX_BATCHES_PER_RUN} batches.
+ * lease). Stops the run when the provider is unreachable, and never starts a send that could still
+ * be running when the claim's lease ends (now + connect + read timeout; another dispatcher may own
+ * the row by then): unsent claims are released without counting the attempt. At most {@link
+ * #MAX_BATCHES_PER_RUN} batches.
  */
 @Component
 public class NotificationDispatcher {
@@ -25,17 +28,24 @@ public class NotificationDispatcher {
   private final NotificationDeliveryService delivery;
   private final SmsSender sms;
   private final NotificationProperties props;
+  private final Duration sendBudget;
   private final Clock clock;
 
   public NotificationDispatcher(
       NotificationDeliveryService delivery,
       SmsSender sms,
       NotificationProperties props,
+      Msg91SmsProperties msg91,
       Clock clock) {
     this.delivery = delivery;
     this.sms = sms;
     this.props = props;
+    this.sendBudget = orZero(msg91.connectTimeout()).plus(orZero(msg91.readTimeout()));
     this.clock = clock;
+  }
+
+  private static Duration orZero(Duration d) {
+    return d == null ? Duration.ZERO : d;
   }
 
   /** Returns the number of rows claimed. */
@@ -60,9 +70,11 @@ public class NotificationDispatcher {
   private boolean send(List<SmsClaim> claims) {
     for (int i = 0; i < claims.size(); i++) {
       SmsClaim claim = claims.get(i);
-      if (!clock.instant().isBefore(claim.leaseUntil())) {
-        // Lease over: these rows are due again and may already be another dispatcher's.
-        log.warn("event=notification_lease_expired unsent={}", claims.size() - i);
+      if (!clock.instant().plus(sendBudget).isBefore(claim.leaseUntil())) {
+        // A send now could outlive the lease, after which the row may be another dispatcher's.
+        // Give the rest back (version-guarded, so a row already re-claimed is left alone).
+        claims.subList(i, claims.size()).forEach(c -> delivery.release(c, clock.instant()));
+        log.warn("event=notification_lease_running_out released={}", claims.size() - i);
         return false;
       }
       try {

@@ -17,4 +17,10 @@ public interface ListingLookupApi {
    * absent.
    */
   Map<Long, PropertySummaryView> findSummaries(Collection<Long> propertyIds);
+
+  /**
+   * Adds one to the listing's enquiry counter, atomically, in the caller's transaction (propagation
+   * MANDATORY), so it rolls back with the enquiry.
+   */
+  void recordEnquiry(long propertyId);
 }

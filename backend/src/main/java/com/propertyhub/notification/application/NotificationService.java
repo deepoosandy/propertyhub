@@ -14,7 +14,9 @@ import com.propertyhub.shared.web.PageResponse;
 import com.propertyhub.shared.web.UnauthorizedException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,16 +37,19 @@ public class NotificationService implements NotificationApi {
   private final NotificationRepository notifications;
   private final NotificationTemplateCatalog templates;
   private final IdentityApi identity;
+  private final int smsVariableMaxLength;
   private final Clock clock;
 
   public NotificationService(
       NotificationRepository notifications,
       NotificationTemplateCatalog templates,
+      NotificationProperties props,
       IdentityApi identity,
       Clock clock) {
     this.notifications = notifications;
     this.templates = templates;
     this.identity = identity;
+    this.smsVariableMaxLength = props.smsVariableMaxLength();
     this.clock = clock;
   }
 
@@ -84,11 +89,15 @@ public class NotificationService implements NotificationApi {
             request.channel(),
             request.templateCode(),
             recipient,
-            request.payload(),
-            scheduledAt);
-    // In-app items are only stored; due ones are visible at once, future ones via the dispatcher.
-    if (request.channel() == NotificationChannel.IN_APP && !scheduledAt.isAfter(now)) {
-      notification.markSent(now);
+            request.channel() == NotificationChannel.SMS
+                ? capped(request.payload())
+                : request.payload(),
+            scheduledAt,
+            request.channel() == NotificationChannel.IN_APP ? request.target() : null);
+    // In-app items need no delivery: stored as SENT and shown once scheduled_at has passed (the
+    // dispatcher never touches them, so scheduled_at keeps the intended time).
+    if (request.channel() == NotificationChannel.IN_APP) {
+      notification.markSent(scheduledAt.isAfter(now) ? scheduledAt : now);
     }
     notifications.save(notification);
     log.info(
@@ -105,12 +114,13 @@ public class NotificationService implements NotificationApi {
       CurrentUser caller, boolean unreadOnly, int page, int size) {
     long userId = userId(caller);
     return PageResponse.of(
-        notifications.findInbox(userId, unreadOnly, PageRequest.of(page, size)), this::view);
+        notifications.findInbox(userId, unreadOnly, clock.instant(), PageRequest.of(page, size)),
+        this::view);
   }
 
   @Transactional(readOnly = true)
   public long unreadCount(CurrentUser caller) {
-    return notifications.countUnread(userId(caller));
+    return notifications.countUnread(userId(caller), clock.instant());
   }
 
   /**
@@ -121,7 +131,7 @@ public class NotificationService implements NotificationApi {
   public void markRead(CurrentUser caller, String publicId) {
     long id =
         notifications
-            .findInboxItemId(publicId, userId(caller))
+            .findInboxItemId(publicId, userId(caller), clock.instant())
             .orElseThrow(() ->
                 new NotFoundException(
                     NotificationErrors.NOTIFICATION_NOT_FOUND, "Notification not found"));
@@ -130,8 +140,8 @@ public class NotificationService implements NotificationApi {
 
   @Transactional
   public int markAllRead(CurrentUser caller) {
-    List<Long> ids = notifications.findUnreadIds(userId(caller));
     Instant now = clock.instant();
+    List<Long> ids = notifications.findUnreadIds(userId(caller), now);
     int updated = 0;
     for (int from = 0; from < ids.size(); from += READ_ALL_CHUNK) {
       updated +=
@@ -139,6 +149,18 @@ public class NotificationService implements NotificationApi {
               ids.subList(from, Math.min(from + READ_ALL_CHUNK, ids.size())), now);
     }
     return updated;
+  }
+
+  /** SMS template variables cut to the configured length (DLT limit), ending in an ellipsis. */
+  private Map<String, String> capped(Map<String, String> payload) {
+    Map<String, String> out = new LinkedHashMap<>();
+    payload.forEach((k, v) ->
+        out.put(
+            k,
+            v.length() <= smsVariableMaxLength
+                ? v
+                : v.substring(0, smsVariableMaxLength - 1).stripTrailing() + "…"));
+    return out;
   }
 
   private NotificationView view(Notification n) {
@@ -149,8 +171,9 @@ public class NotificationService implements NotificationApi {
         text.title(),
         StringUtils.hasText(text.body()) ? text.body() : null,
         n.getReadAt() != null,
-        n.getCreatedAt(),
-        n.getReadAt());
+        n.getScheduledAt(),
+        n.getReadAt(),
+        n.getTarget());
   }
 
   private long userId(CurrentUser caller) {
