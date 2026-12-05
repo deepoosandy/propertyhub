@@ -3,6 +3,7 @@ package com.propertyhub.notification.application;
 import com.propertyhub.shared.util.PhoneMasking;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -87,14 +88,35 @@ public class Msg91SmsSender implements SmsSender {
           "event=notification_sms_failed provider=msg91 phone={} error={}",
           PhoneMasking.mask(phone),
           e.getClass().getSimpleName());
-      throw new SmsDeliveryException("MSG91_UNREACHABLE", false);
+      throw new SmsDeliveryException(SmsDeliveryException.UNREACHABLE, false);
     }
     if (response == null || !"success".equalsIgnoreCase(response.type())) {
-      log.warn("event=notification_sms_rejected provider=msg91 phone={}", PhoneMasking.mask(phone));
-      throw new SmsDeliveryException("MSG91_REJECTED", false);
+      boolean permanent = response != null && isPermanentRejection(response.message());
+      log.warn(
+          "event=notification_sms_rejected provider=msg91 phone={} permanent={}",
+          PhoneMasking.mask(phone),
+          permanent);
+      throw new SmsDeliveryException(
+          permanent ? "MSG91_REJECTED_PERMANENT" : "MSG91_REJECTED", permanent);
     }
     log.info("event=notification_sms_sent provider=msg91 phone={}", PhoneMasking.mask(phone));
   }
+
+  /**
+   * MSG91 answers {@code type=error} with a message; errors about the request itself (template,
+   * DLT, auth key, number) do not go away on retry. Anything else (e.g. a provider-side hiccup) is
+   * retried. The message itself is never stored or logged (it may echo request data).
+   */
+  static boolean isPermanentRejection(String message) {
+    if (message == null) {
+      return false;
+    }
+    String m = message.toLowerCase(Locale.ROOT);
+    return PERMANENT_HINTS.stream().anyMatch(m::contains);
+  }
+
+  private static final List<String> PERMANENT_HINTS =
+      List.of("template", "dlt", "auth", "invalid", "mobile", "flow", "unauthori", "blocked");
 
   record Msg91Response(String type, String message) {}
 }

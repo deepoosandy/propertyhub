@@ -6,6 +6,9 @@ package com.propertyhub.notification.application;
  */
 public class SmsDeliveryException extends RuntimeException {
 
+  /** Provider not reachable (connection/timeout): the dispatcher stops its run. */
+  public static final String UNREACHABLE = "MSG91_UNREACHABLE";
+
   private final boolean permanent;
 
   public SmsDeliveryException(String safeMessage, boolean permanent) {

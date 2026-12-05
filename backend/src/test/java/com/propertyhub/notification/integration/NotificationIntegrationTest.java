@@ -1,6 +1,7 @@
 package com.propertyhub.notification.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -8,10 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.propertyhub.notification.api.NotificationApi;
 import com.propertyhub.notification.api.NotificationRequest;
-import com.propertyhub.notification.application.NotificationDeliveryService;
-import com.propertyhub.notification.application.NotificationDispatcher;
 import com.propertyhub.notification.application.NotificationService;
-import com.propertyhub.notification.domain.NotificationRepository;
 import com.propertyhub.shared.security.AccessTokenIssuer;
 import com.propertyhub.shared.security.CurrentUser;
 import com.propertyhub.shared.util.Ulid;
@@ -35,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import tools.jackson.databind.JsonNode;
@@ -54,9 +53,6 @@ class NotificationIntegrationTest extends AbstractIntegrationTest {
   @Autowired private AccessTokenIssuer tokens;
   @Autowired private NotificationApi api;
   @Autowired private NotificationService service;
-  @Autowired private NotificationDispatcher dispatcher;
-  @Autowired private NotificationDeliveryService delivery;
-  @Autowired private NotificationRepository repository;
   @Autowired private EntityManagerFactory emf;
 
   private record Caller(long id, String publicId, String bearer, String phone) {}
@@ -116,84 +112,46 @@ class NotificationIntegrationTest extends AbstractIntegrationTest {
   }
 
   @Test
-  void concurrentDispatchersSendEachDueRowOnce() throws Exception {
+  void enqueueOutsideATransactionIsRejected() {
     Caller c = user();
-    List<String> ids = new ArrayList<>();
-    tx.executeWithoutResult(s -> {
-      for (int i = 0; i < 120; i++) {
-        ids.add(
-            api.enqueue(
-                NotificationRequest.sms(
-                    c.id(), c.phone(), "ENQUIRY_RECEIVED", Map.of("propertyTitle", "F" + i))));
-      }
-    });
-    ExecutorService pool = Executors.newFixedThreadPool(2);
-    CountDownLatch start = new CountDownLatch(1);
-    try {
-      List<Future<Integer>> runs = new ArrayList<>();
-      for (int i = 0; i < 2; i++) {
-        runs.add(
-            pool.submit(() -> {
-              start.await();
-              return dispatcher.run();
-            }));
-      }
-      start.countDown();
-      for (Future<Integer> run : runs) {
-        run.get(60, TimeUnit.SECONDS);
-      }
-    } finally {
-      pool.shutdownNow();
-    }
-    List<Map<String, Object>> rows =
-        jdbc.queryForList(
-            "select status, attempts from notifications where user_id = ? and channel = 'SMS'",
-            c.id());
-    assertThat(rows).hasSize(120);
-    assertThat(rows)
-        .allSatisfy(r -> {
-          assertThat(r.get("status")).isEqualTo("SENT");
-          assertThat(((Number) r.get("attempts")).intValue()).isEqualTo(1);
-        });
+    assertThatThrownBy(
+            () -> api.enqueue(NotificationRequest.inApp(c.id(), "FOLLOW_UP_DUE", Map.of(), null)))
+        .isInstanceOf(IllegalTransactionStateException.class);
   }
 
   @Test
-  void lockedRowsAreSkippedNotWaitedFor() throws Exception {
+  void markReadRacingReadAllNeverFails() throws Exception {
     Caller c = user();
-    String id =
-        tx.execute(
-            s -> api.enqueue(NotificationRequest.sms(c.id(), c.phone(), "ENQUIRY_RECEIVED", null)));
-    CountDownLatch locked = new CountDownLatch(1);
-    CountDownLatch release = new CountDownLatch(1);
-    ExecutorService pool = Executors.newSingleThreadExecutor();
+    List<String> ids = new ArrayList<>();
+    for (int i = 0; i < 20; i++) {
+      ids.add(inApp(c, "L" + i));
+    }
+    CurrentUser me = caller(c);
+    ExecutorService pool = Executors.newFixedThreadPool(4);
+    CountDownLatch start = new CountDownLatch(1);
     try {
-      Future<?> holder =
-          pool.submit(() ->
-              tx.executeWithoutResult(s -> {
-                repository.lockDue(Instant.now().plus(Duration.ofMinutes(1)), 10_000);
-                locked.countDown();
-                try {
-                  release.await(30, TimeUnit.SECONDS);
-                } catch (InterruptedException e) {
-                  Thread.currentThread().interrupt();
-                }
-              }));
-      assertThat(locked.await(30, TimeUnit.SECONDS)).isTrue();
-      delivery.deliverDue(Instant.now().plus(Duration.ofMinutes(1)));
-      assertThat(attempts(id)).isZero();
-      release.countDown();
-      holder.get(30, TimeUnit.SECONDS);
+      List<Future<?>> calls = new ArrayList<>();
+      for (String id : ids) {
+        calls.add(
+            pool.submit(() -> {
+              start.await();
+              service.markRead(me, id);
+              return null;
+            }));
+        calls.add(
+            pool.submit(() -> {
+              start.await();
+              return service.markAllRead(me);
+            }));
+      }
+      start.countDown();
+      for (Future<?> call : calls) {
+        call.get(60, TimeUnit.SECONDS); // throws if any call failed
+      }
     } finally {
-      release.countDown();
       pool.shutdownNow();
     }
-    dispatcher.run();
-    assertThat(attempts(id)).isEqualTo(1);
-  }
-
-  private int attempts(String publicId) {
-    return jdbc.queryForObject(
-        "select attempts from notifications where public_id = ?", Integer.class, publicId);
+    assertThat(service.unreadCount(me)).isZero();
   }
 
   @Test

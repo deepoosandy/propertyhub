@@ -91,14 +91,21 @@ public class Notification extends BaseEntity {
     }
   }
 
-  public void countAttempt() {
+  /**
+   * Claims the row for one delivery attempt: hidden from other dispatchers until the lease ends.
+   */
+  public void claim(Instant leaseUntil) {
     attempts++;
+    scheduledAt = leaseUntil;
   }
 
-  public void markRead(Instant now) {
-    if (readAt == null) {
-      readAt = now;
-    }
+  /**
+   * Gives back a claimed row that was not attempted (e.g. provider unreachable): the attempt is not
+   * counted.
+   */
+  public void release(Instant retryAt) {
+    attempts = Math.max(attempts - 1, 0);
+    scheduledAt = retryAt;
   }
 
   public Long getUserId() {

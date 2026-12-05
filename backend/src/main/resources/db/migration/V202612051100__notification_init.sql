@@ -31,5 +31,5 @@ CREATE TABLE notifications (
 CREATE INDEX ix_notifications_status_scheduled ON notifications (status, scheduled_at);
 -- in-app list: user's IN_APP items newest first
 CREATE INDEX ix_notifications_user_channel_created ON notifications (user_id, channel, created_at);
--- bell badge: unread count (read_at IS NULL) and read-all
-CREATE INDEX ix_notifications_user_read ON notifications (user_id, read_at);
+-- bell badge: unread count and read-all (user_id = ? AND channel = 'IN_APP' AND read_at IS NULL)
+CREATE INDEX ix_notifications_user_channel_read ON notifications (user_id, channel, read_at);

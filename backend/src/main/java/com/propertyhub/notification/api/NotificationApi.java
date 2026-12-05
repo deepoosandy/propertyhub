@@ -1,11 +1,12 @@
 package com.propertyhub.notification.api;
 
 /**
- * Transactional outbox for notifications (REQ-004). Call it inside your own transaction: the row is
+ * Transactional outbox for notifications (REQ-004). Must be called inside an existing transaction
+ * (propagation MANDATORY; no transaction → {@code IllegalTransactionStateException}): the row is
  * written in that transaction (rolled back with it) and delivered after commit by the dispatcher,
- * at or after {@code scheduledAt}. Callers that react to domain events should enqueue from their
- * {@code @TransactionalEventListener} in a new transaction, or directly in the use-case
- * transaction.
+ * at or after {@code scheduledAt}. A {@code @TransactionalEventListener(AFTER_COMMIT)} has no
+ * active transaction any more, so it must run with {@code @Transactional(propagation =
+ * REQUIRES_NEW)}.
  */
 public interface NotificationApi {
 

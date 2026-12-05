@@ -28,6 +28,11 @@ spring:
   threads:
     virtual:
       enabled: true
+  task:
+    scheduling:
+      pool:
+        # Listing expiry and the notification dispatcher must not block each other.
+        size: 2
   servlet:
     multipart:
       # Must match app.media.max-file-size; request size leaves room for multipart overhead.
@@ -118,11 +123,13 @@ app:
     dispatcher:
       # Delivers due PENDING outbox rows (SMS, scheduled in-app). "-" disables it.
       cron: ${NOTIFICATION_DISPATCH_CRON:*/15 * * * * *}
-      batch-size: 50
+      batch-size: 20
       # Failed SMS: retry after initial-backoff, doubling, capped at max-backoff; FAILED after max-attempts.
       max-attempts: 5
       initial-backoff: 1m
       max-backoff: 1h
+      # Claimed rows stay hidden from other dispatchers this long; unsent claims (crash) retry after it.
+      lease: 2m
     # REQ-004 template catalogue. title/body: in-app text, {key} = payload value (rendered on read).
     # msg91-template-id: DLT-approved MSG91 flow id for SMS (payload keys = flow variables);
     # empty until registered (SMS rows then fail with SMS_TEMPLATE_NOT_CONFIGURED outside local/test).

@@ -105,22 +105,32 @@ class NotificationServiceTest {
   @Test
   void markReadOfAnotherUsersItemIsNotFound() {
     when(identity.findActiveUserId("01CALLER")).thenReturn(Optional.of(5L));
-    when(repo.findInboxItem("01OTHER", 5L)).thenReturn(Optional.empty());
+    when(repo.findInboxItemId("01OTHER", 5L)).thenReturn(Optional.empty());
     assertThatThrownBy(() -> service.markRead(CALLER, "01OTHER"))
         .isInstanceOfSatisfying(
             NotFoundException.class,
             e -> assertThat(e.getCode()).isEqualTo("NOTIFICATION_NOT_FOUND"));
+    verify(repo, never()).markRead(any(), any());
   }
 
   @Test
-  void markReadKeepsTheFirstReadTime() {
-    Notification n =
-        new Notification(5L, NotificationChannel.IN_APP, "FOLLOW_UP_DUE", null, Map.of(), NOW);
-    n.markRead(NOW.minusSeconds(60));
+  void markReadUpdatesByIdAndAnAlreadyReadItemIsANoOp() {
     when(identity.findActiveUserId("01CALLER")).thenReturn(Optional.of(5L));
-    when(repo.findInboxItem("01ID", 5L)).thenReturn(Optional.of(n));
+    when(repo.findInboxItemId("01ID", 5L)).thenReturn(Optional.of(42L));
+    when(repo.markRead(java.util.List.of(42L), NOW)).thenReturn(0);
     service.markRead(CALLER, "01ID");
-    assertThat(n.getReadAt()).isEqualTo(NOW.minusSeconds(60));
+    verify(repo).markRead(java.util.List.of(42L), NOW);
+  }
+
+  @Test
+  void readAllUpdatesInChunks() {
+    when(identity.findActiveUserId("01CALLER")).thenReturn(Optional.of(5L));
+    java.util.List<Long> ids = java.util.stream.LongStream.rangeClosed(1, 1200).boxed().toList();
+    when(repo.findUnreadIds(5L)).thenReturn(ids);
+    when(repo.markRead(any(), any()))
+        .thenAnswer(inv -> ((java.util.List<?>) inv.getArgument(0)).size());
+    assertThat(service.markAllRead(CALLER)).isEqualTo(1200);
+    verify(repo, org.mockito.Mockito.times(3)).markRead(any(), any());
   }
 
   @Test

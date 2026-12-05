@@ -10,4 +10,18 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @ConfigurationProperties("app.sms.msg91")
 public record Msg91SmsProperties(
-    String baseUrl, String authKey, Duration connectTimeout, Duration readTimeout) {}
+    String baseUrl, String authKey, Duration connectTimeout, Duration readTimeout) {
+
+  @Override
+  public String toString() {
+    return "Msg91SmsProperties[baseUrl="
+        + baseUrl
+        + ", authKey="
+        + (authKey == null || authKey.isEmpty() ? "<unset>" : "***")
+        + ", connectTimeout="
+        + connectTimeout
+        + ", readTimeout="
+        + readTimeout
+        + "]";
+  }
+}

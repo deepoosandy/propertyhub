@@ -14,11 +14,13 @@ import com.propertyhub.shared.web.PageResponse;
 import com.propertyhub.shared.web.UnauthorizedException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -28,6 +30,7 @@ public class NotificationService implements NotificationApi {
 
   private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
   private static final Pattern E164 = Pattern.compile("^\\+[1-9]\\d{6,14}$");
+  private static final int READ_ALL_CHUNK = 500;
 
   private final NotificationRepository notifications;
   private final NotificationTemplateCatalog templates;
@@ -45,9 +48,12 @@ public class NotificationService implements NotificationApi {
     this.clock = clock;
   }
 
-  /** Joins the caller's transaction, so a rollback there discards the notification too. */
+  /**
+   * Requires the caller's transaction (MANDATORY), so a rollback there discards the notification
+   * too. AFTER_COMMIT listeners must open their own ({@code REQUIRES_NEW}) transaction.
+   */
   @Override
-  @Transactional
+  @Transactional(propagation = Propagation.MANDATORY)
   public String enqueue(NotificationRequest request) {
     if (templates.find(request.templateCode()).isEmpty()) {
       throw new IllegalArgumentException("Unknown notification template " + request.templateCode());
@@ -107,20 +113,32 @@ public class NotificationService implements NotificationApi {
     return notifications.countUnread(userId(caller));
   }
 
-  /** Idempotent; another user's item is reported as not found. */
+  /**
+   * Idempotent conditional update by primary key (no entity load, no version check), so it cannot
+   * conflict or deadlock with a concurrent read-all. Another user's item is reported as not found.
+   */
   @Transactional
   public void markRead(CurrentUser caller, String publicId) {
-    notifications
-        .findInboxItem(publicId, userId(caller))
-        .orElseThrow(() ->
-            new NotFoundException(
-                NotificationErrors.NOTIFICATION_NOT_FOUND, "Notification not found"))
-        .markRead(clock.instant());
+    long id =
+        notifications
+            .findInboxItemId(publicId, userId(caller))
+            .orElseThrow(() ->
+                new NotFoundException(
+                    NotificationErrors.NOTIFICATION_NOT_FOUND, "Notification not found"));
+    notifications.markRead(List.of(id), clock.instant());
   }
 
   @Transactional
   public int markAllRead(CurrentUser caller) {
-    return notifications.markAllRead(userId(caller), clock.instant());
+    List<Long> ids = notifications.findUnreadIds(userId(caller));
+    Instant now = clock.instant();
+    int updated = 0;
+    for (int from = 0; from < ids.size(); from += READ_ALL_CHUNK) {
+      updated +=
+          notifications.markRead(
+              ids.subList(from, Math.min(from + READ_ALL_CHUNK, ids.size())), now);
+    }
+    return updated;
   }
 
   private NotificationView view(Notification n) {

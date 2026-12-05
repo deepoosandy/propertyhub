@@ -16,7 +16,8 @@ public record NotificationProperties(Map<String, Template> templates, Dispatcher
   public NotificationProperties {
     templates = templates == null ? Map.of() : Map.copyOf(templates);
     if (dispatcher == null) {
-      dispatcher = new Dispatcher(50, 5, Duration.ofMinutes(1), Duration.ofHours(1));
+      dispatcher =
+          new Dispatcher(20, 5, Duration.ofMinutes(1), Duration.ofHours(1), Duration.ofMinutes(2));
     }
   }
 
@@ -32,10 +33,13 @@ public record NotificationProperties(Map<String, Template> templates, Dispatcher
    * @param maxAttempts after this many failed attempts the row becomes FAILED
    * @param initialBackoff delay after the first failure; doubles per attempt
    * @param maxBackoff upper bound of the delay
+   * @param lease how long a claimed row stays hidden from other dispatchers; claims not sent within
+   *     it are left for the next claim (a crashed send is retried after it)
    */
   public record Dispatcher(
-      @DefaultValue("50") int batchSize,
+      @DefaultValue("20") int batchSize,
       @DefaultValue("5") int maxAttempts,
       @DefaultValue("1m") Duration initialBackoff,
-      @DefaultValue("1h") Duration maxBackoff) {}
+      @DefaultValue("1h") Duration maxBackoff,
+      @DefaultValue("2m") Duration lease) {}
 }

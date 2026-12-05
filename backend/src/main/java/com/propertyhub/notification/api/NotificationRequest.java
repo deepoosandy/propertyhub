@@ -1,5 +1,6 @@
 package com.propertyhub.notification.api;
 
+import com.propertyhub.shared.util.PhoneMasking;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
@@ -24,6 +25,24 @@ public record NotificationRequest(
     Objects.requireNonNull(channel, "channel");
     Objects.requireNonNull(templateCode, "templateCode");
     payload = payload == null ? Map.of() : Map.copyOf(payload);
+  }
+
+  /** Masked phone and payload keys only: safe to log. */
+  @Override
+  public String toString() {
+    return "NotificationRequest[userId="
+        + userId
+        + ", channel="
+        + channel
+        + ", templateCode="
+        + templateCode
+        + ", recipient="
+        + (recipient == null ? null : PhoneMasking.mask(recipient))
+        + ", payloadKeys="
+        + payload.keySet()
+        + ", scheduledAt="
+        + scheduledAt
+        + "]";
   }
 
   public static NotificationRequest inApp(

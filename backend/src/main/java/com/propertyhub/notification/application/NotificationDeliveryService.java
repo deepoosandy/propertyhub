@@ -4,9 +4,12 @@ import com.propertyhub.notification.application.NotificationProperties.Dispatche
 import com.propertyhub.notification.application.NotificationProperties.Template;
 import com.propertyhub.notification.domain.Notification;
 import com.propertyhub.notification.domain.NotificationRepository;
+import com.propertyhub.notification.domain.NotificationStatus;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,9 +17,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Delivers one batch of due PENDING notifications. The batch is locked with {@code FOR UPDATE SKIP
- * LOCKED} for the whole transaction, so parallel dispatchers never deliver the same row; delivery
- * is at-least-once (an SMS sent just before a failed commit is sent again).
+ * Short transactions around SMS delivery (claim-then-send). {@link #claimDue} locks due PENDING
+ * rows with {@code FOR UPDATE SKIP LOCKED}, counts the attempt and pushes {@code scheduled_at}
+ * forward by the lease, then commits; the dispatcher sends outside any transaction and records the
+ * outcome per row ({@link #recordSent}, {@link #recordFailure}, {@link #release}), guarded by the
+ * version seen at claim time. A crash between claim and record makes the row due again after the
+ * lease: delivery is at-least-once.
  */
 @Service
 public class NotificationDeliveryService {
@@ -25,54 +31,98 @@ public class NotificationDeliveryService {
 
   private final NotificationRepository notifications;
   private final NotificationTemplateCatalog templates;
-  private final SmsSender sms;
   private final Dispatcher settings;
 
   public NotificationDeliveryService(
       NotificationRepository notifications,
       NotificationTemplateCatalog templates,
-      SmsSender sms,
       NotificationProperties props) {
     this.notifications = notifications;
     this.templates = templates;
-    this.sms = sms;
     this.settings = props.dispatcher();
   }
 
-  /** Returns the number of rows processed (sent, rescheduled or failed). */
+  /** An SMS row claimed until {@code leaseUntil}; {@code version} as committed by the claim. */
+  public record SmsClaim(
+      Long id,
+      int version,
+      String publicId,
+      String phone,
+      String templateId,
+      Map<String, String> payload,
+      Instant leaseUntil) {
+
+    @Override
+    public String toString() {
+      return "SmsClaim[id=" + publicId + ", version=" + version + "]";
+    }
+  }
+
+  /** {@code size} rows were claimed; IN_APP and undeliverable ones are already settled. */
+  public record Batch(int size, List<SmsClaim> sms) {}
+
   @Transactional
-  public int deliverDue(Instant now) {
+  public Batch claimDue(Instant now) {
     List<Notification> due = notifications.lockDue(now, settings.batchSize());
+    Instant leaseUntil = now.plus(settings.lease());
+    List<Notification> toSend = new ArrayList<>();
     for (Notification n : due) {
-      deliver(n, now);
+      n.claim(leaseUntil);
+      switch (n.getChannel()) {
+        case IN_APP -> n.markSent(now);
+        case SMS -> {
+          if (templates.find(n.getTemplateCode()).isPresent()) {
+            toSend.add(n);
+          } else {
+            fail(n, "TEMPLATE_NOT_CONFIGURED", true, now);
+          }
+        }
+        case EMAIL, PUSH, WHATSAPP -> fail(n, "CHANNEL_NOT_SUPPORTED", true, now);
+      }
     }
-    return due.size();
+    notifications.flush(); // versions below are the committed ones
+    List<SmsClaim> claims =
+        toSend.stream()
+            .map(n ->
+                new SmsClaim(
+                    n.getId(),
+                    n.getVersion(),
+                    n.getPublicId(),
+                    n.getRecipient(),
+                    templates.find(n.getTemplateCode()).map(Template::msg91TemplateId).orElse(""),
+                    n.getPayload(),
+                    leaseUntil))
+            .toList();
+    return new Batch(due.size(), claims);
   }
 
-  void deliver(Notification n, Instant now) {
-    n.countAttempt();
-    switch (n.getChannel()) {
-      case IN_APP -> n.markSent(now);
-      case SMS -> sendSms(n, now);
-      case EMAIL, PUSH, WHATSAPP -> fail(n, "CHANNEL_NOT_SUPPORTED", true, now);
-    }
+  @Transactional
+  public void recordSent(SmsClaim claim, Instant now) {
+    current(claim).ifPresent(n -> n.markSent(now));
   }
 
-  private void sendSms(Notification n, Instant now) {
-    Optional<Template> template = templates.find(n.getTemplateCode());
-    if (template.isEmpty()) {
-      fail(n, "TEMPLATE_NOT_CONFIGURED", true, now);
-      return;
+  @Transactional
+  public void recordFailure(SmsClaim claim, String error, boolean permanent, Instant now) {
+    current(claim).ifPresent(n -> fail(n, error, permanent, now));
+  }
+
+  /** The claim was not attempted (e.g. provider unreachable): retry later, attempt not counted. */
+  @Transactional
+  public void release(SmsClaim claim, Instant now) {
+    current(claim).ifPresent(n -> n.release(now.plus(settings.initialBackoff())));
+  }
+
+  /** The claimed row, unless the lease ran out and another dispatcher claimed it since. */
+  private Optional<Notification> current(SmsClaim claim) {
+    Optional<Notification> row =
+        notifications
+            .findById(claim.id())
+            .filter(n ->
+                n.getVersion() == claim.version() && n.getStatus() == NotificationStatus.PENDING);
+    if (row.isEmpty()) {
+      log.warn("event=notification_lease_lost id={}", claim.publicId());
     }
-    try {
-      sms.send(n.getRecipient(), template.get().msg91TemplateId(), n.getPayload());
-      n.markSent(now);
-    } catch (SmsDeliveryException e) {
-      fail(n, e.getMessage(), e.isPermanent(), now);
-    } catch (RuntimeException e) {
-      // Exception messages may echo request data: store the type only.
-      fail(n, "UNEXPECTED_ERROR " + e.getClass().getSimpleName(), false, now);
-    }
+    return row;
   }
 
   private void fail(Notification n, String error, boolean permanent, Instant now) {

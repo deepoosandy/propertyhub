@@ -46,18 +46,28 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
           + " and n.status = com.propertyhub.notification.domain.NotificationStatus.SENT")
   long countUnread(@Param("userId") long userId);
 
+  /** Id of one of the user's delivered in-app items (plain read, no lock). */
   @Query(
-      "select n from Notification n where n.publicId = :publicId and n.userId = :userId"
+      "select n.id from Notification n where n.publicId = :publicId and n.userId = :userId"
           + " and n.channel = com.propertyhub.notification.api.NotificationChannel.IN_APP"
           + " and n.status = com.propertyhub.notification.domain.NotificationStatus.SENT")
-  Optional<Notification> findInboxItem(
-      @Param("publicId") String publicId, @Param("userId") long userId);
+  Optional<Long> findInboxItemId(@Param("publicId") String publicId, @Param("userId") long userId);
 
+  /** Ids of the user's unread in-app items (plain read, no lock), ascending. */
+  @Query(
+      "select n.id from Notification n where n.userId = :userId and n.readAt is null"
+          + " and n.channel = com.propertyhub.notification.api.NotificationChannel.IN_APP"
+          + " and n.status = com.propertyhub.notification.domain.NotificationStatus.SENT"
+          + " order by n.id")
+  List<Long> findUnreadIds(@Param("userId") long userId);
+
+  /**
+   * Conditional, idempotent read marker. Locks only primary-key rows (ascending), so single reads
+   * and read-all never deadlock each other the way a secondary-index scan would.
+   */
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query(
       "update Notification n set n.readAt = :now, n.updatedAt = :now, n.version = n.version + 1"
-          + " where n.userId = :userId and n.readAt is null"
-          + " and n.channel = com.propertyhub.notification.api.NotificationChannel.IN_APP"
-          + " and n.status = com.propertyhub.notification.domain.NotificationStatus.SENT")
-  int markAllRead(@Param("userId") long userId, @Param("now") Instant now);
+          + " where n.id in :ids and n.readAt is null")
+  int markRead(@Param("ids") List<Long> ids, @Param("now") Instant now);
 }

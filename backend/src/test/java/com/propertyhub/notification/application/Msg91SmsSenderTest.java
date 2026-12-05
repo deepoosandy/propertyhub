@@ -12,6 +12,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -97,6 +98,44 @@ class Msg91SmsSenderTest {
         .andRespond(
             withSuccess("{\"type\":\"error\",\"message\":\"x\"}", MediaType.APPLICATION_JSON));
     assertFailure(false, "MSG91_REJECTED");
+  }
+
+  @Test
+  void requestErrorsReportedByMsg91AreNotRetried() {
+    for (String message :
+        List.of("Invalid template id", "DLT template not approved", "Authentication failure")) {
+      server.reset();
+      server
+          .expect(requestTo(URL))
+          .andRespond(
+              withSuccess(
+                  "{\"type\":\"error\",\"message\":\"" + message + "\"}",
+                  MediaType.APPLICATION_JSON));
+      assertFailure(true, "MSG91_REJECTED_PERMANENT");
+    }
+  }
+
+  @Test
+  void unreachableProviderIsRetriedAndFlagged() {
+    server
+        .expect(requestTo(URL))
+        .andRespond(request -> {
+          throw new java.net.SocketTimeoutException("Read timed out");
+        });
+    assertFailure(false, SmsDeliveryException.UNREACHABLE);
+  }
+
+  @Test
+  void toStringHidesSecretsAndPhones() {
+    assertThat(props("secret-key").toString()).doesNotContain("secret-key").contains("***");
+    assertThat(
+            com.propertyhub.notification.api.NotificationRequest.sms(
+                    1L, PHONE, "ENQUIRY_RECEIVED", Map.of("buyerName", "Asha"))
+                .toString())
+        .doesNotContain("9876543210")
+        .doesNotContain("Asha")
+        .contains("+91******3210")
+        .contains("buyerName");
   }
 
   @Test
