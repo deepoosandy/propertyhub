@@ -69,8 +69,8 @@ npm run gen:api      # regenerate types from docs/api-contract.yaml
 
 - TypeScript pinned to 5.9: `openapi-typescript` does not support TS 7 yet. Lint is `oxlint` (Vite template default).
 - **API modes** (`src/shared/config/env.ts`; values in `.env.development`, no secrets):
-  - *Real backend (dev default):* `VITE_USE_MOCKS=false`, `VITE_MOCK_UNBUILT=true`. Vite proxies `/api` and `/media` (image URLs are relative in the backend's local profile) to :8080. MSW (`src/mocks/unbuilt.ts`) serves **only** endpoints the backend lacks (contact reveal, enquiries) and passes everything else through; any bearer token counts as logged in there. The OTP is the backend's dev code; UI copy never shows a code.
-  - *Full mock:* `VITE_USE_MOCKS=true npm run dev` (or edit `.env.development`): all of `src/mocks/handlers.ts`, no backend. OTP `123456`; `+919999900000` = ADMIN, `+919999900001` = MODERATOR, `+919876543210` owns a seeded rejected + expired listing.
+  - *Real backend (dev default):* `VITE_USE_MOCKS=false`, `VITE_MOCK_UNBUILT=true`. Vite proxies `/api` and `/media` (image URLs are relative in the backend's local profile) to :8080. MSW (`src/mocks/unbuilt.ts`) serves **only** endpoints the backend lacks (contact reveal) and passes everything else through; any bearer token counts as logged in there. The OTP is the backend's dev code; UI copy never shows a code.
+  - *Full mock:* `VITE_USE_MOCKS=true npm run dev` (or edit `.env.development`): all of `src/mocks/handlers.ts`, no backend. OTP `123456`; `+919999900000` = ADMIN, `+919999900001` = MODERATOR, `+919999900002` = VERIFIED BROKER (CRM mocks), `+919876543210` owns a seeded rejected + expired listing.
   - Tests always run full mock (`vite.config.ts` test env) via `msw/node`; `src/test/setup.ts` resets mock state after each test.
   - When the backend builds an endpoint, move its handler from `unbuilt.ts` into `handlers.ts`.
 - Search and details routes are lazy-loaded; keep new areas (`/crm`, `/admin`) lazy too.

@@ -2,15 +2,14 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useAuth } from '@/features/auth'
+import { ApiError } from '@/shared/api/http'
 import { errorMessage } from '@/shared/lib/errors'
+import { ENQUIRY_ERRORS, enquiryError } from '../errors'
 import { Button, Input, OtpInput, PhoneInput, Sheet, Textarea } from '@/shared/ui'
 import { useCreateEnquiry, useRequestEnquiryOtp } from '../api'
 import { enquiryFormSchema, type EnquiryForm } from '../schema'
 
 const DEFAULT_MESSAGE = "I'm interested in this property. Please share details."
-
-// Only codes present in docs/api-contract.yaml. Others fall back to global copy (see flow open question 2).
-const OTP_ERRORS = { OTP_INVALID: 'That code is incorrect. Check the SMS and try again.' }
 
 interface Props {
   open: boolean
@@ -67,8 +66,16 @@ export function EnquirySheet({ open, onClose, publicId, posterName }: Props) {
     try {
       if (signedIn) {
         // Contract: logged-in users enquire without an OTP.
-        await createEnquiry.mutateAsync({ name, message, channel: 'FORM' })
-        setStep({ kind: 'done' })
+        try {
+          await createEnquiry.mutateAsync({ name, message, channel: 'FORM' })
+          setStep({ kind: 'done' })
+        } catch (e) {
+          // Session gone (signed out elsewhere): fall back to the OTP flow for this phone.
+          if (e instanceof ApiError && e.code === 'OTP_REQUIRED') {
+            createEnquiry.reset()
+            await sendOtp(phone)
+          } else throw e
+        }
       } else {
         await sendOtp(phone)
       }
@@ -116,9 +123,9 @@ export function EnquirySheet({ open, onClose, publicId, posterName }: Props) {
             hint={`${message.length}/1000`}
             {...form.register('message')}
           />
-          {(requestOtp.error ?? (signedIn && createEnquiry.error)) && (
+          {(requestOtp.error ?? createEnquiry.error) && (
             <p role="alert" className="text-meta text-danger-600">
-              {errorMessage(requestOtp.error ?? createEnquiry.error)}
+              {requestOtp.error ? errorMessage(requestOtp.error, ENQUIRY_ERRORS) : enquiryError(createEnquiry.error)}
             </p>
           )}
           <Button type="submit" size="lg" block loading={requestOtp.isPending || createEnquiry.isPending}>
@@ -131,14 +138,14 @@ export function EnquirySheet({ open, onClose, publicId, posterName }: Props) {
         <div className="flex flex-col gap-4">
           <p className="text-body">
             Enter the code sent to <strong className="text-ink-900">+91 {phone}</strong>{' '}
-            <button type="button" className="text-primary-600 underline" onClick={() => setStep({ kind: 'form' })}>
+            <button type="button" className="text-primary-600 underline" onClick={() => { createEnquiry.reset(); setStep({ kind: 'form' }) }}>
               Change
             </button>
           </p>
           <OtpInput
             value={code}
             onChange={setCode}
-            error={createEnquiry.error ? errorMessage(createEnquiry.error, OTP_ERRORS) : undefined}
+            error={createEnquiry.error ? enquiryError(createEnquiry.error) : undefined}
           />
           {secondsLeft > 0 ? (
             <p className="text-meta text-ink-500">Resend code in 0:{String(secondsLeft).padStart(2, '0')}</p>
@@ -160,7 +167,7 @@ export function EnquirySheet({ open, onClose, publicId, posterName }: Props) {
       {step.kind === 'done' && (
         <div role="status" className="flex flex-col gap-2 py-4 text-center">
           <p className="text-title font-semibold text-success-600">✔ Enquiry sent</p>
-          <p className="text-body">{posterName ?? 'The poster'} will contact you soon.</p>
+          <p className="text-body">{posterName || 'The poster'} will contact you soon.</p>
         </div>
       )}
     </Sheet>

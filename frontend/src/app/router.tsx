@@ -16,6 +16,14 @@ const shortlistPage = () => import('@/features/listings').then((m) => ({ Compone
 const moderationPage = () => import('@/features/admin').then((m) => ({ Component: m.ModerationQueuePage }))
 const reviewPage = () => import('@/features/admin').then((m) => ({ Component: m.ReviewPage }))
 const brokersPage = () => import('@/features/admin').then((m) => ({ Component: m.BrokerQueuePage }))
+const crmLayout = () => import('@/features/crm').then((m) => ({ Component: m.CrmLayout }))
+const crmDashboard = () => import('@/features/crm').then((m) => ({ Component: m.DashboardPage }))
+const crmLeads = () => import('@/features/crm').then((m) => ({ Component: m.LeadsPage }))
+const crmLeadForm = () => import('@/features/crm').then((m) => ({ Component: m.LeadFormPage }))
+const crmLead = () => import('@/features/crm').then((m) => ({ Component: m.LeadDetailPage }))
+const crmVisits = () => import('@/features/crm').then((m) => ({ Component: m.VisitsPage }))
+const inboxPage = () => import('@/features/enquiries').then((m) => ({ Component: m.EnquiryInboxPage }))
+const notificationsPage = () => import('@/features/notifications/NotificationsPage').then((m) => ({ Component: m.NotificationsPage }))
 const detailsPage = () => import('@/features/listings').then((m) => ({ Component: m.PropertyDetailsPage }))
 
 export const routes: RouteObject[] = [
@@ -38,6 +46,23 @@ export const routes: RouteObject[] = [
           { path: 'account/listings', lazy: myListingsPage },
           { path: 'post-property', lazy: postPage },
           { path: 'post-property/:id', lazy: postPage },
+          { path: 'me/enquiries', element: <Navigate to="/me/enquiries/received" replace /> },
+          { path: 'me/enquiries/received', lazy: inboxPage },
+          { path: 'me/enquiries/sent', lazy: inboxPage },
+          { path: 'notifications', lazy: notificationsPage },
+          // CRM: any signed-in user may open it; the API decides access (403 → gate inside CrmLayout).
+          {
+            path: 'crm',
+            lazy: crmLayout,
+            children: [
+              { index: true, lazy: crmDashboard },
+              { path: 'leads', lazy: crmLeads },
+              { path: 'leads/new', lazy: crmLeadForm },
+              { path: 'leads/:id', lazy: crmLead },
+              { path: 'leads/:id/edit', lazy: crmLeadForm },
+              { path: 'visits', lazy: crmVisits },
+            ],
+          },
           {
             element: (
               <RequireRole role="ADMIN">

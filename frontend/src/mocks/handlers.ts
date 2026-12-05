@@ -4,6 +4,8 @@ import { adminHandlers, isCityActive, isLocalityActive } from './admin'
 import { authHandlers, MOCK_OTP } from './auth'
 import { cities, localities, properties, toSummary } from './data'
 import { canView, listingHandlers, viewFor } from './listings'
+import { crmHandlers } from './crm'
+import { enquiryHandlers } from './enquiries'
 import { moderationHandlers } from './moderation'
 import { notificationHandlers } from './notifications'
 import { shortlistHandlers, withShortlist } from './shortlist'
@@ -29,6 +31,8 @@ export const handlers = [
   ...moderationHandlers,
   ...shortlistHandlers,
   ...notificationHandlers,
+  ...crmHandlers,
+  ...enquiryHandlers,
   ...unbuiltHandlers(),
 
   http.get(`${API}/cities`, async () => {

@@ -60,3 +60,11 @@ it('shows not-available for unknown listing', async () => {
   renderRoute('/lucknow/gomti-nagar/property/x-NOPE')
   expect(await screen.findByText('This listing is no longer available')).toBeInTheDocument()
 })
+
+it('shows the poster role alone when the API omits the name', async () => {
+  server.use(http.get('*/properties/:publicId', () => HttpResponse.json({ ...active, poster: { type: 'OWNER' } })))
+  renderRoute(propertyPath(active))
+  await screen.findByRole('heading', { level: 1 })
+  expect(screen.getAllByText('Owner', { selector: 'p' }).length).toBeGreaterThan(0)
+  expect(screen.queryByText(/· Owner/)).not.toBeInTheDocument()
+})

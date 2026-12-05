@@ -77,3 +77,50 @@ export function propertyPath(p: Pick<PropertySummary, 'id' | 'slug' | 'city' | '
   const locality = p.locality?.slug ?? 'all'
   return `/${city}/${locality}/property/${p.slug}-${p.id}`
 }
+
+const IST = 'Asia/Kolkata'
+const timeFmt = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: IST })
+const weekdayFmt = new Intl.DateTimeFormat('en-IN', { weekday: 'short', timeZone: IST })
+const dayMonthFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: IST })
+const dayKeyFmt = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: IST })
+
+/** "5:00 PM" (Asia/Kolkata). */
+export const formatTime = (iso: string): string => timeFmt.format(new Date(iso)).replace(/\s?(am|pm)$/i, (m) => ` ${m.trim().toUpperCase()}`)
+
+/** "2026-12-05": the calendar day in Asia/Kolkata (for grouping and comparisons). */
+export const istDayKey = (d: Date | string): string => dayKeyFmt.format(typeof d === 'string' ? new Date(d) : d)
+
+/** "Today, 5:00 PM" · "Tomorrow, 10:00 AM" · "Yesterday 5:00 PM" · "Fri, 4:30 PM" (this week) · "12 Dec, 4:30 PM". */
+export function formatDayTime(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso)
+  const dayMs = 86_400_000
+  const key = istDayKey(date)
+  const time = formatTime(iso)
+  if (key === istDayKey(now)) return `Today, ${time}`
+  if (key === istDayKey(new Date(now.getTime() + dayMs))) return `Tomorrow, ${time}`
+  if (key === istDayKey(new Date(now.getTime() - dayMs))) return `Yesterday, ${time}`
+  if (Math.abs(date.getTime() - now.getTime()) < 6 * dayMs) return `${weekdayFmt.format(date)}, ${time}`
+  return `${dayMonthFmt.format(date)}, ${time}`
+}
+
+/** "just now" · "5 min ago" · "2 h ago" · "3 days ago" · else "12 Nov 2026". */
+export function formatAgo(iso: string, now: Date = new Date()): string {
+  const minutes = Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000)
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${minutes} min ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} h ago`
+  const days = Math.floor(hours / 24)
+  if (days === 1) return 'yesterday'
+  if (days < 7) return `${days} days ago`
+  return dateFmt.format(new Date(iso))
+}
+
+/** "+91 98765 43210" from E.164 (other shapes are returned as given). */
+export function formatPhone(phone: string): string {
+  const m = /^\+91(\d{5})(\d{5})$/.exec(phone)
+  return m ? `+91 ${m[1]} ${m[2]}` : phone
+}
+
+/** The 10 national digits of an Indian number, for tel: / wa.me links. */
+export const phoneDigits = (phone: string): string => phone.replace(/\D/g, '').slice(-10)
