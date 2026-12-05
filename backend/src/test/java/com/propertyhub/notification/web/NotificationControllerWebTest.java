@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.propertyhub.notification.api.NotificationTarget;
 import com.propertyhub.notification.application.NotificationService;
 import com.propertyhub.notification.application.NotificationView;
 import com.propertyhub.shared.web.NotFoundException;
@@ -40,6 +41,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 class NotificationControllerWebTest {
 
   private static final String ID = "01JABCDEFGHJKMNPQRSTVWXYZ0";
+  private static final String LEAD_ID = "01JABCDEFGHJKMNPQRSTVWXYZ1";
   private static final String BASE = "/api/v1/me/notifications";
 
   @Autowired private MockMvc mvc;
@@ -74,7 +76,14 @@ class NotificationControllerWebTest {
             new PageResponse<>(
                 List.of(
                     new NotificationView(
-                        ID, "ENQUIRY_RECEIVED", "New enquiry", "Asha", false, at, null)),
+                        ID,
+                        "ENQUIRY_RECEIVED",
+                        "New enquiry",
+                        "Asha",
+                        false,
+                        at,
+                        null,
+                        NotificationTarget.lead(LEAD_ID))),
                 1,
                 5,
                 6,
@@ -93,6 +102,8 @@ class NotificationControllerWebTest {
         .andExpect(jsonPath("$.items[0].read").value(false))
         .andExpect(jsonPath("$.items[0].createdAt").value("2026-12-05T10:00:00Z"))
         .andExpect(jsonPath("$.items[0].readAt").doesNotExist())
+        .andExpect(jsonPath("$.items[0].target.type").value("LEAD"))
+        .andExpect(jsonPath("$.items[0].target.publicId").value(LEAD_ID))
         .andExpect(jsonPath("$.totalItems").value(6))
         .andExpect(jsonPath("$.totalPages").value(2));
   }

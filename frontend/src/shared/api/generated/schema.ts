@@ -1204,7 +1204,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** My in-app notifications, newest first */
+        /** My in-app notifications that are due (scheduled time passed), newest first */
         get: {
             parameters: {
                 query?: {
@@ -2761,10 +2761,20 @@ export interface components {
             title: string;
             body?: string;
             read: boolean;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the item appeared in the inbox (its scheduled time; a reminder appears when due). The list is ordered by it, newest first.
+             */
             createdAt: string;
             /** Format: date-time */
             readAt?: string;
+            target?: components["schemas"]["NotificationTarget"];
+        };
+        /** @description What the item links to (absent when it links nowhere). ENQUIRY = an enquiry I sent, LEAD = my lead the item is about (e.g. a new enquiry), FOLLOW_UP and SITE_VISIT = CRM items. publicId is the target's id. */
+        NotificationTarget: {
+            /** @enum {string} */
+            type: "ENQUIRY" | "LEAD" | "FOLLOW_UP" | "SITE_VISIT";
+            publicId: string;
         };
         NotificationPage: components["schemas"]["PageMeta"] & {
             items?: components["schemas"]["Notification"][];

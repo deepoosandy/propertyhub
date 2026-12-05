@@ -9,6 +9,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 /** Soft-deleted listings ({@code deleted_at} set) are invisible through these queries. */
 public interface PropertyRepository extends JpaRepository<Property, Long> {
@@ -58,4 +59,14 @@ public interface PropertyRepository extends JpaRepository<Property, Long> {
           + " where p.id in :ids and p.status = :active and p.expiresAt < :now"
           + " and p.deletedAt is null")
   int expire(Collection<Long> ids, PropertyStatus active, PropertyStatus expired, Instant now);
+
+  /**
+   * Atomic {@code enquiry_count + 1} (native: the counter is not mapped on the entity, and the
+   * listing's {@code version} is left alone so a poster's concurrent edit does not conflict).
+   */
+  @Modifying
+  @Query(
+      value = "UPDATE properties SET enquiry_count = enquiry_count + 1 WHERE id = :id",
+      nativeQuery = true)
+  int incrementEnquiryCount(@Param("id") long id);
 }

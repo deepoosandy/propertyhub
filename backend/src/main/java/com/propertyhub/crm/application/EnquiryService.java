@@ -15,6 +15,10 @@ import com.propertyhub.identity.api.UserContact;
 import com.propertyhub.listing.api.EnquiryTarget;
 import com.propertyhub.listing.api.ListingLookupApi;
 import com.propertyhub.listing.api.ListingSummaryViews.PropertySummaryView;
+import com.propertyhub.notification.api.NotificationApi;
+import com.propertyhub.notification.api.NotificationRequest;
+import com.propertyhub.notification.api.NotificationTarget;
+import com.propertyhub.notification.api.NotificationTemplates;
 import com.propertyhub.shared.security.RateLimitRule;
 import com.propertyhub.shared.security.RateLimiter;
 import com.propertyhub.shared.web.BadRequestException;
@@ -58,11 +62,15 @@ public class EnquiryService {
   private static final Logger log = LoggerFactory.getLogger(EnquiryService.class);
   private static final int MAX_WRITE_ATTEMPTS = 3;
 
+  /** Payload {@code buyerName} when a signed-out buyer gave no name. */
+  static final String UNNAMED_BUYER = "A buyer";
+
   private final EnquiryRepository enquiries;
   private final LeadRepository leads;
   private final LeadActivityRepository activities;
   private final ListingLookupApi listings;
   private final IdentityApi identity;
+  private final NotificationApi notifications;
   private final RateLimiter rateLimiter;
   private final CrmProperties properties;
   private final ApplicationEventPublisher events;
@@ -75,6 +83,7 @@ public class EnquiryService {
       LeadActivityRepository activities,
       ListingLookupApi listings,
       IdentityApi identity,
+      NotificationApi notifications,
       RateLimiter rateLimiter,
       CrmProperties properties,
       ApplicationEventPublisher events,
@@ -85,6 +94,7 @@ public class EnquiryService {
     this.activities = activities;
     this.listings = listings;
     this.identity = identity;
+    this.notifications = notifications;
     this.rateLimiter = rateLimiter;
     this.properties = properties;
     this.events = events;
@@ -123,7 +133,7 @@ public class EnquiryService {
           CrmErrors.OWN_LISTING_ENQUIRY, "You cannot enquire about your own listing");
     }
 
-    Written written = write(target, buyer, command);
+    Written written = write(target, poster, buyer, command);
     PropertySummaryView summary = listings.findSummaries(List.of(target.id())).get(target.id());
     log.info(
         "event=enquiry_created enquiryId={} propertyId={} newLead={} anonymous={}",
@@ -152,10 +162,11 @@ public class EnquiryService {
 
   private record Written(Enquiry enquiry, boolean newLead) {}
 
-  private Written write(EnquiryTarget target, Buyer buyer, EnquiryCommand command) {
+  private Written write(
+      EnquiryTarget target, UserContact poster, Buyer buyer, EnquiryCommand command) {
     for (int attempt = 1; ; attempt++) {
       try {
-        return writeTx.execute(status -> writeOnce(target, buyer, command));
+        return writeTx.execute(status -> writeOnce(target, poster, buyer, command));
       } catch (DataIntegrityViolationException | ConcurrencyFailureException e) {
         if (attempt >= MAX_WRITE_ATTEMPTS) {
           throw e;
@@ -169,7 +180,8 @@ public class EnquiryService {
     }
   }
 
-  private Written writeOnce(EnquiryTarget target, Buyer buyer, EnquiryCommand command) {
+  private Written writeOnce(
+      EnquiryTarget target, UserContact poster, Buyer buyer, EnquiryCommand command) {
     Instant now = clock.instant();
     Lead lead = leads.findLiveForUpdate(target.posterUserId(), buyer.phone()).orElse(null);
     rejectIfTooSoon(target.id(), buyer.phone(), now);
@@ -213,6 +225,8 @@ public class EnquiryService {
             enquiry.getPublicId(),
             target.publicId(),
             now));
+    listings.recordEnquiry(target.id());
+    notify(target, poster, buyer, lead, enquiry);
     events.publishEvent(
         new EnquiryCreated(
             enquiry.getId(),
@@ -226,6 +240,48 @@ public class EnquiryService {
             newLead,
             now));
     return new Written(enquiry, newLead);
+  }
+
+  /**
+   * REQ-004 rule 2, written to the outbox in the enquiry's transaction: the poster gets an SMS and
+   * an in-app item linking to their lead; the buyer an SMS confirmation and, with an account, an
+   * in-app item linking to the enquiry. The payload never carries the buyer's phone.
+   */
+  private void notify(
+      EnquiryTarget target, UserContact poster, Buyer buyer, Lead lead, Enquiry enquiry) {
+    Map<String, String> payload =
+        Map.of(
+            "buyerName",
+            buyer.name() != null ? buyer.name() : UNNAMED_BUYER,
+            "propertyTitle",
+            target.title());
+    if (poster != null && poster.phone() != null) {
+      notifications.enqueue(
+          NotificationRequest.sms(
+              target.posterUserId(),
+              poster.phone(),
+              NotificationTemplates.ENQUIRY_RECEIVED,
+              payload));
+    }
+    notifications.enqueue(
+        NotificationRequest.inApp(
+            target.posterUserId(),
+            NotificationTemplates.ENQUIRY_RECEIVED,
+            payload,
+            null,
+            NotificationTarget.lead(lead.getPublicId())));
+    notifications.enqueue(
+        NotificationRequest.sms(
+            buyer.userId(), buyer.phone(), NotificationTemplates.ENQUIRY_CONFIRMATION, payload));
+    if (buyer.userId() != null) {
+      notifications.enqueue(
+          NotificationRequest.inApp(
+              buyer.userId(),
+              NotificationTemplates.ENQUIRY_CONFIRMATION,
+              payload,
+              null,
+              NotificationTarget.enquiry(enquiry.getPublicId())));
+    }
   }
 
   /** 24 h rule (REQ-003): same phone + listing at most once per window. */

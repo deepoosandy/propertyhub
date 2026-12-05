@@ -575,7 +575,7 @@ paths:
   /me/notifications:
     get:
       tags: [Notifications]
-      summary: My in-app notifications, newest first
+      summary: My in-app notifications that are due (scheduled time passed), newest first
       parameters:
         - name: unreadOnly
           in: query
@@ -1475,8 +1475,17 @@ components:
         title: { type: string }
         body: { type: string }
         read: { type: boolean }
-        createdAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time, description: 'When the item appeared in the inbox (its scheduled time; a reminder appears when due). The list is ordered by it, newest first.' }
         readAt: { type: string, format: date-time }
+        target:
+          $ref: '#/components/schemas/NotificationTarget'
+    NotificationTarget:
+      type: object
+      description: What the item links to (absent when it links nowhere). ENQUIRY = an enquiry I sent, LEAD = my lead the item is about (e.g. a new enquiry), FOLLOW_UP and SITE_VISIT = CRM items. publicId is the target's id.
+      required: [type, publicId]
+      properties:
+        type: { type: string, enum: [ENQUIRY, LEAD, FOLLOW_UP, SITE_VISIT] }
+        publicId: { type: string, minLength: 26, maxLength: 26 }
     NotificationPage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'

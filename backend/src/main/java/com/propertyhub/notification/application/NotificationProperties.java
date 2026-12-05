@@ -9,11 +9,22 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * {@code app.notification}: template catalogue and dispatcher settings (REQ-004).
  *
  * @param templates by template code
+ * @param smsVariableMaxLength longest SMS template variable value (DLT variables are length
+ *     limited); longer values are cut with an ellipsis. In-app items keep the full values.
  */
 @ConfigurationProperties("app.notification")
-public record NotificationProperties(Map<String, Template> templates, Dispatcher dispatcher) {
+public record NotificationProperties(
+    Map<String, Template> templates, Dispatcher dispatcher, Integer smsVariableMaxLength) {
+
+  public static final int DEFAULT_SMS_VARIABLE_MAX_LENGTH = 30;
 
   public NotificationProperties {
+    if (smsVariableMaxLength == null) {
+      smsVariableMaxLength = DEFAULT_SMS_VARIABLE_MAX_LENGTH;
+    }
+    if (smsVariableMaxLength < 2) {
+      throw new IllegalArgumentException("app.notification.sms-variable-max-length must be >= 2");
+    }
     templates = templates == null ? Map.of() : Map.copyOf(templates);
     if (dispatcher == null) {
       dispatcher =

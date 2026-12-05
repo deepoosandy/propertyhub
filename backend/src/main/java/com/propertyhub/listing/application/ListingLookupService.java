@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -48,5 +49,11 @@ public class ListingLookupService implements ListingLookupApi {
       byId.put(found.get(i).getId(), summaries.get(i));
     }
     return byId;
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void recordEnquiry(long propertyId) {
+    properties.incrementEnquiryCount(propertyId);
   }
 }

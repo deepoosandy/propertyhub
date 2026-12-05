@@ -29,13 +29,14 @@ class NotificationDeliveryServiceTest {
   private final NotificationProperties props =
       new NotificationProperties(
           Map.of("ENQUIRY_RECEIVED", new Template("t", "b", "flow-1")),
-          new Dispatcher(10, 3, Duration.ofMinutes(1), Duration.ofMinutes(3), LEASE));
+          new Dispatcher(10, 3, Duration.ofMinutes(1), Duration.ofMinutes(3), LEASE),
+          null);
   private final NotificationDeliveryService service =
       new NotificationDeliveryService(repo, new NotificationTemplateCatalog(props), props);
 
   private static Notification smsRow(String template) {
     return new Notification(
-        7L, NotificationChannel.SMS, template, PHONE, Map.of("propertyTitle", "Flat"), NOW);
+        7L, NotificationChannel.SMS, template, PHONE, Map.of("propertyTitle", "Flat"), NOW, null);
   }
 
   /** Claims one row and makes the repository return it for the recording step. */
@@ -130,10 +131,12 @@ class NotificationDeliveryServiceTest {
   @Test
   void inAppSettlesAndUndeliverableRowsFailDuringClaim() {
     Notification inApp =
-        new Notification(7L, NotificationChannel.IN_APP, "ENQUIRY_RECEIVED", null, Map.of(), NOW);
+        new Notification(
+            7L, NotificationChannel.IN_APP, "ENQUIRY_RECEIVED", null, Map.of(), NOW, null);
     Notification unknown = smsRow("GONE");
     Notification email =
-        new Notification(7L, NotificationChannel.EMAIL, "ENQUIRY_RECEIVED", "a@b.c", Map.of(), NOW);
+        new Notification(
+            7L, NotificationChannel.EMAIL, "ENQUIRY_RECEIVED", "a@b.c", Map.of(), NOW, null);
     when(repo.lockDue(NOW, 10)).thenReturn(List.of(inApp, unknown, email));
 
     Batch batch = service.claimDue(NOW);
@@ -141,6 +144,8 @@ class NotificationDeliveryServiceTest {
     assertThat(batch.size()).isEqualTo(3);
     assertThat(batch.sms()).isEmpty();
     assertThat(inApp.getStatus()).isEqualTo(NotificationStatus.SENT);
+    assertThat(inApp.getScheduledAt()).isEqualTo(NOW); // not leased: keeps its inbox position
+    assertThat(inApp.getAttempts()).isZero();
     assertThat(unknown.getStatus()).isEqualTo(NotificationStatus.FAILED);
     assertThat(unknown.getLastError()).isEqualTo("TEMPLATE_NOT_CONFIGURED");
     assertThat(email.getStatus()).isEqualTo(NotificationStatus.FAILED);

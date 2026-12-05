@@ -27,6 +27,10 @@ import com.propertyhub.identity.api.IdentityApi;
 import com.propertyhub.identity.api.UserContact;
 import com.propertyhub.listing.api.EnquiryTarget;
 import com.propertyhub.listing.api.ListingLookupApi;
+import com.propertyhub.notification.api.NotificationApi;
+import com.propertyhub.notification.api.NotificationChannel;
+import com.propertyhub.notification.api.NotificationRequest;
+import com.propertyhub.notification.api.NotificationTarget;
 import com.propertyhub.shared.security.InMemoryRateLimiter;
 import com.propertyhub.shared.security.RateLimitRule;
 import com.propertyhub.shared.web.ApiException;
@@ -64,6 +68,7 @@ class EnquiryServiceTest {
   private final LeadActivityRepository activities = mock(LeadActivityRepository.class);
   private final ListingLookupApi listings = mock(ListingLookupApi.class);
   private final IdentityApi identity = mock(IdentityApi.class);
+  private final NotificationApi notifications = mock(NotificationApi.class);
   private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
   private final PlatformTransactionManager txManager = mock(PlatformTransactionManager.class);
   private final CrmProperties properties =
@@ -84,6 +89,7 @@ class EnquiryServiceTest {
             activities,
             listings,
             identity,
+            notifications,
             new InMemoryRateLimiter(clock),
             properties,
             events,
@@ -280,6 +286,95 @@ class EnquiryServiceTest {
     assertThat(enquiry.getValue().getBuyerPhone()).isEqualTo(BUYER_PHONE);
     assertThat(enquiry.getValue().getBuyerName()).isEqualTo("Anon");
     assertThat(enquiry.getValue().getBuyerUserId()).isEqualTo(BUYER_ID);
+  }
+
+  private List<NotificationRequest> enqueued() {
+    ArgumentCaptor<NotificationRequest> captor = ArgumentCaptor.forClass(NotificationRequest.class);
+    verify(notifications, org.mockito.Mockito.atLeast(0)).enqueue(captor.capture());
+    return captor.getAllValues();
+  }
+
+  @Test
+  void enquiryAlertsPosterAndSignedInBuyerAndCountsTheEnquiry() {
+    service.create(BUYER, LISTING, command("Ravi", null), IP);
+
+    ArgumentCaptor<Enquiry> enquiry = ArgumentCaptor.forClass(Enquiry.class);
+    verify(enquiries).save(enquiry.capture());
+    ArgumentCaptor<Lead> lead = ArgumentCaptor.forClass(Lead.class);
+    verify(leads).saveAndFlush(lead.capture());
+    verify(listings).recordEnquiry(PROPERTY_ID);
+
+    Map<String, String> payload = Map.of("buyerName", "Ravi", "propertyTitle", "Flat");
+    assertThat(enqueued())
+        .containsExactly(
+            new NotificationRequest(
+                POSTER_ID,
+                NotificationChannel.SMS,
+                "ENQUIRY_RECEIVED",
+                POSTER_PHONE,
+                payload,
+                null,
+                null),
+            NotificationRequest.inApp(
+                POSTER_ID,
+                "ENQUIRY_RECEIVED",
+                payload,
+                null,
+                NotificationTarget.lead(lead.getValue().getPublicId())),
+            new NotificationRequest(
+                BUYER_ID,
+                NotificationChannel.SMS,
+                "ENQUIRY_CONFIRMATION",
+                BUYER_PHONE,
+                payload,
+                null,
+                null),
+            NotificationRequest.inApp(
+                BUYER_ID,
+                "ENQUIRY_CONFIRMATION",
+                payload,
+                null,
+                NotificationTarget.enquiry(enquiry.getValue().getPublicId())));
+  }
+
+  @Test
+  void guestBuyerGetsOnlyAnSmsAndNoPhoneInAnyPayload() {
+    when(identity.verifyEnquiryOtp(any(), any(), eq(BUYER_PHONE), any())).thenReturn(BUYER_PHONE);
+    when(identity.findActiveUserIdByPhone(BUYER_PHONE)).thenReturn(Optional.empty());
+
+    service.create(
+        null,
+        LISTING,
+        new EnquiryCommand(null, "9876541234", "01JABCDEFGHJKMNPQRSTVWXYZ1", "123456", null, null),
+        IP);
+
+    List<NotificationRequest> sent = enqueued();
+    assertThat(sent)
+        .extracting(NotificationRequest::channel, NotificationRequest::templateCode)
+        .containsExactly(
+            org.assertj.core.groups.Tuple.tuple(NotificationChannel.SMS, "ENQUIRY_RECEIVED"),
+            org.assertj.core.groups.Tuple.tuple(NotificationChannel.IN_APP, "ENQUIRY_RECEIVED"),
+            org.assertj.core.groups.Tuple.tuple(NotificationChannel.SMS, "ENQUIRY_CONFIRMATION"));
+    assertThat(sent.get(2).recipient()).isEqualTo(BUYER_PHONE);
+    assertThat(sent.get(2).userId()).isNull();
+    assertThat(sent)
+        .allSatisfy(r -> {
+          assertThat(r.payload())
+              .containsEntry("buyerName", EnquiryService.UNNAMED_BUYER)
+              .containsOnlyKeys("buyerName", "propertyTitle");
+          assertThat(r.payload().values()).noneMatch(v -> v.contains("9876541234"));
+        });
+  }
+
+  @Test
+  void rejectedEnquiryNotifiesNobody() {
+    when(enquiries.findLatestSince(eq(PROPERTY_ID), eq(BUYER_PHONE), any()))
+        .thenReturn(clock.instant().minus(Duration.ofHours(1)));
+
+    assertThatThrownBy(() -> service.create(BUYER, LISTING, command(null, null), IP))
+        .isInstanceOf(TooManyRequestsException.class);
+    verify(notifications, never()).enqueue(any());
+    verify(listings, never()).recordEnquiry(org.mockito.ArgumentMatchers.anyLong());
   }
 
   @Test

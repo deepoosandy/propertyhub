@@ -15,6 +15,7 @@ class NotificationTemplateCatalogTest {
               Map.of(
                   "ENQUIRY_RECEIVED",
                   new Template("New enquiry", "{buyerName} asked about {propertyTitle}", "")),
+              null,
               null));
 
   @Test

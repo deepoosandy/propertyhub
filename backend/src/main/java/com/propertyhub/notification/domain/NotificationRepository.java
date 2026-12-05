@@ -23,43 +23,52 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
       nativeQuery = true)
   List<Notification> lockDue(@Param("now") Instant now, @Param("limit") int limit);
 
-  /** A user's delivered in-app items, newest first (ix_notifications_user_channel_created). */
+  /*
+   * Inbox visibility: the user's IN_APP items whose scheduled_at has passed (future reminders stay
+   * hidden until due). IN_APP rows are always stored SENT, so status is not checked.
+   */
+
+  /** Visible items, newest due first (ix_notifications_user_channel_scheduled). */
   @Query(
       value =
           "select n from Notification n where n.userId = :userId"
               + " and n.channel = com.propertyhub.notification.api.NotificationChannel.IN_APP"
-              + " and n.status = com.propertyhub.notification.domain.NotificationStatus.SENT"
+              + " and n.scheduledAt <= :now"
               + " and (:unreadOnly = false or n.readAt is null)"
-              + " order by n.createdAt desc, n.id desc",
+              + " order by n.scheduledAt desc, n.id desc",
       countQuery =
           "select count(n) from Notification n where n.userId = :userId"
               + " and n.channel = com.propertyhub.notification.api.NotificationChannel.IN_APP"
-              + " and n.status = com.propertyhub.notification.domain.NotificationStatus.SENT"
+              + " and n.scheduledAt <= :now"
               + " and (:unreadOnly = false or n.readAt is null)")
   Page<Notification> findInbox(
-      @Param("userId") long userId, @Param("unreadOnly") boolean unreadOnly, Pageable pageable);
+      @Param("userId") long userId,
+      @Param("unreadOnly") boolean unreadOnly,
+      @Param("now") Instant now,
+      Pageable pageable);
 
-  /** Bell badge (ix_notifications_user_read). */
+  /** Bell badge (ix_notifications_user_channel_read_scheduled). */
   @Query(
       "select count(n) from Notification n where n.userId = :userId and n.readAt is null"
           + " and n.channel = com.propertyhub.notification.api.NotificationChannel.IN_APP"
-          + " and n.status = com.propertyhub.notification.domain.NotificationStatus.SENT")
-  long countUnread(@Param("userId") long userId);
+          + " and n.scheduledAt <= :now")
+  long countUnread(@Param("userId") long userId, @Param("now") Instant now);
 
-  /** Id of one of the user's delivered in-app items (plain read, no lock). */
+  /** Id of one of the user's visible items (plain read, no lock). */
   @Query(
       "select n.id from Notification n where n.publicId = :publicId and n.userId = :userId"
           + " and n.channel = com.propertyhub.notification.api.NotificationChannel.IN_APP"
-          + " and n.status = com.propertyhub.notification.domain.NotificationStatus.SENT")
-  Optional<Long> findInboxItemId(@Param("publicId") String publicId, @Param("userId") long userId);
+          + " and n.scheduledAt <= :now")
+  Optional<Long> findInboxItemId(
+      @Param("publicId") String publicId, @Param("userId") long userId, @Param("now") Instant now);
 
-  /** Ids of the user's unread in-app items (plain read, no lock), ascending. */
+  /** Ids of the user's visible unread items (plain read, no lock), ascending. */
   @Query(
       "select n.id from Notification n where n.userId = :userId and n.readAt is null"
           + " and n.channel = com.propertyhub.notification.api.NotificationChannel.IN_APP"
-          + " and n.status = com.propertyhub.notification.domain.NotificationStatus.SENT"
+          + " and n.scheduledAt <= :now"
           + " order by n.id")
-  List<Long> findUnreadIds(@Param("userId") long userId);
+  List<Long> findUnreadIds(@Param("userId") long userId, @Param("now") Instant now);
 
   /**
    * Conditional, idempotent read marker. Locks only primary-key rows (ascending), so single reads
