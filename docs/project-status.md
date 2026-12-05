@@ -21,7 +21,7 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 
 **Overall:** of the core workflow (**Listing → Moderation → Search → Enquiry → Broker CRM → Follow-up → Site Visit**), **Listing, Moderation and Search** run end to end on the real backend and web app; **Enquiry and Broker CRM** are in progress (T-011). API coverage: **31 of 55** contract operations implemented in the backend.
 
-**Git:** PRs #7–#10 merged to `main` (search and shortlist in #10). `feature/broker-crm` has `main` merged in (`537c10f`, pushed) plus T-011; T-013 notifications merged locally, not yet committed.
+**Git:** PRs #7–#12 merged to `main` (#10 search and shortlist; #11 enquiries → leads T-011; #12 notifications T-013). `feature/broker-crm` is level with `main`; T-012a in progress, uncommitted.
 
 Percentages are estimates by scope, not effort.
 
@@ -143,7 +143,7 @@ Decided (2026-12-05, REQ-003): every VERIFIED broker gets the full CRM free duri
 
 In progress
 - T-011 (done 2026-12-05 after 2 fix rounds: lead city, own-listing check only after OTP, no 24 h answer before OTP, PHONE_NOT_VERIFIED; 673 tests green incl. 18 QA tests; pushed `5367f0b`; migration `V202612051000__crm_init`; new codes ENQUIRY_TOO_SOON, OWN_LISTING_ENQUIRY, OTP_REQUIRED, RATE_LIMITED; rate limits 30/h per IP, 10/h per phone): all `crm` tables, enquiries (logged in or OTP), lead upsert per (poster, buyer phone), same phone + property max once per 24 h, `/me/enquiries/received|sent`, `EnquiryCreated` event.
-- T-013 notifications (built and review fixes done; committed `bc87353`; review approved; 2 minor dispatcher fixes in T-012a; REQ-004: SMS via MSG91 + in-app; follow-up reminder at due time + 08:00 IST daily summary).
+- T-013 notifications (built and review fixes done; merged to `main` in PR #12; review approved; 2 minor dispatcher fixes in T-012a; REQ-004: SMS via MSG91 + in-app; follow-up reminder at due time + 08:00 IST daily summary).
 - T-014 design (done 2026-12-05): `docs/design/flows/crm.md`, `screens/crm.md` (dashboard, leads list/board, lead detail, manual lead, follow-ups, site visits, unverified-broker gate), `screens/enquiry-inbox.md`; contract gaps go to T-012. Stage, visit, lost-reason and archive rules decided (REQ-003 rules 4–8).
 
 Remaining
