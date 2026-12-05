@@ -13,7 +13,7 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 | 3 | Backend foundation | 🟡 | 85% |
 | 4 | Property APIs | 🟡 | 85% (schema, photo upload, listing CRUD + lifecycle, moderation, search, shortlist: all QA'd and reviewed); contact reveal (T-019) + staging left |
 | 5 | Web frontend | 🟡 | 80% (runs on the real backend; enquiries/contact still mocked until built) |
-| 6 | Broker CRM | 🟡 | 10% (rules REQ-003 decided; screens designed; T-011 enquiries → leads running) |
+| 6 | Broker CRM | 🟡 | 30% (rules decided; screens designed; enquiries → leads done; notifications built, fix round running) |
 | 7 | Admin and subscriptions | 🟡 | 40% (admin cities, listing review queue, broker verification, user search: backend + web) |
 | 8 | Mobile application | 🔴 | 0% |
 | 9 | Production deployment | 🔴 | 5% (local compose only) |
@@ -21,7 +21,7 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 
 **Overall:** of the core workflow (**Listing → Moderation → Search → Enquiry → Broker CRM → Follow-up → Site Visit**), **Listing, Moderation and Search** run end to end on the real backend and web app; **Enquiry and Broker CRM** are in progress (T-011). API coverage: **31 of 55** contract operations implemented in the backend.
 
-**Git:** PRs #7 (listing part 1) and #8 (moderation + fix rounds) merged to `main`. `feature/search-shortlist` (T-009, T-010, T-020, commit `ef045b9`) pushed, PR pending. `feature/broker-crm` (from `main`, 2026-12-05) holds the CRM work; merge `feature/search-shortlist` first.
+**Git:** PRs #7, #8 and #9 (CRM rules and designs) merged to `main`. `feature/search-shortlist` (T-009, T-010, T-020) is up to date with `main` (`73a9660`) and ready to merge. `feature/broker-crm` pushed again with T-011 (`5367f0b`); T-013 notifications is in a worktree, to be merged after its fix round.
 
 Percentages are estimates by scope, not effort.
 
@@ -32,7 +32,7 @@ Percentages are estimates by scope, not effort.
 | Frontend unit/component (Vitest) | ✅ 77 / 77 passed ×3 (2026-12-05) | 20 test files |
 | Frontend lint (oxlint) | ✅ Clean | |
 | Frontend build (tsc + Vite) | ✅ Builds | |
-| Backend (`mvnw verify`) | ✅ 599 run, 0 failed, 0 skipped | Spring Boot 4.2.0; Colima (Testcontainers MySQL), orchestrator run 2026-12-04; all migrations through `V202612042330` apply cleanly; counted by summing `tests=` in surefire XML |
+| Backend (`mvnw verify`) | ✅ 673 run, 0 failed, 0 skipped | Spring Boot 4.2.0; Colima (Testcontainers MySQL), orchestrator run 2026-12-04; all migrations through `V202612042330` apply cleanly; counted by summing `tests=` in surefire XML |
 | Live web on real backend (2026-12-04) | ✅ Scripted Playwright run | Owner uploads photos + submits → admin rejects in UI with reason → owner sees reason in My listings → resubmit → admin approves in UI → buyer finds it in search → saves → Saved page; sign-in survives reload (refresh cookie via proxy) |
 | Live API smoke (2026-12-04) | ✅ Manual | Local MySQL + backend: owner posts → submit → admin queue → approve (expires +90 days) → public search finds it → buyer shortlists; bad sort → 400 `VALIDATION_FAILED`; address hidden |
 | Playwright end-to-end | 🔴 Not set up as a suite | Manual scripted tour of all web pages passed on mock API |
@@ -142,8 +142,8 @@ Known issues
 Decided (2026-12-05, REQ-003): every VERIFIED broker gets the full CRM free during launch (one entitlement check, plans can restrict later); owners get an enquiry inbox; brokers can add leads manually (MANUAL, REFERRAL, WALK_IN); one live lead per contact phone per broker.
 
 In progress
-- T-011 (running; code, migration `V202612051000__crm_init`, contract and tests written, test suite running): all `crm` tables, enquiries (logged in or OTP), lead upsert per (poster, buyer phone), same phone + property max once per 24 h, `/me/enquiries/received|sent`, `EnquiryCreated` event.
-- T-013 notifications (running, isolated worktree; REQ-004: SMS via MSG91 + in-app; follow-up reminder at due time + 08:00 IST daily summary).
+- T-011 (done 2026-12-05 after 2 fix rounds: lead city, own-listing check only after OTP, no 24 h answer before OTP, PHONE_NOT_VERIFIED; 673 tests green incl. 18 QA tests; pushed `5367f0b`; migration `V202612051000__crm_init`; new codes ENQUIRY_TOO_SOON, OWN_LISTING_ENQUIRY, OTP_REQUIRED, RATE_LIMITED; rate limits 30/h per IP, 10/h per phone): all `crm` tables, enquiries (logged in or OTP), lead upsert per (poster, buyer phone), same phone + property max once per 24 h, `/me/enquiries/received|sent`, `EnquiryCreated` event.
+- T-013 notifications (built, commit `63b80fc` in a worktree, 532 tests green on its base; review approved with follow-ups, fix round running; REQ-004: SMS via MSG91 + in-app; follow-up reminder at due time + 08:00 IST daily summary).
 - T-014 design (done 2026-12-05): `docs/design/flows/crm.md`, `screens/crm.md` (dashboard, leads list/board, lead detail, manual lead, follow-ups, site visits, unverified-broker gate), `screens/enquiry-inbox.md`; contract gaps go to T-012. Stage, visit, lost-reason and archive rules decided (REQ-003 rules 4–8).
 
 Remaining

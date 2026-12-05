@@ -19,4 +19,25 @@ public interface IdentityApi {
    * INVALID_STATUS_TRANSITION} when the profile already has the target status.
    */
   Long decideBrokerVerification(String userPublicId, boolean verify, Instant now);
+
+  /** Contact details of the ACTIVE user with this public id (JWT subject); empty otherwise. */
+  Optional<UserContact> findActiveContact(String publicId);
+
+  /** Contact details of a user (any status), by internal id. */
+  Optional<UserContact> findContact(Long userId);
+
+  /** Internal id of the ACTIVE user registered with this E.164 phone; empty otherwise. */
+  Optional<Long> findActiveUserIdByPhone(String phone);
+
+  /** E.164 form of an Indian mobile number typed in a common way; empty when it is not one. */
+  Optional<String> normalizePhone(String raw);
+
+  /**
+   * Verifies and consumes an {@code ENQUIRY} OTP challenge sent to {@code phone} (same rules as
+   * login: TTL, max attempts, per-IP verify rate limit). Runs in its own transaction so failed
+   * attempts are counted even when the caller rolls back. Returns the verified E.164 phone. Errors:
+   * 400 {@code OTP_INVALID} (unknown, consumed, other purpose or other phone, wrong code), 400
+   * {@code OTP_EXPIRED}, 400 {@code OTP_ATTEMPTS_EXCEEDED}, 429 {@code RATE_LIMITED}.
+   */
+  String verifyEnquiryOtp(String challengeId, String code, String phone, String ip);
 }

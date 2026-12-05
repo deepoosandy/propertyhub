@@ -15,6 +15,9 @@ public interface PropertyRepository extends JpaRepository<Property, Long> {
 
   Optional<Property> findByPublicIdAndDeletedAtIsNull(String publicId);
 
+  /** Batch lookup by internal ids (enquiry lists). */
+  List<Property> findByIdInAndDeletedAtIsNull(Collection<Long> ids);
+
   Page<Property> findByPostedByUserIdAndDeletedAtIsNull(Long userId, Pageable pageable);
 
   Page<Property> findByPostedByUserIdAndStatusAndDeletedAtIsNull(

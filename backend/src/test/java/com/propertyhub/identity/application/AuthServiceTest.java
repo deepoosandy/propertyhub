@@ -129,7 +129,7 @@ class AuthServiceTest {
 
     @Test
     void rejectsPurposesWithoutAFlowYet() {
-      assertThatThrownBy(() -> service.requestOtp(PHONE, OtpPurpose.ENQUIRY, IP))
+      assertThatThrownBy(() -> service.requestOtp(PHONE, OtpPurpose.VERIFY_PHONE, IP))
           .satisfies(t -> assertThat(codeOf(t)).isEqualTo(AuthService.OTP_PURPOSE_NOT_SUPPORTED));
       verify(otpSender, never()).send(any(), any(), any());
     }
@@ -372,6 +372,67 @@ class AuthServiceTest {
       when(users.findByPublicId("ghost")).thenReturn(Optional.empty());
       service.logout("ghost", "raw");
       verify(refreshTokens, never()).revoke(any(), eq(7L));
+    }
+  }
+
+  @Nested
+  class EnquiryOtp {
+
+    private OtpChallenge enquiryChallenge() {
+      service.requestOtp(PHONE, OtpPurpose.ENQUIRY, IP);
+      ArgumentCaptor<OtpChallenge> saved = ArgumentCaptor.forClass(OtpChallenge.class);
+      verify(challenges).save(saved.capture());
+      OtpChallenge challenge = saved.getValue();
+      when(challenges.findByPublicIdForUpdate(challenge.getPublicId()))
+          .thenReturn(Optional.of(challenge));
+      return challenge;
+    }
+
+    @Test
+    void verifiesAndConsumesAnEnquiryOtpWithoutSigningIn() {
+      OtpChallenge challenge = enquiryChallenge();
+      verify(otpSender).send(PHONE, CODE, OtpPurpose.ENQUIRY);
+
+      assertThat(service.verifyEnquiryOtp(challenge.getPublicId(), CODE, PHONE, IP))
+          .isEqualTo(PHONE);
+      assertThat(challenge.isConsumed()).isTrue();
+      verify(users, never()).save(any());
+      verify(refreshTokens, never()).issueNewFamily(any(), any(), any(), any());
+      assertThatThrownBy(() -> service.verifyEnquiryOtp(challenge.getPublicId(), CODE, PHONE, IP))
+          .satisfies(t -> assertThat(codeOf(t)).isEqualTo(AuthService.OTP_INVALID));
+    }
+
+    @Test
+    void rejectsAnotherPhoneWithoutCountingAnAttempt() {
+      OtpChallenge challenge = enquiryChallenge();
+      assertThatThrownBy(
+              () -> service.verifyEnquiryOtp(challenge.getPublicId(), CODE, "+919876540000", IP))
+          .satisfies(t -> assertThat(codeOf(t)).isEqualTo(AuthService.OTP_INVALID));
+      assertThat(challenge.getAttempts()).isZero();
+      assertThat(challenge.isConsumed()).isFalse();
+    }
+
+    @Test
+    void wrongCodeCountsAnAttempt() {
+      OtpChallenge challenge = enquiryChallenge();
+      assertThatThrownBy(
+              () -> service.verifyEnquiryOtp(challenge.getPublicId(), "000000", PHONE, IP))
+          .satisfies(t -> assertThat(codeOf(t)).isEqualTo(AuthService.OTP_INVALID));
+      assertThat(challenge.getAttempts()).isEqualTo(1);
+    }
+
+    @Test
+    void enquiryChallengeCannotSignIn() {
+      OtpChallenge challenge = enquiryChallenge();
+      assertThatThrownBy(() -> service.verifyOtp(challenge.getPublicId(), CODE, null, IP, "ua"))
+          .satisfies(t -> assertThat(codeOf(t)).isEqualTo(AuthService.OTP_INVALID));
+    }
+
+    @Test
+    void loginChallengeCannotVerifyAnEnquiry() {
+      OtpChallenge challenge = requestAndCapture();
+      assertThatThrownBy(() -> service.verifyEnquiryOtp(challenge.getPublicId(), CODE, PHONE, IP))
+          .satisfies(t -> assertThat(codeOf(t)).isEqualTo(AuthService.OTP_INVALID));
     }
   }
 }

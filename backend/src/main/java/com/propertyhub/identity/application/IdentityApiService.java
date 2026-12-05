@@ -1,19 +1,23 @@
 package com.propertyhub.identity.application;
 
 import com.propertyhub.identity.api.IdentityApi;
+import com.propertyhub.identity.api.UserContact;
 import com.propertyhub.identity.api.UserRef;
 import com.propertyhub.identity.domain.BrokerProfile;
 import com.propertyhub.identity.domain.BrokerProfileRepository;
+import com.propertyhub.identity.domain.PhoneNumbers;
 import com.propertyhub.identity.domain.Role;
 import com.propertyhub.identity.domain.User;
 import com.propertyhub.identity.domain.UserRepository;
 import com.propertyhub.identity.domain.UserStatus;
+import com.propertyhub.shared.web.BadRequestException;
 import com.propertyhub.shared.web.ConflictException;
 import com.propertyhub.shared.web.NotFoundException;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -26,9 +30,13 @@ public class IdentityApiService implements IdentityApi {
   private final UserRepository users;
   private final BrokerProfileRepository brokerProfiles;
 
-  public IdentityApiService(UserRepository users, BrokerProfileRepository brokerProfiles) {
+  private final AuthService auth;
+
+  public IdentityApiService(
+      UserRepository users, BrokerProfileRepository brokerProfiles, AuthService auth) {
     this.users = users;
     this.brokerProfiles = brokerProfiles;
+    this.auth = auth;
   }
 
   @Override
@@ -61,6 +69,46 @@ public class IdentityApiService implements IdentityApi {
     }
     brokerProfiles.flush();
     return profile.getUserId();
+  }
+
+  @Override
+  public Optional<UserContact> findActiveContact(String publicId) {
+    return users.findByPublicId(publicId).filter(User::isActive).map(IdentityApiService::contact);
+  }
+
+  @Override
+  public Optional<UserContact> findContact(Long userId) {
+    return users.findById(userId).map(IdentityApiService::contact);
+  }
+
+  @Override
+  public Optional<Long> findActiveUserIdByPhone(String phone) {
+    return users.findByPhone(phone).filter(User::isActive).map(User::getId);
+  }
+
+  @Override
+  public Optional<String> normalizePhone(String raw) {
+    return PhoneNumbers.normalize(raw);
+  }
+
+  /**
+   * Own transaction: a wrong code must stay counted even if the caller's transaction rolls back.
+   */
+  @Override
+  @Transactional(propagation = Propagation.REQUIRES_NEW, noRollbackFor = BadRequestException.class)
+  public String verifyEnquiryOtp(String challengeId, String code, String phone, String ip) {
+    return auth.verifyEnquiryOtp(challengeId, code, phone, ip);
+  }
+
+  private static UserContact contact(User user) {
+    return new UserContact(
+        user.getId(),
+        user.getPublicId(),
+        user.getFullName(),
+        user.getPhone(),
+        user.getPhone() != null && user.getPhoneVerifiedAt() != null,
+        user.getEmail(),
+        user.isActive());
   }
 
   private UserRef toRef(User user) {

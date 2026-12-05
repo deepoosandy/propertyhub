@@ -79,9 +79,9 @@ public class AuthService {
   /** Sends an OTP. The response does not reveal whether an account exists for the phone. */
   @Transactional
   public OtpChallengeResult requestOtp(String phone, OtpPurpose purpose, String ip) {
-    if (purpose != OtpPurpose.LOGIN) {
+    if (purpose != OtpPurpose.LOGIN && purpose != OtpPurpose.ENQUIRY) {
       throw new BadRequestException(
-          OTP_PURPOSE_NOT_SUPPORTED, "Only LOGIN OTPs can be requested at the moment");
+          OTP_PURPOSE_NOT_SUPPORTED, "Only LOGIN and ENQUIRY OTPs can be requested at the moment");
     }
     Instant now = clock.instant();
     Duration resendAfter = otpSettings.resendAfter();
@@ -116,28 +116,7 @@ public class AuthService {
       String challengeId, String code, ClientType client, String ip, String userAgent) {
     rateLimits.checkOtpVerify(ip);
     Instant now = clock.instant();
-    OtpChallenge challenge =
-        challenges
-            .findByPublicIdForUpdate(challengeId)
-            .filter(c -> c.getPurpose() == OtpPurpose.LOGIN && !c.isConsumed())
-            .orElseThrow(() -> new BadRequestException(OTP_INVALID, "OTP is not valid"));
-    if (challenge.isExpired(now)) {
-      throw new BadRequestException(OTP_EXPIRED, "OTP has expired");
-    }
-    if (challenge.getAttempts() >= otpSettings.maxAttempts()) {
-      throw new BadRequestException(OTP_ATTEMPTS_EXCEEDED, "Too many wrong attempts");
-    }
-    challenge.registerAttempt();
-    boolean matches =
-        challenge.codeMatches(code) || devOtpCode.map(dev -> dev.matches(code)).orElse(false);
-    if (!matches) {
-      log.info(
-          "event=otp_mismatch phone={} attempts={}",
-          PhoneMasking.mask(challenge.getPhone()),
-          challenge.getAttempts());
-      throw new BadRequestException(OTP_INVALID, "OTP is not valid");
-    }
-    challenge.consume(now);
+    OtpChallenge challenge = consumeChallenge(challengeId, code, OtpPurpose.LOGIN, null, now);
 
     User user =
         users
@@ -155,6 +134,47 @@ public class AuthService {
         refreshTokens.issueNewFamily(user.getId(), effectiveClient, userAgent, ip);
     log.info("event=login_success userId={} client={}", user.getPublicId(), effectiveClient);
     return authResult(user, refresh);
+  }
+
+  /**
+   * Verifies and consumes an ENQUIRY OTP sent to {@code phone} and returns that phone. Failed
+   * attempts are committed (no rollback on 400) so the attempt counter holds.
+   */
+  @Transactional(noRollbackFor = BadRequestException.class)
+  public String verifyEnquiryOtp(String challengeId, String code, String phone, String ip) {
+    rateLimits.checkOtpVerify(ip);
+    return consumeChallenge(challengeId, code, OtpPurpose.ENQUIRY, phone, clock.instant())
+        .getPhone();
+  }
+
+  /** One OTP check for every purpose; {@code phone} null = any phone. */
+  private OtpChallenge consumeChallenge(
+      String challengeId, String code, OtpPurpose purpose, String phone, Instant now) {
+    OtpChallenge challenge =
+        challenges
+            .findByPublicIdForUpdate(challengeId)
+            .filter(c -> c.getPurpose() == purpose && !c.isConsumed())
+            .filter(c -> phone == null || c.getPhone().equals(phone))
+            .orElseThrow(() -> new BadRequestException(OTP_INVALID, "OTP is not valid"));
+    if (challenge.isExpired(now)) {
+      throw new BadRequestException(OTP_EXPIRED, "OTP has expired");
+    }
+    if (challenge.getAttempts() >= otpSettings.maxAttempts()) {
+      throw new BadRequestException(OTP_ATTEMPTS_EXCEEDED, "Too many wrong attempts");
+    }
+    challenge.registerAttempt();
+    boolean matches =
+        challenge.codeMatches(code) || devOtpCode.map(dev -> dev.matches(code)).orElse(false);
+    if (!matches) {
+      log.info(
+          "event=otp_mismatch phone={} purpose={} attempts={}",
+          PhoneMasking.mask(challenge.getPhone()),
+          purpose,
+          challenge.getAttempts());
+      throw new BadRequestException(OTP_INVALID, "OTP is not valid");
+    }
+    challenge.consume(now);
+    return challenge;
   }
 
   /** Rotates the refresh token; reuse of a rotated token revokes the session (committed). */

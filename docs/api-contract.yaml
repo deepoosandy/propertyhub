@@ -514,6 +514,12 @@ paths:
     post:
       tags: [Enquiries]
       summary: Enquire about a listing (logged in, or with a verified OTP token)
+      description: |
+        Signed in: the buyer's phone comes from the profile (body `phone`/OTP fields are ignored); `name` overrides the profile name.
+        Signed out: `phone`, `otpChallengeId` and `otpCode` are required; the challenge comes from `POST /auth/otp/request` with `purpose=ENQUIRY` for that phone.
+        The listing must be ACTIVE. Creates or joins the poster's lead for the buyer's phone (REQ-003).
+        Errors: 400 `VALIDATION_FAILED`, `OTP_REQUIRED`, `INVALID_PHONE`, `PHONE_REQUIRED` / `PHONE_NOT_VERIFIED` (signed-in profile without an OTP-verified phone), `OTP_INVALID`, `OTP_EXPIRED`, `OTP_ATTEMPTS_EXCEEDED`, `OWN_LISTING_ENQUIRY` (the poster's own listing);
+        404 `LISTING_NOT_FOUND`; 429 `ENQUIRY_TOO_SOON` (same phone + listing within 24 h; `Retry-After` = seconds left) or `RATE_LIMITED` (per IP / per phone).
       security: [{}, { bearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/PublicId' }]
       requestBody:
@@ -523,15 +529,19 @@ paths:
             schema: { $ref: '#/components/schemas/EnquiryInput' }
       responses:
         '201':
-          description: Enquiry created
+          description: Enquiry created (`buyerPhone` omitted)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Enquiry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
   /me/enquiries/received:
     get:
       tags: [Enquiries]
       summary: Enquiries received on my listings (owner inbox)
+      description: Owners and brokers, newest first; includes `buyerPhone`.
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
@@ -541,10 +551,13 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/EnquiryPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /me/enquiries/sent:
     get:
       tags: [Enquiries]
       summary: Enquiries I have sent
+      description: Newest first; enquiries sent while signed in, or signed out from a phone that already had an account. `buyerPhone` omitted.
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
@@ -554,6 +567,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/EnquiryPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   # ---------------------------------------------------------------- CRM (role BROKER + plan entitlement)
   /crm/leads:
@@ -1377,16 +1392,16 @@ components:
       type: object
       properties:
         name: { type: string, maxLength: 100 }
-        phone: { type: string, description: Required when not authenticated }
-        otpChallengeId: { type: string, description: Required when not authenticated }
-        otpCode: { type: string }
+        phone: { type: string, maxLength: 20, description: 'Required when not authenticated. Indian mobile; normalised to E.164 (+91…)' }
+        otpChallengeId: { type: string, pattern: '^[0-9A-HJKMNP-TV-Z]{26}$', description: Required when not authenticated (OTP purpose ENQUIRY) }
+        otpCode: { type: string, pattern: '^[0-9]{6}$', description: Required when not authenticated }
         message: { type: string, maxLength: 1000 }
         channel: { type: string, enum: [FORM, CALL_CLICK, WHATSAPP_CLICK], default: FORM }
     Enquiry:
       type: object
       properties:
         id: { type: string }
-        property: { $ref: '#/components/schemas/PropertySummary' }
+        property: { $ref: '#/components/schemas/PropertySummary', description: Absent when the listing has been deleted }
         buyerName: { type: string }
         buyerPhone: { type: string, description: Visible to poster only }
         message: { type: string }
