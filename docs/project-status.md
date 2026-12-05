@@ -13,15 +13,15 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 | 3 | Backend foundation | 🟡 | 85% |
 | 4 | Property APIs | 🟡 | 85% (schema, photo upload, listing CRUD + lifecycle, moderation, search, shortlist: all QA'd and reviewed); contact reveal (T-019) + staging left |
 | 5 | Web frontend | 🟡 | 80% (runs on the real backend; enquiries/contact still mocked until built) |
-| 6 | Broker CRM | 🔴 | 0% |
+| 6 | Broker CRM | 🟡 | 10% (rules REQ-003 decided; screens designed; T-011 enquiries → leads running) |
 | 7 | Admin and subscriptions | 🟡 | 40% (admin cities, listing review queue, broker verification, user search: backend + web) |
 | 8 | Mobile application | 🔴 | 0% |
 | 9 | Production deployment | 🔴 | 5% (local compose only) |
 | — | REQ-001 Service providers marketplace | ⚪ | Requirements recorded; 10 open questions |
 
-**Overall:** foundation is in place (auth, locations, web shell). Of the core workflow (**Listing → Moderation → Search → Enquiry → Broker CRM → Follow-up → Site Visit**), the backend now covers **Listing** and **Moderation**; Search, Enquiry and CRM are next. The web app still runs on the MSW mock API (switch in T-010). API coverage: **31 of 55** contract operations implemented in the backend.
+**Overall:** of the core workflow (**Listing → Moderation → Search → Enquiry → Broker CRM → Follow-up → Site Visit**), **Listing, Moderation and Search** run end to end on the real backend and web app; **Enquiry and Broker CRM** are in progress (T-011). API coverage: **31 of 55** contract operations implemented in the backend.
 
-**Git:** PRs #7 (listing part 1) and #8 (moderation + fix rounds) merged to `main`. Search, shortlist, web on the real API, admin screens and `GET /admin/users` (T-009, T-010, T-020) pushed on `feature/search-shortlist` (2026-12-05), PR pending.
+**Git:** PRs #7 (listing part 1) and #8 (moderation + fix rounds) merged to `main`. `feature/search-shortlist` (T-009, T-010, T-020, commit `ef045b9`) pushed, PR pending. `feature/broker-crm` (from `main`, 2026-12-05) holds the CRM work; merge `feature/search-shortlist` first.
 
 Percentages are estimates by scope, not effort.
 
@@ -138,11 +138,18 @@ Known issues
 - Hero photos add about 1.9 MB; consider responsive sizes for phones.
 - Hero/tile photos are generic stock (Unsplash), not Lucknow/Balrampur.
 
-### 6. Broker CRM: 🔴
-Remaining (all)
-- `crm` module: enquiry → lead upsert, pipeline stages, activities, follow-ups, site visits, dashboard.
-- `notification` module: outbox, SMS/email adapters, follow-up reminders, new-enquiry alerts.
-- `/crm` web area.
+### 6. Broker CRM: 🟡
+Decided (2026-12-05, REQ-003): every VERIFIED broker gets the full CRM free during launch (one entitlement check, plans can restrict later); owners get an enquiry inbox; brokers can add leads manually (MANUAL, REFERRAL, WALK_IN); one live lead per contact phone per broker.
+
+In progress
+- T-011 (running; code, migration `V202612051000__crm_init`, contract and tests written, test suite running): all `crm` tables, enquiries (logged in or OTP), lead upsert per (poster, buyer phone), same phone + property max once per 24 h, `/me/enquiries/received|sent`, `EnquiryCreated` event.
+- T-013 notifications (running, isolated worktree; REQ-004: SMS via MSG91 + in-app; follow-up reminder at due time + 08:00 IST daily summary).
+- T-014 design (done 2026-12-05): `docs/design/flows/crm.md`, `screens/crm.md` (dashboard, leads list/board, lead detail, manual lead, follow-ups, site visits, unverified-broker gate), `screens/enquiry-inbox.md`; contract gaps go to T-012. Stage, visit, lost-reason and archive rules decided (REQ-003 rules 4–8).
+
+Remaining
+- T-012 `crm` pipeline: leads list/detail, stages, activities, follow-ups, site visits, dashboard, manual leads, `EntitlementApi` stub.
+- T-013 `notification` module: outbox, SMS/email adapters, new-enquiry alerts, follow-up reminders.
+- T-014 `/crm` web build and owner enquiry inbox on the real API (after design and the `feature/search-shortlist` merge).
 - Contract paths: `/properties/{id}/enquiries`, `/me/enquiries/*`, `/crm/*`.
 
 ### 7. Admin and subscriptions: 🟡
@@ -176,15 +183,15 @@ Remaining
 Architects, civil engineers, building material suppliers, advocates (registry), plumbers, electricians, contractors, labour. Recorded in `docs/requirements.md` with a proposed `provider` module. **Blocked** on 10 product-owner questions (onboarding/verification, business model, user journey, contact flow, provider tools, profile fields, supplier catalogue, labour model, reviews, roadmap priority).
 
 ## 5. Decisions needed from the product owner
-1. Answered 2026-12-04: listing review, broker verification, owner free limit, live edits, 90-day validity, renew → review, area units, no self-moderation, reinstate (REQ-002 rules 1–9); Spring Boot 4 (ADR-013). Still open: broker/owner plan contents, payment gateway, Hindi UI, REQ-001.
+1. Answered 2026-12-04: listing review, broker verification, owner free limit, live edits, 90-day validity, renew → review, area units, no self-moderation, reinstate (REQ-002 rules 1–9); Spring Boot 4 (ADR-013). Answered 2026-12-05: CRM access, manual leads, stage rules (REQ-003); notification channels and reminders (REQ-004). Still open: broker/owner plan contents, payment gateway, Hindi UI, REQ-001.
 2. Docs vs code to confirm: ADR-002 (doc proposes Spring Modulith; code uses ArchUnit), ADR-006 (OTP + JWT built; doc still "proposed"). Open: ADR-008 (SEO), ADR-011 (payments).
 3. Where REQ-001 fits in the roadmap.
 4. Answered 2026-12-04: bigha/biswa sizes (1 bigha = 20 biswa, 1 biswa = 437 sq ft).
 5. Add the PropertyHub blueprint to the repo (e.g. `docs/blueprint.md`) so agents can read it; today it exists only outside the repo.
 
 ## 6. Recommended next steps
-1. Commit and push the uncommitted work on `feature/property-apis` (when the product owner asks), then open a PR to `main`.
-2. T-009: search, details, contact reveal, shortlist, `/amenities` (completes milestone 4 backend).
-3. T-010: switch the web app to the real API and add the admin moderation screens (fixes the home locality placeholder).
-4. Broker CRM: T-011 enquiries → lead, T-012 CRM backend, T-013 notifications, T-014 `/crm` web.
+1. Merge the `feature/search-shortlist` PR to `main`, then merge `main` into `feature/broker-crm`.
+2. Broker CRM: T-011 (running) → T-012 pipeline → T-013 notifications → T-014 `/crm` web.
+3. T-021 contract additions (summary rejection/expiry fields, broker request date); T-019 contact reveal (needs product-owner rules: who can reveal, daily limit).
+4. Add `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` to `infra/.env` so the local database starts with one command.
 5. Review and extend the provisional amenity list; check the first GitHub Actions run.
