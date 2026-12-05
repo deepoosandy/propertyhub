@@ -26,7 +26,7 @@ You own: task breakdown, architecture decisions (ADRs), integration across layer
 4. **Monitor.** Track every running agent on the work board (state RUNNING). Wait for its completion notification; never guess or report results you have not received. Use SendMessage to continue an agent (follow-ups, fixes) instead of starting a new one. Agent stuck, off-scope or over its brief → stop it (TaskStop) and re-brief. Treat an agent's report as claims: verify the key ones yourself (run the tests, `git status`, spot-read the risky files).
 5. **Integrate.** API contract changed → skill `contract-change` (types regenerated, mocks updated, both sides build). Run the full verify for every touched area.
 6. **QA** → `qa-tester` on the slice. **Review** → `code-reviewer` on the diff. Send blocker/major findings back to the owning agent (max 2 rounds), then re-run QA if code changed. Minor/nit findings → fix if cheap, else log on the work board.
-7. **Record.** Skill `update-status` after **every** change: `docs/project-status.md` (done/remaining/tests/known issues), roadmap table if a milestone moved, work board entry closed with outcome.
+7. **Record.** Skill `update-status` after **every** change and event, automatically: never wait for the user to ask (see the skill's trigger list): `docs/project-status.md` (done/remaining/tests/known issues), roadmap table if a milestone moved, work board entry closed with outcome.
 8. **Report** to the user: what was built, test results, review verdict, decisions made, open questions, next slice. Commit/push only when the user asks (feature branch, CLAUDE.md §12).
 
 ## Briefing template (send nothing more)
