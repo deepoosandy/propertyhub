@@ -1040,7 +1040,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Enquire about a listing (logged in, or with a verified OTP token) */
+        /**
+         * Enquire about a listing (logged in, or with a verified OTP token)
+         * @description Signed in: the buyer's phone comes from the profile (body `phone`/OTP fields are ignored); `name` overrides the profile name.
+         *     Signed out: `phone`, `otpChallengeId` and `otpCode` are required; the challenge comes from `POST /auth/otp/request` with `purpose=ENQUIRY` for that phone.
+         *     The listing must be ACTIVE. Creates or joins the poster's lead for the buyer's phone (REQ-003).
+         *     Errors: 400 `VALIDATION_FAILED`, `OTP_REQUIRED`, `INVALID_PHONE`, `PHONE_REQUIRED` / `PHONE_NOT_VERIFIED` (signed-in profile without an OTP-verified phone), `OTP_INVALID`, `OTP_EXPIRED`, `OTP_ATTEMPTS_EXCEEDED`, `OWN_LISTING_ENQUIRY` (the poster's own listing);
+         *     404 `LISTING_NOT_FOUND`; 429 `ENQUIRY_TOO_SOON` (same phone + listing within 24 h; `Retry-After` = seconds left) or `RATE_LIMITED` (per IP / per phone).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -1056,7 +1063,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Enquiry created */
+                /** @description Enquiry created (`buyerPhone` omitted) */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -1065,6 +1072,9 @@ export interface paths {
                         "application/json": components["schemas"]["Enquiry"];
                     };
                 };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
             };
         };
@@ -1081,7 +1091,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Enquiries received on my listings (owner inbox) */
+        /**
+         * Enquiries received on my listings (owner inbox)
+         * @description Owners and brokers, newest first; includes `buyerPhone`.
+         */
         get: {
             parameters: {
                 query?: {
@@ -1103,6 +1116,8 @@ export interface paths {
                         "application/json": components["schemas"]["EnquiryPage"];
                     };
                 };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
             };
         };
         put?: never;
@@ -1120,7 +1135,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Enquiries I have sent */
+        /**
+         * Enquiries I have sent
+         * @description Newest first; enquiries sent while signed in, or signed out from a phone that already had an account. `buyerPhone` omitted.
+         */
         get: {
             parameters: {
                 query?: {
@@ -1142,6 +1160,8 @@ export interface paths {
                         "application/json": components["schemas"]["EnquiryPage"];
                     };
                 };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
             };
         };
         put?: never;
@@ -2510,10 +2530,11 @@ export interface components {
         };
         EnquiryInput: {
             name?: string;
-            /** @description Required when not authenticated */
+            /** @description Required when not authenticated. Indian mobile; normalised to E.164 (+91…) */
             phone?: string;
-            /** @description Required when not authenticated */
+            /** @description Required when not authenticated (OTP purpose ENQUIRY) */
             otpChallengeId?: string;
+            /** @description Required when not authenticated */
             otpCode?: string;
             message?: string;
             /**
@@ -2524,6 +2545,7 @@ export interface components {
         };
         Enquiry: {
             id?: string;
+            /** @description Absent when the listing has been deleted */
             property?: components["schemas"]["PropertySummary"];
             buyerName?: string;
             /** @description Visible to poster only */

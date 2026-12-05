@@ -1,5 +1,6 @@
 package com.propertyhub.support;
 
+import com.propertyhub.crm.web.CrmSecurityRules;
 import com.propertyhub.identity.web.IdentitySecurityRules;
 import com.propertyhub.listing.web.ListingSecurityRules;
 import com.propertyhub.location.web.LocationSecurityRules;
@@ -17,6 +18,7 @@ import org.springframework.context.annotation.Import;
   SecurityConfig.class,
   ProblemSecurityHandlers.class,
   ClockConfig.class,
+  CrmSecurityRules.class,
   IdentitySecurityRules.class,
   ListingSecurityRules.class,
   LocationSecurityRules.class,

@@ -93,7 +93,7 @@ The machine default JDK may be newer (e.g. 27). The backend must always compile,
 
 - Profiles: `local`, `test`, `prod`. All secrets via env vars (`DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID`, …).
 - `application.yml` holds non-secret defaults only.
-- Non-secret env settings: `ADMIN_PHONES` (`app.identity.admin-phones`, comma-separated E.164; those users get ADMIN + MODERATOR on OTP login), `LISTING_EXPIRY_CRON` (`app.listing.expiry-job.cron`, default hourly), `CORS_ALLOWED_ORIGINS`, `MEDIA_*`. Moderation reason codes: `app.moderation.rejection-reasons`.
+- Non-secret env settings: `ADMIN_PHONES` (`app.identity.admin-phones`, comma-separated E.164; those users get ADMIN + MODERATOR on OTP login), `LISTING_EXPIRY_CRON` (`app.listing.expiry-job.cron`, default hourly), `CORS_ALLOWED_ORIGINS`, `MEDIA_*`. Moderation reason codes: `app.moderation.rejection-reasons`. Enquiry repeat window and rate limits: `app.crm.*`.
 
 ## Commands
 
@@ -106,4 +106,4 @@ The machine default JDK may be newer (e.g. 27). The backend must always compile,
 Testcontainers tests are skipped when Docker is not running; a skipped suite is **NOT VERIFIED**, never a pass. Docker Desktop is often off on the dev machine; Colima works instead:
 `colima start` then `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock TESTCONTAINERS_RYUK_DISABLED=true ./mvnw -q verify`.
 
-Implemented modules so far: `shared`, `identity`, `location`, `media`, `listing`, `moderation` (listing queue/decisions, broker verification; reports later). Current progress: `docs/project-status.md`.
+Implemented modules so far: `shared`, `identity`, `location`, `media`, `listing`, `moderation` (listing queue/decisions, broker verification; reports later), `crm` (enquiries + lead upsert; `/crm/*` pipeline next). Current progress: `docs/project-status.md`.

@@ -139,15 +139,23 @@ Implemented in `V202612041700__media_init.sql` and `V202612041710__listing_init.
 
 **enquiries**: `id`, `public_id`, `property_id` (→ listing), `poster_user_id`, `buyer_user_id` (nullable), `buyer_name`, `buyer_phone`, `buyer_email`, `message`, `channel` (`FORM`, `CALL_CLICK`, `WHATSAPP_CLICK`), `source` (`WEB`, `ANDROID`, `IOS`), `lead_id` FK, `created_at`. Index (`poster_user_id`, `created_at`); a uniqueness/rate rule stops the same buyer phone + property more than once per 24 h.
 
-**leads**: `id`, `public_id`, `owner_user_id` (the broker/owner who works the lead), `assigned_to_user_id` (future: agency staff), `contact_name`, `contact_phone`, `contact_email`, `source` (`ENQUIRY`, `MANUAL`, `REFERRAL`, `WALK_IN`), `stage` (`NEW`, `CONTACTED`, `SITE_VISIT_SCHEDULED`, `NEGOTIATION`, `WON`, `LOST`), `lost_reason`, `requirement` (JSON: budget min/max, types, localities, bedrooms), `interested_property_ids` (JSON), `next_follow_up_at` (denormalized for list sorting), `last_activity_at`, timestamps, `deleted_at`, `version`.
+**leads**: `id`, `public_id`, `owner_user_id` (the broker/owner who works the lead), `city_id` (→ location; REQ-003 r8: lead city = first enquiry's listing city; manual leads pick one of the broker's cities (T-012); later enquiries from other cities join the lead and keep its city), `assigned_to_user_id` (future: agency staff), `contact_name`, `contact_phone`, `contact_email`, `source` (`ENQUIRY`, `MANUAL`, `REFERRAL`, `WALK_IN`), `stage` (`NEW`, `CONTACTED`, `SITE_VISIT_SCHEDULED`, `NEGOTIATION`, `WON`, `LOST`), `lost_reason`, `requirement` (JSON: budget min/max, types, localities, bedrooms), `interested_property_ids` (JSON), `next_follow_up_at` (denormalized for list sorting), `last_activity_at`, timestamps, `deleted_at`, `version`.
 One live lead per contact per owner: generated column `active_phone = IF(deleted_at IS NULL, contact_phone, NULL)` with UNIQUE (`owner_user_id`, `active_phone`) (MySQL allows repeated NULLs, so soft-deleted rows don't collide).
-Index (`owner_user_id`, `stage`, `next_follow_up_at`).
+Index (`owner_user_id`, `stage`, `next_follow_up_at`); index (`owner_user_id`, `city_id`, `stage`) for the city filter of the lead list.
 
 **lead_activities**: `id`, `lead_id` FK, `actor_user_id`, `type` (`NOTE`, `CALL`, `WHATSAPP`, `SMS`, `EMAIL`, `STAGE_CHANGE`, `VISIT`), `body`, `metadata` JSON, `created_at`.
 
 **follow_ups**: `id`, `public_id`, `lead_id` FK, `due_at`, `note`, `status` (`PENDING`, `DONE`, `MISSED`, `CANCELLED`), `completed_at`, `reminder_sent_at`, timestamps. Index (`status`, `due_at`) for reminder job.
 
 **site_visits**: `id`, `public_id`, `lead_id` FK, `property_id` (→ listing, nullable for off-platform property), `scheduled_at`, `status` (`SCHEDULED`, `COMPLETED`, `CANCELLED`, `NO_SHOW`), `outcome_note`, `feedback_rating`, timestamps.
+
+Implemented in `V202612051000__crm_init.sql` (2026-12-05, T-011). Notes:
+- `enquiries.city_id` added (listing's city at enquiry time, index (`city_id`, `created_at`)) so enquiries and reports are city-aware without cross-module joins.
+- 24 h rule: index (`property_id`, `buyer_phone`, `created_at`); the service locks the poster's live lead row (`SELECT … FOR UPDATE`, READ COMMITTED) before checking it, and retries the whole write (at most 3 attempts in total) when two first enquiries race on UNIQUE (`owner_user_id`, `active_phone`) or hit a lock conflict. There is deliberately no check before a signed-out buyer's OTP is verified (it would reveal whether a phone recently enquired), so a blocked buyer uses up the OTP. Window: `app.crm.enquiry-repeat-window` (24h).
+- Other indexes: enquiries (`poster_user_id`, `created_at`) inbox, (`buyer_user_id`, `created_at`) sent list; lead_activities (`lead_id`, `created_at`); follow_ups (`status`, `due_at`) and (`lead_id`, `due_at`); site_visits (`lead_id`, `scheduled_at`).
+- An enquiry writes a `NOTE` activity (body = message, `metadata` = `{kind: ENQUIRY, enquiryId, propertyId}` public ids); `lead_activities.actor_user_id` is nullable (anonymous buyer). `interested_property_ids` holds internal listing ids.
+- `follow_ups` and `site_visits` also carry `version` (optimistic lock convention). Enum CHECKs are case-sensitive (`COLLATE utf8mb4_bin`).
+- `enquiries.source` is always `WEB` until the contract carries the client (open).
 
 ### subscription
 

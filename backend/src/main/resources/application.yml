@@ -114,6 +114,12 @@ app:
       # Moves ACTIVE listings past expires_at to EXPIRED (REQ-002 rule 5). "-" disables it.
       cron: ${LISTING_EXPIRY_CRON:0 7 * * * *}
       batch-size: 500
+  crm:
+    # REQ-003: the same buyer phone may enquire about the same listing once per window.
+    enquiry-repeat-window: 24h
+    rate-limit:
+      enquiry-per-ip: { limit: 30, window: 1h }
+      enquiry-per-phone: { limit: 10, window: 1h }
   moderation:
     # Provisional rejection/suspension reason codes (REQ-002); clients show their own labels.
     rejection-reasons:
