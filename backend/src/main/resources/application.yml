@@ -28,6 +28,11 @@ spring:
   threads:
     virtual:
       enabled: true
+  task:
+    scheduling:
+      pool:
+        # Listing expiry and the notification dispatcher must not block each other.
+        size: 2
   servlet:
     multipart:
       # Must match app.media.max-file-size; request size leaves room for multipart overhead.
@@ -122,6 +127,38 @@ app:
     rate-limit:
       enquiry-per-ip: { limit: 30, window: 1h }
       enquiry-per-phone: { limit: 10, window: 1h }
+  notification:
+    dispatcher:
+      # Delivers due PENDING outbox rows (SMS, scheduled in-app). "-" disables it.
+      cron: ${NOTIFICATION_DISPATCH_CRON:*/15 * * * * *}
+      batch-size: 20
+      # Failed SMS: retry after initial-backoff, doubling, capped at max-backoff; FAILED after max-attempts.
+      max-attempts: 5
+      initial-backoff: 1m
+      max-backoff: 1h
+      # Claimed rows stay hidden from other dispatchers this long; unsent claims (crash) retry after it.
+      lease: 2m
+    # REQ-004 template catalogue. title/body: in-app text, {key} = payload value (rendered on read).
+    # msg91-template-id: DLT-approved MSG91 flow id for SMS (payload keys = flow variables);
+    # empty until registered (SMS rows then fail with SMS_TEMPLATE_NOT_CONFIGURED outside local/test).
+    # Texts are provisional until the product owner approves the SMS/DLT wording.
+    templates:
+      ENQUIRY_RECEIVED:
+        title: "New enquiry"
+        body: "{buyerName} enquired about {propertyTitle}"
+        msg91-template-id: ${MSG91_TEMPLATE_ENQUIRY_RECEIVED:}
+      ENQUIRY_CONFIRMATION:
+        title: "Enquiry sent"
+        body: "Your enquiry about {propertyTitle} was sent to the poster"
+        msg91-template-id: ${MSG91_TEMPLATE_ENQUIRY_CONFIRMATION:}
+      FOLLOW_UP_DUE:
+        title: "Follow-up due"
+        body: "Follow up with {leadName}: {note}"
+        msg91-template-id: ${MSG91_TEMPLATE_FOLLOW_UP_DUE:}
+      DAILY_SUMMARY:
+        title: "Today's plan"
+        body: "{followUps} follow-ups and {siteVisits} site visits today"
+        msg91-template-id: ${MSG91_TEMPLATE_DAILY_SUMMARY:}
   moderation:
     # Provisional rejection/suspension reason codes (REQ-002); clients show their own labels.
     rejection-reasons:
