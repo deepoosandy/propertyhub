@@ -147,7 +147,7 @@ In progress
 - T-014 design (done 2026-12-05): `docs/design/flows/crm.md`, `screens/crm.md` (dashboard, leads list/board, lead detail, manual lead, follow-ups, site visits, unverified-broker gate), `screens/enquiry-inbox.md`; contract gaps go to T-012. Stage, visit, lost-reason and archive rules decided (REQ-003 rules 4–8).
 
 Remaining
-- T-012a (built, in QA/review; migration `V202612051200__notification_target_and_inbox`; in-app items stored SENT and shown when due): enquiry SMS + in-app alerts, listing enquiry count, notification links, inbox ordered by due time, 2 dispatcher fixes.
+- T-012a (built; review approved with 3 minor fixes; QA running; migration `V202612051200__notification_target_and_inbox`; in-app items stored SENT and shown when due): enquiry SMS + in-app alerts, listing enquiry count, notification links, inbox ordered by due time, 2 dispatcher fixes.
 - T-012 `crm` pipeline: leads list/detail, stages, activities, follow-ups, site visits, dashboard, manual leads, `EntitlementApi` stub.
 - T-013 `notification` module: outbox, SMS/email adapters, new-enquiry alerts, follow-up reminders.
 - T-014 `/crm` web build and owner enquiry inbox on the real API (after design and the `feature/search-shortlist` merge).
