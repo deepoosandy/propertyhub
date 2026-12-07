@@ -104,7 +104,7 @@ it('explains LISTING_LIMIT_REACHED on submit and BROKER_NOT_VERIFIED on renew', 
   )
   const user = await openMine()
   await user.click(within(await row('QA draft')).getByRole('button', { name: 'Submit for review' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent("You've reached the free listing limit for owners.")
+  expect(await screen.findByRole('alert')).toHaveTextContent("You've reached your plan's limit of active listings.")
   await user.click(within(await row('QA expired')).getByRole('button', { name: 'Renew' }))
   await waitFor(() =>
     expect(screen.getByRole('alert')).toHaveTextContent('Your broker profile is awaiting verification.'),

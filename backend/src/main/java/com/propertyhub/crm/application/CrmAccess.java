@@ -50,6 +50,7 @@ public class CrmAccess {
                 ? "UNVERIFIED"
                 : entitlement.brokerVerificationStatus());
       }
+      // NOT_BROKER and PLAN_WITHOUT_CRM (verified broker whose plan has crm_enabled off)
       default ->
           throw new ForbiddenException(
               CrmErrors.CRM_ACCESS_DENIED, "The CRM is not available to this account");

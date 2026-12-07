@@ -24,6 +24,7 @@ import com.propertyhub.location.api.LocalityRef;
 import com.propertyhub.location.api.LocationApi;
 import com.propertyhub.media.api.MediaApi;
 import com.propertyhub.media.api.MediaAssetRef;
+import java.time.Clock;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -42,13 +43,16 @@ class ListingViewAssembler {
   private final MediaApi media;
   private final IdentityApi identity;
   private final ShortlistRepository shortlists;
+  private final Clock clock;
 
   ListingViewAssembler(
       AmenityRepository amenities,
       LocationApi location,
       MediaApi media,
       IdentityApi identity,
-      ShortlistRepository shortlists) {
+      ShortlistRepository shortlists,
+      Clock clock) {
+    this.clock = clock;
     this.amenities = amenities;
     this.location = location;
     this.media = media;
@@ -132,7 +136,7 @@ class ListingViewAssembler {
         localityView(locality),
         coverUrl(photos, assets),
         p.getPosterType(),
-        p.isFeatured(),
+        p.isFeaturedAt(clock.instant()),
         p.getPublishedAt(),
         c.description(),
         images,
@@ -196,7 +200,7 @@ class ListingViewAssembler {
                 localityView(p.getLocalityId() == null ? null : localities.get(p.getLocalityId())),
                 coverUrl(p.getPhotos(), covers),
                 p.getPosterType().name(),
-                p.isFeatured(),
+                p.isFeaturedAt(clock.instant()),
                 p.getPublishedAt(),
                 p.getVersion(),
                 viewerUserId == null ? null : saved.contains(p.getId())))

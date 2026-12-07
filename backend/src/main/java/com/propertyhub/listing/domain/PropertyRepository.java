@@ -72,4 +72,22 @@ public interface PropertyRepository extends JpaRepository<Property, Long> {
       value = "UPDATE properties SET enquiry_count = enquiry_count + 1 WHERE id = :id",
       nativeQuery = true)
   int incrementEnquiryCount(@Param("id") long id);
+
+  /**
+   * {@code featured_until = max(now, featured_until) + days} for a not-deleted listing, atomically
+   * (native: the listing's {@code version} is left alone so a poster's concurrent edit does not
+   * conflict). Returns the number of rows changed.
+   */
+  @Modifying
+  @Query(
+      value =
+          "UPDATE properties SET featured_until = TIMESTAMPADD(SECOND, :seconds,"
+              + " GREATEST(COALESCE(featured_until, :now), :now))"
+              + " WHERE id = :id AND deleted_at IS NULL",
+      nativeQuery = true)
+  int extendFeatured(
+      @Param("id") long id, @Param("now") Instant now, @Param("seconds") long seconds);
+
+  @Query("select p.featuredUntil from Property p where p.id = :id")
+  Instant findFeaturedUntil(@Param("id") long id);
 }

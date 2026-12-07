@@ -273,7 +273,7 @@ class CrmVerificationIntegrationTest extends AbstractIntegrationTest {
   private Instant reminderAt(String followUpId) {
     List<Timestamp> at =
         jdbc.queryForList(
-            "select scheduled_at from notifications where target_type = 'FOLLOW_UP'"
+            "select scheduled_at from notifications where channel = 'IN_APP' and target_type = 'FOLLOW_UP'"
                 + " and target_public_id = ?",
             Timestamp.class,
             followUpId);
@@ -294,7 +294,8 @@ class CrmVerificationIntegrationTest extends AbstractIntegrationTest {
 
   private int summaries(Caller broker) {
     return jdbc.queryForObject(
-        "select count(*) from notifications where user_id = ? and template_code = 'DAILY_SUMMARY'",
+        "select count(*) from notifications where user_id = ? and template_code = 'DAILY_SUMMARY'"
+            + " and channel = 'IN_APP'",
         Integer.class,
         broker.id());
   }
@@ -1073,7 +1074,7 @@ class CrmVerificationIntegrationTest extends AbstractIntegrationTest {
     assertThat(summaries(lostAccess)).isZero();
     assertThat(summaries(idle)).isZero();
     String payload =
-        "select payload->>'$.%s' from notifications where user_id = ?"
+        "select payload->>'$.%s' from notifications where channel = 'IN_APP' and user_id = ?"
             + " and template_code = 'DAILY_SUMMARY'";
     assertThat(jdbc.queryForObject(payload.formatted("followUps"), String.class, both.id()))
         .isEqualTo("2");

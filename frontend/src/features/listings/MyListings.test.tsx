@@ -43,5 +43,7 @@ it('enforces the owner free limit: renewing while another listing is under revie
   await user.click(within(await row('Two bedroom flat near Aashiana park')).getByRole('button', { name: 'Resubmit' }))
   await screen.findByText('Sent for review. We usually check listings within a day.')
   await user.click(within(await row('Independent house in Mahanagar colony')).getByRole('button', { name: 'Renew' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent("You've reached the free listing limit for owners.")
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent("You've reached your plan's limit of 1 active listing.")
+  expect(within(alert).getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing')
 })

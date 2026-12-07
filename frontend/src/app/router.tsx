@@ -24,6 +24,8 @@ const crmLead = () => import('@/features/crm').then((m) => ({ Component: m.LeadD
 const crmVisits = () => import('@/features/crm').then((m) => ({ Component: m.VisitsPage }))
 const inboxPage = () => import('@/features/enquiries').then((m) => ({ Component: m.EnquiryInboxPage }))
 const notificationsPage = () => import('@/features/notifications/NotificationsPage').then((m) => ({ Component: m.NotificationsPage }))
+const pricingPage = () => import('@/features/subscription').then((m) => ({ Component: m.PricingPage }))
+const adminPlansPage = () => import('@/features/admin').then((m) => ({ Component: m.AdminPlansPage }))
 const detailsPage = () => import('@/features/listings').then((m) => ({ Component: m.PropertyDetailsPage }))
 
 export const routes: RouteObject[] = [
@@ -35,6 +37,7 @@ export const routes: RouteObject[] = [
       { path: 'login', lazy: loginPage },
       // Handles the anonymous state itself (login prompt), so it is outside RequireAuth.
       { path: 'shortlist', lazy: shortlistPage },
+      { path: 'pricing', lazy: pricingPage },
       {
         element: (
           <RequireAuth>
@@ -72,6 +75,7 @@ export const routes: RouteObject[] = [
             children: [
               { path: 'admin/cities', lazy: adminCitiesPage },
               { path: 'admin/brokers', lazy: brokersPage },
+              { path: 'admin/plans', lazy: adminPlansPage },
             ],
           },
           {

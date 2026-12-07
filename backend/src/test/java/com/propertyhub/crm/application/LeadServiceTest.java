@@ -3,6 +3,7 @@ package com.propertyhub.crm.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -28,7 +29,9 @@ import com.propertyhub.location.api.LocationApi;
 import com.propertyhub.notification.api.NotificationApi;
 import com.propertyhub.shared.security.RateLimitRule;
 import com.propertyhub.shared.web.ApiException;
+import com.propertyhub.subscription.api.EntitlementApi;
 import com.propertyhub.support.MutableClock;
+import com.propertyhub.support.TestPlans;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -48,6 +51,7 @@ class LeadServiceTest {
   private final LeadRepository leads = mock(LeadRepository.class);
   private final LeadActivityRepository activities = mock(LeadActivityRepository.class);
   private final IdentityApi identity = mock(IdentityApi.class);
+  private final EntitlementApi entitlements = mock(EntitlementApi.class);
   private final LocationApi locations = mock(LocationApi.class);
   private final ListingLookupApi listings = mock(ListingLookupApi.class);
   private final LeadService service =
@@ -64,6 +68,7 @@ class LeadServiceTest {
           locations,
           new CrmPropertyRule(listings, mock(EnquiryRepository.class)),
           mock(NotificationApi.class),
+          entitlements,
           CrmTestProperties.of(
               Duration.ofHours(24),
               new CrmProperties.RateLimits(
@@ -90,6 +95,7 @@ class LeadServiceTest {
     when(identity.findBrokerOperatingCityIds(BROKER)).thenReturn(List.of(1L));
     when(listings.findSummaries(any())).thenReturn(Map.of());
     when(activities.save(any())).thenAnswer(inv -> inv.getArgument(0));
+    when(entitlements.effectivePlan(BROKER)).thenReturn(TestPlans.pro());
   }
 
   private static String code(Throwable t) {
@@ -163,6 +169,29 @@ class LeadServiceTest {
             new NewLead("New", "9876500003", null, LeadSource.MANUAL, "lucknow", null, null, null));
     assertThat(created.city().slug()).isEqualTo("lucknow");
     assertThat(created.source()).isEqualTo("MANUAL");
+  }
+
+  @Test
+  void manualLeadIsRefusedAtThePlansOpenLeadLimit() {
+    when(entitlements.effectivePlan(BROKER)).thenReturn(TestPlans.starter());
+    when(leads.countOpen(BROKER)).thenReturn(50L);
+    NewLead in =
+        new NewLead("New", "9876500004", null, LeadSource.MANUAL, "lucknow", null, null, null);
+    assertThatThrownBy(() -> service.create(BROKER, in))
+        .satisfies(t -> {
+          assertThat(code(t)).isEqualTo(CrmErrors.LEAD_LIMIT_REACHED);
+          assertThat(((ApiException) t).getProperties()).containsEntry("limit", 50);
+        });
+    when(leads.countOpen(BROKER)).thenReturn(49L);
+    assertThat(service.create(BROKER, in).source()).isEqualTo("MANUAL");
+  }
+
+  @Test
+  void unlimitedPlanSkipsTheOpenLeadCount() {
+    service.create(
+        BROKER,
+        new NewLead("New", "9876500005", null, LeadSource.MANUAL, "lucknow", null, null, null));
+    verify(leads, never()).countOpen(anyLong());
   }
 
   @org.junit.jupiter.api.Test

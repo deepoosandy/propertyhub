@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { FormProvider, useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useCities, useLocalities } from '@/features/locations'
+import { isPlanLimitError, PlanLimitMessage, subscriptionKeys } from '@/features/subscription'
 import type { PropertyDetail, PropertyType } from '@/shared/api/types'
 import { errorMessage } from '@/shared/lib/errors'
 import { formatArea, formatHeadline, formatPrice, PROPERTY_TYPE_LABEL } from '@/shared/lib/format'
@@ -66,7 +67,7 @@ function Wizard({ existing }: { existing?: PropertyDetail }) {
   )
   const [photosDirty, setPhotosDirty] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string>()
+  const [error, setError] = useState<unknown>()
   const [submitted, setSubmitted] = useState(false)
   // Contract: only DRAFT / REJECTED listings can be submitted for review.
   const canSubmit = !existing || existing.status === 'DRAFT' || existing.status === 'REJECTED'
@@ -90,7 +91,7 @@ function Wizard({ existing }: { existing?: PropertyDetail }) {
     try {
       await fn()
     } catch (e) {
-      setError(saveError(e))
+      setError(e)
     } finally {
       setBusy(false)
     }
@@ -129,7 +130,11 @@ function Wizard({ existing }: { existing?: PropertyDetail }) {
     run(async () => {
       if (!draft) return
       const refresh = () =>
-        Promise.all([qc.invalidateQueries({ queryKey: ['me', 'properties'] }), qc.invalidateQueries({ queryKey: ['property', draft.id] })])
+        Promise.all([
+          qc.invalidateQueries({ queryKey: ['me', 'properties'] }),
+          qc.invalidateQueries({ queryKey: ['property', draft.id] }),
+          qc.invalidateQueries({ queryKey: subscriptionKeys.mine() }),
+        ])
       if (!canSubmit) {
         await refresh()
         navigate('/account/listings')
@@ -231,7 +236,11 @@ function Wizard({ existing }: { existing?: PropertyDetail }) {
                 />
               )}
 
-              {error && <p role="alert" className="mt-5 rounded-md bg-accent-50 p-3 text-meta text-danger-600">{error}</p>}
+              {error !== undefined && (
+                <p role="alert" className="mt-5 rounded-md bg-accent-50 p-3 text-meta text-danger-600">
+                  {isPlanLimitError(error) ? <PlanLimitMessage error={error} /> : saveError(error)}
+                </p>
+              )}
 
               <div className="mt-8 flex items-center justify-between gap-3 border-t border-line-200 pt-5">
                 <Button variant="ghost" disabled={step === 0 || busy} onClick={() => setStep((s) => s - 1)}>

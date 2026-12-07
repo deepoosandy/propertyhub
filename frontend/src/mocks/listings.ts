@@ -3,6 +3,7 @@ import { delay, http, HttpResponse } from 'msw'
 import type { MediaAsset, PropertyDetail, PropertyInput, PropertyStatus, UserProfile } from '@/shared/api/types'
 import { currentUser } from './auth'
 import { cities, localities, properties, resetProperties, seedOwners, toSummary } from './data'
+import { effectiveListingLimit } from './plans'
 
 const API = '/api/v1'
 let owners = seedOwners() // listing id → owner phone
@@ -56,20 +57,21 @@ function apply(p: PropertyDetail, input: PropertyInput): PropertyDetail {
 
 // Backend Property.EDITABLE: EXPIRED, SUSPENDED, SOLD, RENTED are closed for edits.
 const EDITABLE: PropertyStatus[] = ['DRAFT', 'REJECTED', 'PENDING_REVIEW', 'ACTIVE', 'PAUSED']
-/** Mock of `listing.owner-free-active-limit` (backend default 1): owner listings under review, active or paused. */
-const OWNER_FREE_ACTIVE_LIMIT = 1
 const COUNTED_FOR_LIMIT: PropertyStatus[] = ['PENDING_REVIEW', 'ACTIVE', 'PAUSED']
 
 const isUnverifiedBroker = (user: UserProfile) =>
   !!user.roles?.includes('BROKER') && user.brokerProfile?.verificationStatus !== 'VERIFIED'
 
-/** Submit / RENEW checks (backend ListingService.enterReview): broker verified, owner free limit. */
+/** Listings under review, active or paused (the plan's maxActiveListings counts these). */
+export const mockCountedListings = (phone: string) =>
+  properties.filter((x) => owners.get(x.id!) === phone && COUNTED_FOR_LIMIT.includes(x.status!)).length
+
+/** Submit / RENEW checks (backend ListingService.enterReview): broker verified, effective plan's listing limit (REQ-005). */
 function reviewEntryProblem(user: UserProfile) {
   if (isUnverifiedBroker(user)) return problem(403, 'BROKER_NOT_VERIFIED', 'Broker profile not verified')
-  if (!user.roles?.includes('BROKER')) {
-    const counted = properties.filter((x) => owners.get(x.id!) === user.phone && COUNTED_FOR_LIMIT.includes(x.status!)).length
-    if (counted >= OWNER_FREE_ACTIVE_LIMIT) return problem(409, 'LISTING_LIMIT_REACHED', 'Owner free listing limit reached')
-  }
+  const limit = effectiveListingLimit(user)
+  if (limit !== undefined && mockCountedListings(user.phone!) >= limit)
+    return HttpResponse.json({ type: 'about:blank', title: 'Listing limit reached', status: 409, code: 'LISTING_LIMIT_REACHED', limit }, { status: 409 })
   return null
 }
 const replace = (p: PropertyDetail, next: PropertyDetail) => {

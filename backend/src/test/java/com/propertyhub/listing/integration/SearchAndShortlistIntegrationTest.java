@@ -24,6 +24,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -630,8 +631,10 @@ class SearchAndShortlistIntegrationTest extends AbstractIntegrationTest {
             criteria(m.city.id(), Set.of(m.a), TransactionType.SALE, Set.of(), null, null),
             criteria(m.city.id(), Set.of(), null, Set.of(), "corner", SearchSort.RELEVANCE));
     for (SearchCriteria criteria : cases) {
-      SqlQuery sql = MysqlPropertySearch.toSql(criteria);
-      Map<String, Object> plan = named.queryForMap("explain " + sql.select(), sql.params());
+      SqlQuery sql = MysqlPropertySearch.toSql(criteria, Instant.now());
+      Map<String, Object> params = new HashMap<>(sql.params());
+      params.put("now", Timestamp.from((Instant) params.get("now")));
+      Map<String, Object> plan = named.queryForMap("explain " + sql.select(), params);
       System.out.println("EXPLAIN " + criteria.sort() + " " + plan);
       assertThat(plan.get("type")).isNotEqualTo("ALL");
       assertThat(searchIndexes).contains((String) plan.get("key"));

@@ -64,6 +64,13 @@ public interface LeadRepository extends JpaRepository<Lead, Long> {
       @Param("dayEnd") Instant dayEnd,
       @Param("newSince") Instant newSince);
 
+  /** Open leads of an owner (REQ-005 lead limit): not WON/LOST and not archived. */
+  @Query(
+      "select count(l) from Lead l where l.ownerUserId = :ownerUserId and l.deletedAt is null"
+          + " and l.stage not in (com.propertyhub.crm.domain.LeadStage.WON,"
+          + " com.propertyhub.crm.domain.LeadStage.LOST)")
+  long countOpen(@Param("ownerUserId") Long ownerUserId);
+
   /** Live leads per stage. */
   @Query(
       "select l.stage, count(l) from Lead l where l.ownerUserId = :ownerUserId"

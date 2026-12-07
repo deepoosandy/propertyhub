@@ -1,25 +1,25 @@
 @import 'tailwindcss';
 
-/* Design tokens: docs/design/design-system.md §2 — palette: Plum & Coral */
+/* Design tokens: docs/design/design-system.md §2 — palette: Navy & Amber (from the PropertyHub4U logo) */
 @theme {
-  --color-primary-50: #faeef4;
-  --color-primary-100: #f3d9e6;
-  --color-primary-500: #a8457f;
-  --color-primary-600: #7a2e5c;
-  --color-primary-700: #5e2347;
-  --color-primary-900: #3d1630;
-  --color-accent-50: #fff1ef;
-  --color-accent-500: #ff6b5b;
-  --color-accent-700: #c2410c;
+  --color-primary-50: #eef3fa;
+  --color-primary-100: #d9e3f1;
+  --color-primary-500: #2b4c80;
+  --color-primary-600: #14305a;
+  --color-primary-700: #0d2140;
+  --color-primary-900: #0a1a33;
+  --color-accent-50: #fdf4e3;
+  --color-accent-500: #e0a030;
+  --color-accent-700: #8a5600;
   --color-success-600: #16a34a;
   --color-whatsapp-600: #15803d;
   --color-whatsapp-700: #166534;
   --color-danger-600: #b42318;
-  --color-ink-900: #2a0f1f;
-  --color-ink-700: #4a3a44;
-  --color-ink-500: #6e5f68;
-  --color-line-200: #ece4e8;
-  --color-surface-50: #fcf9fa;
+  --color-ink-900: #0f1b2d;
+  --color-ink-700: #3b4658;
+  --color-ink-500: #5c6878;
+  --color-line-200: #e3e8ef;
+  --color-surface-50: #f7f9fc;
 
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Devanagari', sans-serif;
 
@@ -42,7 +42,7 @@
 
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.06);
   --shadow-sheet: 0 -4px 16px rgb(0 0 0 / 0.12);
-  --shadow-glow: 0 6px 16px rgb(122 46 92 / 0.35);
+  --shadow-glow: 0 6px 16px rgb(20 48 90 / 0.35);
 }
 
 @layer base {

@@ -13,7 +13,9 @@ public record CrmEntitlement(Decision decision, String brokerVerificationStatus)
     /** Not a broker (or an inactive account). */
     NOT_BROKER,
     /** A broker whose profile is not VERIFIED. */
-    BROKER_NOT_VERIFIED
+    BROKER_NOT_VERIFIED,
+    /** A VERIFIED broker whose effective plan has {@code crm_enabled} off (REQ-005). */
+    PLAN_WITHOUT_CRM
   }
 
   public boolean granted() {

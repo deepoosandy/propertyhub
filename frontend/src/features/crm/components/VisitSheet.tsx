@@ -5,6 +5,7 @@ import { Button, Input, Sheet, Textarea, useToast } from '@/shared/ui'
 import { useCreateVisit, useUpdateVisit } from '../api'
 import { fromLocalInput } from '../time'
 import { useMutationErrorText } from '../useMutationErrorText'
+import { APP_NAME } from '@/shared/config/brand'
 
 export type VisitAction =
   | { kind: 'schedule'; leadId: string; properties: PropertySummary[] }
@@ -102,7 +103,7 @@ export function VisitSheet({ action, onClose }: { action: VisitAction | null; on
         {a.kind === 'schedule' && (
           <fieldset className="flex flex-col gap-1">
             <legend className="mb-1 text-meta font-medium text-ink-900">Property</legend>
-            {[...a.properties.map((p) => ({ id: p.id ?? '', label: propertyLabel(p) })), { id: '', label: 'Other / not on PropertyHub' }].map((o) => (
+            {[...a.properties.map((p) => ({ id: p.id ?? '', label: propertyLabel(p) })), { id: '', label: `Other / not on ${APP_NAME}` }].map((o) => (
               <label key={o.id || 'other'} className="flex min-h-11 items-center gap-3 rounded-md px-2 hover:bg-primary-50">
                 <input type="radio" name="visit-property" className="size-5 accent-primary-600" checked={propertyId === o.id} onChange={() => setPropertyId(o.id)} />
                 <span className="text-body text-ink-900">{o.label}</span>

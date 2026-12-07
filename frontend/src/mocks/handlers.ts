@@ -2,6 +2,7 @@ import { delay, http, HttpResponse } from 'msw'
 import type { PropertyDetail } from '@/shared/api/types'
 import { adminHandlers, isCityActive, isLocalityActive } from './admin'
 import { authHandlers, MOCK_OTP } from './auth'
+import { brokerProfileHandlers } from './brokerProfile'
 import { cities, localities, properties, toSummary } from './data'
 import { canView, listingHandlers, viewFor } from './listings'
 import { crmHandlers } from './crm'
@@ -9,6 +10,7 @@ import { enquiryHandlers } from './enquiries'
 import { moderationHandlers } from './moderation'
 import { notificationHandlers } from './notifications'
 import { shortlistHandlers, withShortlist } from './shortlist'
+import { subscriptionHandlers } from './subscription'
 import { unbuiltHandlers } from './unbuilt'
 
 export { MOCK_OTP }
@@ -26,6 +28,7 @@ const PROPERTY_TYPES = ['APARTMENT', 'INDEPENDENT_HOUSE', 'VILLA', 'BUILDER_FLOO
 
 export const handlers = [
   ...authHandlers,
+  ...brokerProfileHandlers,
   ...listingHandlers,
   ...adminHandlers,
   ...moderationHandlers,
@@ -33,6 +36,7 @@ export const handlers = [
   ...notificationHandlers,
   ...crmHandlers,
   ...enquiryHandlers,
+  ...subscriptionHandlers,
   ...unbuiltHandlers(),
 
   http.get(`${API}/cities`, async () => {

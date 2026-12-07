@@ -31,6 +31,8 @@ import com.propertyhub.shared.web.BadRequestException;
 import com.propertyhub.shared.web.ConflictException;
 import com.propertyhub.shared.web.GlobalExceptionHandler;
 import com.propertyhub.shared.web.PageResponse;
+import com.propertyhub.subscription.api.EntitlementApi;
+import com.propertyhub.subscription.api.PlanEntitlements;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -81,6 +83,7 @@ public class LeadService {
   private final LocationApi locations;
   private final CrmPropertyRule propertyRule;
   private final NotificationApi notifications;
+  private final EntitlementApi entitlements;
   private final CrmProperties props;
   private final Clock clock;
 
@@ -97,6 +100,7 @@ public class LeadService {
       LocationApi locations,
       CrmPropertyRule propertyRule,
       NotificationApi notifications,
+      EntitlementApi entitlements,
       CrmProperties props,
       Clock clock) {
     this.leads = leads;
@@ -111,6 +115,7 @@ public class LeadService {
     this.locations = locations;
     this.propertyRule = propertyRule;
     this.notifications = notifications;
+    this.entitlements = entitlements;
     this.props = props;
     this.clock = clock;
   }
@@ -171,6 +176,7 @@ public class LeadService {
           GlobalExceptionHandler.VALIDATION_FAILED, "source must be MANUAL, REFERRAL or WALK_IN");
     }
     rejectDuplicate(brokerId, phone, null);
+    requireLeadRoom(brokerId);
     Lead lead =
         Lead.manual(
             brokerId,
@@ -195,6 +201,22 @@ public class LeadService {
         lead.getSource(),
         city.publicId());
     return assembler.lead(lead);
+  }
+
+  /**
+   * REQ-005 r5: above the plan's open-lead limit the CRM takes no new manual leads (enquiry leads
+   * still arrive, so no buyer is lost). Not serialised: two parallel creates may pass together.
+   */
+  private void requireLeadRoom(long brokerId) {
+    Integer limit = entitlements.effectivePlan(brokerId).maxOpenLeads();
+    if (limit != null && !PlanEntitlements.allowsOneMore(limit, leads.countOpen(brokerId))) {
+      throw new ConflictException(
+              CrmErrors.LEAD_LIMIT_REACHED,
+              "Your plan allows "
+                  + limit
+                  + " open leads; close or archive some, or upgrade, to add more")
+          .withProperty("limit", limit);
+    }
   }
 
   // ------------------------------------------------------------------ read

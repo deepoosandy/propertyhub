@@ -2,7 +2,7 @@
 
 ## 1. Project Overview
 
-PropertyHub is a multi-city real estate marketplace and broker CRM platform.
+PropertyHub is a multi-city real estate marketplace and broker CRM platform. **Public brand name: PropertyHub4U** (product owner, 2026-12-06; logo in `docs/design/brand/`); code, packages and the repository keep the name PropertyHub.
 
 Initial launch locations:
 

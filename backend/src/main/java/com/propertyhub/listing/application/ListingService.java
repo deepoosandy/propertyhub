@@ -27,6 +27,8 @@ import com.propertyhub.shared.web.ForbiddenException;
 import com.propertyhub.shared.web.NotFoundException;
 import com.propertyhub.shared.web.PageResponse;
 import com.propertyhub.shared.web.UnauthorizedException;
+import com.propertyhub.subscription.api.EntitlementApi;
+import com.propertyhub.subscription.api.PlanEntitlements;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -60,7 +62,7 @@ public class ListingService {
   private final LocationApi location;
   private final MediaApi media;
   private final ListingViewAssembler views;
-  private final ListingProperties settings;
+  private final EntitlementApi entitlements;
   private final Clock clock;
 
   public ListingService(
@@ -70,7 +72,7 @@ public class ListingService {
       LocationApi location,
       MediaApi media,
       ListingViewAssembler views,
-      ListingProperties settings,
+      EntitlementApi entitlements,
       Clock clock) {
     this.properties = properties;
     this.amenities = amenities;
@@ -78,7 +80,7 @@ public class ListingService {
     this.location = location;
     this.media = media;
     this.views = views;
-    this.settings = settings;
+    this.entitlements = entitlements;
     this.clock = clock;
   }
 
@@ -166,7 +168,7 @@ public class ListingService {
 
   /**
    * Poster status actions. RENEW (EXPIRED → PENDING_REVIEW, REQ-002 rule 6) takes the submit path:
-   * per-poster lock, broker verification and owner limit.
+   * per-poster lock, broker verification and plan limit.
    */
   @Transactional(isolation = Isolation.READ_COMMITTED)
   public PropertyDetailView changeStatus(
@@ -192,17 +194,20 @@ public class ListingService {
     UserRef user = identity.findUser(userId).orElseThrow(ListingService::unauthorized);
     requireVerifiedIfBroker(user);
     PosterType posterType = posterTypeOf(user);
-    if (posterType == PosterType.OWNER) {
+    // REQ-005: the effective plan's limit, for owners and brokers alike (null = unlimited).
+    Integer limit = entitlements.effectivePlan(userId).maxActiveListings();
+    if (limit != null) {
       long counted =
           properties.countByPostedByUserIdAndStatusInAndDeletedAtIsNull(
               userId, Property.COUNTED_FOR_LIMIT);
       // Counted before the transition: this listing is still DRAFT/REJECTED/EXPIRED.
-      if (counted >= settings.ownerFreeActiveLimit()) {
+      if (!PlanEntitlements.allowsOneMore(limit, counted)) {
         throw new ConflictException(
-            ListingErrors.LISTING_LIMIT_REACHED,
-            "Owners can have "
-                + settings.ownerFreeActiveLimit()
-                + " listing(s) under review, active or paused for free");
+                ListingErrors.LISTING_LIMIT_REACHED,
+                "Your plan allows "
+                    + limit
+                    + " listing(s) under review, active or paused at a time")
+            .withProperty("limit", limit);
       }
     }
     if (renew) {

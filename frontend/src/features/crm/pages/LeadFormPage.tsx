@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { useAuth } from '@/features/auth'
 import { useCities, useLocalities } from '@/features/locations'
 import { BEDROOM_OPTIONS, BUDGET_STEPS, PROPERTY_TYPES } from '@/features/search'
+import { isPlanLimitError, PlanLimitMessage } from '@/features/subscription'
 import { ApiError } from '@/shared/api/http'
 import type { LeadDetail, LeadRequirement, PropertyType, TransactionType } from '@/shared/api/types'
 import { fieldErrors } from '@/shared/lib/errors'
@@ -87,6 +88,7 @@ function LeadForm({ lead }: { lead?: LeadDetail }) {
   const [localityText, setLocalityText] = useState('')
   const [duplicate, setDuplicate] = useState<string>()
   const [error, setError] = useState<string>()
+  const [limitError, setLimitError] = useState<unknown>()
   const [saved, setSaved] = useState(false)
   const create = useCreateLead()
   const update = useUpdateLead()
@@ -94,6 +96,7 @@ function LeadForm({ lead }: { lead?: LeadDetail }) {
 
   const onSubmit = form.handleSubmit(async (f) => {
     setError(undefined)
+    setLimitError(undefined)
     setDuplicate(undefined)
     const base = {
       contactName: f.contactName.trim(),
@@ -128,6 +131,10 @@ function LeadForm({ lead }: { lead?: LeadDetail }) {
       // Let the blocker see `saved` before leaving.
       setTimeout(() => navigate(`/crm/leads/${id}`, { replace: true }), 0)
     } catch (e) {
+      if (isPlanLimitError(e)) {
+        setLimitError(e)
+        return
+      }
       if (e instanceof ApiError && e.code === 'LEAD_DUPLICATE') {
         setDuplicate(e.member('leadId') ?? '')
         form.setError('phone', { message: CRM_ERRORS.LEAD_DUPLICATE })
@@ -282,6 +289,7 @@ function LeadForm({ lead }: { lead?: LeadDetail }) {
       </div>
       <Textarea label="Notes (optional)" maxLength={2000} error={errs.notes?.message} hint={`${v.notes?.length ?? 0}/2000`} {...form.register('notes')} />
       {error && <p role="alert" className="text-meta text-danger-600">{error}</p>}
+      {limitError !== undefined && <p role="alert" className="text-meta text-danger-600"><PlanLimitMessage error={limitError} /></p>}
       <div className="sticky bottom-20 lg:bottom-4">
         <Button type="submit" size="lg" block loading={create.isPending || update.isPending}>Save lead</Button>
       </div>

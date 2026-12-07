@@ -24,6 +24,9 @@ public final class CrmErrors {
   /** 409: live lead with this phone exists; Problem member {@code leadId} when known. */
   public static final String LEAD_DUPLICATE = "LEAD_DUPLICATE";
 
+  /** 409: open leads already at the plan's maxOpenLeads (REQ-005 r5); Problem member limit. */
+  public static final String LEAD_LIMIT_REACHED = "LEAD_LIMIT_REACHED";
+
   public static final String LEAD_ARCHIVED = "LEAD_ARCHIVED";
   public static final String ACTIVITY_BODY_REQUIRED = "ACTIVITY_BODY_REQUIRED";
   public static final String ACTIVITY_TYPE_NOT_ALLOWED = "ACTIVITY_TYPE_NOT_ALLOWED";

@@ -6,10 +6,13 @@ interface TabsProps<T extends string> {
   options: ReadonlyArray<{ value: T; label: string }>
   onChange: (value: T) => void
   className?: string
+  /** Optional ARIA wiring: tab ids become `${idPrefix}-${value}`, each tab controls `panelId`. */
+  idPrefix?: string
+  panelId?: string
 }
 
 /** Underlined tab row; scrolls horizontally on narrow screens. Arrow keys move between tabs. */
-export function Tabs<T extends string>({ label, value, options, onChange, className }: TabsProps<T>) {
+export function Tabs<T extends string>({ label, value, options, onChange, className, idPrefix, panelId }: TabsProps<T>) {
   return (
     <div
       role="tablist"
@@ -32,6 +35,8 @@ export function Tabs<T extends string>({ label, value, options, onChange, classN
             key={o.value}
             type="button"
             role="tab"
+            id={idPrefix ? `${idPrefix}-${o.value}` : undefined}
+            aria-controls={panelId}
             aria-selected={selected}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(o.value)}

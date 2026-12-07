@@ -2,6 +2,7 @@ import { useAuth } from '@/features/auth'
 import { formatPhone, phoneDigits } from '@/shared/lib/format'
 import { Button, cx, PhoneIcon } from '@/shared/ui'
 import { useContactLog } from '../api'
+import { APP_NAME } from '@/shared/config/brand'
 
 interface Props {
   leadId: string
@@ -26,7 +27,7 @@ export function ContactButtons({ leadId, name, phone, onContact, compact, classN
       window.location.href = `tel:+91${digits}`
     } else {
       const me = user?.fullName?.trim()
-      const text = `Hi ${name || ''}, this is ${me || 'your broker'} from PropertyHub regarding your property enquiry.`
+      const text = `Hi ${name || ''}, this is ${me || 'your broker'} from ${APP_NAME} regarding your property enquiry.`
       window.open(`https://wa.me/91${digits}?text=${encodeURIComponent(text.replace(/\s+,/, ','))}`, '_blank', 'noopener')
     }
     onContact?.(kind)

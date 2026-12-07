@@ -12,27 +12,31 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 | 2 | Architecture and database design | 🟡 | 90% (listing rules REQ-002 decided) |
 | 3 | Backend foundation | 🟡 | 85% |
 | 4 | Property APIs | 🟡 | 85% (schema, photo upload, listing CRUD + lifecycle, moderation, search, shortlist: all QA'd and reviewed); contact reveal (T-019) + staging left |
-| 5 | Web frontend | 🟡 | 80% (runs on the real backend; enquiries/contact still mocked until built) |
-| 6 | Broker CRM | 🟡 | 90% (backend + web done and verified live; left: MISSED follow-up job, broker-profile edit form, plan limits (open question)) |
-| 7 | Admin and subscriptions | 🟡 | 40% (admin cities, listing review queue, broker verification, user search: backend + web) |
+| 5 | Web frontend | 🟡 | 85% (runs on the real backend; only contact reveal still mocked) |
+| 6 | Broker CRM | 🟡 | 95% (backend + web done and verified live; left: MISSED follow-up job, broker-profile form done (T-028, uncommitted), plan limits decided in REQ-005, built in milestone 7) |
+| 7 | Admin and subscriptions | 🟡 | 70% (payments backend T-027a/b DONE: Razorpay test mode, QA PASS, review APPROVE; web checkout T-027c next) (admin cities, listing review queue, broker verification, user search: backend + web; plans REQ-005: table + seed + backend T-025 DONE (review APPROVE, QA PASS, fix round done; web T-026 DONE (QA PASS, review APPROVE, fix round done); known gap: REQ-005 r5 pause-on-lapse not built — after the launch offer ends, brokers over 5 listings keep them live and only new submits are blocked), web next, payments blocked on gateway) |
 | 8 | Mobile application | 🔴 | 0% |
 | 9 | Production deployment | 🔴 | 5% (local compose only) |
 | — | REQ-001 Service providers marketplace | ⚪ | Requirements recorded; 10 open questions |
 
-**Overall:** of the core workflow (**Listing → Moderation → Search → Enquiry → Broker CRM → Follow-up → Site Visit**), **Listing, Moderation and Search** run end to end on the real backend and web app; **Enquiry and Broker CRM** are in progress (T-011). API coverage: **31 of 55** contract operations implemented in the backend.
+**Overall:** of the core workflow (**Listing → Moderation → Search → Enquiry → Broker CRM → Follow-up → Site Visit**), **Listing, Moderation, Search, Enquiry, Broker CRM, Follow-up and Site Visit** all run end to end on the real backend and web app (CRM verified live 2026-12-05). Contact reveal (T-019) is still mocked. API coverage: **31 of 55** contract operations implemented in the backend.
 
-**Git:** PRs #7–#16 merged to `main`. `feature/broker-crm` = `main` + CRM pipeline backend T-012 (`ffbc407`) + CRM web T-014 (`c9da034`, QA/review pending), pushed.
+**Brand (2026-12-06):** the public name is **PropertyHub4U** with the owner's logo and a Navy & Amber palette taken from it (REQ-006); code keeps the name PropertyHub.
+
+**Run locally:** step-by-step guide in `docs/run-locally.md` (2026-12-07).
+
+**Git:** PRs #7–#18 merged to `main` (#18 = broker CRM). `feature/plans` = `main` + plans, payments backend, broker profile form, brand, run-locally guide (`c358059`), pushed 2026-12-07; next: PR to `main`.
 
 Percentages are estimates by scope, not effort.
 
-## 2. Test status (2026-12-04)
+## 2. Test status (2026-12-05)
 
 | Suite | Result | Notes |
 |---|---|---|
-| Frontend unit/component (Vitest) | ✅ 164 / 164 passed (2026-12-05, orchestrator run) | 26 test files |
+| Frontend unit/component (Vitest) | ✅ 216 / 216 passed (2026-12-06, orchestrator run) | 33 test files |
 | Frontend lint (oxlint) | ✅ Clean | |
 | Frontend build (tsc + Vite) | ✅ Builds | |
-| Backend (`mvnw verify`) | ✅ 864 run, 0 failed, 0 skipped | Spring Boot 4.2.0; Colima (Testcontainers MySQL), orchestrator run 2026-12-04; all migrations through `V202612042330` apply cleanly; counted by summing `tests=` in surefire XML |
+| Backend (`mvnw verify`) | ✅ 979 run, 0 failed, 0 skipped (2026-12-07, orchestrator run); 0 failed, 0 skipped | Spring Boot 4.2.0; Colima (Testcontainers MySQL), orchestrator run 2026-12-04; all migrations through `V202612042330` apply cleanly; counted by summing `tests=` in surefire XML |
 | Live web on real backend (2026-12-04) | ✅ Scripted Playwright run | Owner uploads photos + submits → admin rejects in UI with reason → owner sees reason in My listings → resubmit → admin approves in UI → buyer finds it in search → saves → Saved page; sign-in survives reload (refresh cookie via proxy) |
 | Live API smoke (2026-12-04) | ✅ Manual | Local MySQL + backend: owner posts → submit → admin queue → approve (expires +90 days) → public search finds it → buyer shortlists; bad sort → 400 `VALIDATION_FAILED`; address hidden |
 | Playwright end-to-end | 🔴 Not set up as a suite | Manual scripted tour of all web pages passed on mock API |
@@ -57,7 +61,7 @@ Done
 
 Remaining
 - Product-owner answers still open: broker plan contents and paid owner plan, payment gateway, Hindi UI, REQ-001. (Moderation policy, broker verification, owner free limit, listing validity, renew, area units: answered, REQ-002.)
-- Decisions on ADR-002 (boundary enforcement), ADR-006 (auth), ADR-008 (SEO), ADR-011 (payments). ADR-013 decided 2026-12-04: Spring Boot 4.
+- Decisions on ADR-002 (boundary enforcement), ADR-006 (auth), ADR-008 (SEO). ADR-013 decided 2026-12-04: Spring Boot 4. ADR-011 decided 2026-12-06: Razorpay.
 - Design flows/screens for CRM, admin, post-property, mobile.
 
 ### 3. Backend foundation: 🟡
@@ -185,15 +189,15 @@ Remaining
 Architects, civil engineers, building material suppliers, advocates (registry), plumbers, electricians, contractors, labour. Recorded in `docs/requirements.md` with a proposed `provider` module. **Blocked** on 10 product-owner questions (onboarding/verification, business model, user journey, contact flow, provider tools, profile fields, supplier catalogue, labour model, reviews, roadmap priority).
 
 ## 5. Decisions needed from the product owner
-1. Answered 2026-12-04: listing review, broker verification, owner free limit, live edits, 90-day validity, renew → review, area units, no self-moderation, reinstate (REQ-002 rules 1–9); Spring Boot 4 (ADR-013). Answered 2026-12-05: CRM access, manual leads, stage rules (REQ-003); notification channels and reminders (REQ-004). Still open: broker/owner plan contents, payment gateway, Hindi UI, REQ-001.
-2. Docs vs code to confirm: ADR-002 (doc proposes Spring Modulith; code uses ArchUnit), ADR-006 (OTP + JWT built; doc still "proposed"). Open: ADR-008 (SEO), ADR-011 (payments).
+1. Answered 2026-12-04: listing review, broker verification, owner free limit, live edits, 90-day validity, renew → review, area units, no self-moderation, reinstate (REQ-002 rules 1–9); Spring Boot 4 (ADR-013). Answered 2026-12-05: CRM access, manual leads, stage rules (REQ-003); notification channels and reminders (REQ-004). Decided 2026-12-05 (delegated to the orchestrator): owner and broker plans (REQ-005; prices admin-editable, launch offer 3 months Pro free). Payment gateway decided 2026-12-06: Razorpay; no GST yet (not registered); broker plans prepaid, no auto-renew. Still open: Hindi UI, REQ-001.
+2. Docs vs code to confirm: ADR-002 (doc proposes Spring Modulith; code uses ArchUnit), ADR-006 (OTP + JWT built; doc still "proposed"). Open: ADR-008 (SEO). ADR-011 decided 2026-12-06: Razorpay (merchant account to open).
 3. Where REQ-001 fits in the roadmap.
 4. Answered 2026-12-04: bigha/biswa sizes (1 bigha = 20 biswa, 1 biswa = 437 sq ft).
 5. Add the PropertyHub blueprint to the repo (e.g. `docs/blueprint.md`) so agents can read it; today it exists only outside the repo.
 
 ## 6. Recommended next steps
-1. Merge the `feature/search-shortlist` PR to `main`, then merge `main` into `feature/broker-crm`.
-2. Broker CRM: T-011 (running) → T-012 pipeline → T-013 notifications → T-014 `/crm` web.
+1. Open and merge the `feature/broker-crm` PR to `main` (T-014 fix round + T-023).
+2. Finish milestone 6: MISSED follow-up job, broker-profile edit form (design first; refetch `/me` after save), lead id in FOLLOW_UP/SITE_VISIT notification targets; plan limits wait on the product owner.
 3. T-021 contract additions (summary rejection/expiry fields, broker request date); T-019 contact reveal (needs product-owner rules: who can reveal, daily limit).
 4. Add `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` to `infra/.env` so the local database starts with one command.
 5. Review and extend the provisional amenity list; check the first GitHub Actions run.

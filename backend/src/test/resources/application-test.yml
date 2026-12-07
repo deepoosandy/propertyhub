@@ -15,6 +15,20 @@ app:
     dispatcher:
       # Tests run the dispatcher explicitly.
       cron: "-"
+  payment:
+    # Fake gateway (test profile) with test-only secrets, never used outside tests.
+    razorpay:
+      key-id: rzp_test_onlyfortests
+      key-secret: test-only-razorpay-key-secret
+      webhook-secret: test-only-razorpay-webhook-secret
+    # Tests run the jobs explicitly.
+    lifecycle-job:
+      cron: "-"
+    renewal-reminder-job:
+      cron: "-"
+  subscription:
+    # Launch offer running (BROKER_PRO for verified brokers) unless a test overrides it.
+    launch-offer-ends-at: ""
   crm:
     daily-summary:
       # Tests run the summary job explicitly.

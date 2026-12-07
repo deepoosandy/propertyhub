@@ -15,6 +15,6 @@ export function RequireAuth({ children }: { children: ReactNode }) {
       </div>
     )
   }
-  if (status === 'anonymous') return <Navigate to={loginPath(location.pathname + location.search)} replace />
+  if (status === 'anonymous') return <Navigate to={loginPath(location.pathname + location.search + location.hash)} replace />
   return <>{children}</>
 }

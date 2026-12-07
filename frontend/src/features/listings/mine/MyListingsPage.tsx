@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { isPlanLimitError, PlanLimitMessage } from '@/features/subscription'
 import type { PropertyStatus, PropertySummary } from '@/shared/api/types'
 import { errorMessage } from '@/shared/lib/errors'
 import { formatDate, formatHeadline, formatPrice, propertyPath } from '@/shared/lib/format'
@@ -93,7 +94,11 @@ export function MyListingsPage() {
       <Tabs label="Listing status" value={filter} options={FILTERS} onChange={setFilter} />
 
       {done && <p role="status" className="rounded-md bg-primary-50 p-3 text-meta text-ink-900">{done}</p>}
-      {act.error && <p role="alert" className="rounded-md bg-accent-50 p-3 text-meta text-danger-600">{errorMessage(act.error, LISTING_ERRORS)}</p>}
+      {act.error && (
+        <p role="alert" className="rounded-md bg-accent-50 p-3 text-meta text-danger-600">
+          {isPlanLimitError(act.error) ? <PlanLimitMessage error={act.error} /> : errorMessage(act.error, LISTING_ERRORS)}
+        </p>
+      )}
 
       {list.isPending ? (
         <div className="flex flex-col gap-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-28 w-full rounded-lg" />)}</div>

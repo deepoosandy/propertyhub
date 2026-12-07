@@ -5,9 +5,65 @@ Business requirements that change scope beyond the original blueprint are record
 | ID | Requirement | Status | Added |
 |---|---|---|---|
 | REQ-001 | Home & construction service providers marketplace | Confirmed in principle; details open | 2026-12-04 |
-| REQ-002 | Listing posting and moderation rules | Confirmed (broker plan contents open) | 2026-12-04 |
+| REQ-002 | Listing posting and moderation rules | Confirmed (plans: see REQ-005) | 2026-12-04 |
 | REQ-003 | Broker CRM access and leads | Confirmed | 2026-12-05 |
 | REQ-004 | Notifications at launch | Confirmed (SMS templates to register) | 2026-12-05 |
+| REQ-006 | Public brand PropertyHub4U and logo | Confirmed | 2026-12-06 |
+| REQ-005 | Owner and broker plans | Confirmed (delegated to orchestrator; prices provisional) | 2026-12-05 |
+
+---
+
+## REQ-006 Public brand: PropertyHub4U
+
+### Confirmed (product owner, 2026-12-06)
+1. The site's public name is **PropertyHub4U**, with the logo supplied by the product owner (`docs/design/brand/propertyhub4u-logo.png`). Used in page titles, the header, copy and pre-filled WhatsApp texts.
+2. The UI colours follow the logo: navy primary and amber accent (product owner, 2026-12-06, "match the logo colour which suits the UI").
+3. Internal names (Java packages, repository, docs file names, "PropertyHub" in technical docs) stay as they are: no rename of code.
+
+### Open
+- MSG91/DLT SMS templates must be registered with the PropertyHub4U name (sender id and template text) before live SMS.
+- Domain name.
+
+---
+
+## REQ-005 Owner and broker plans
+
+Built in milestone 7 (subscription + payment modules). Until then the launch rules stand: owners get 1 free active listing, verified brokers get the full CRM free (REQ-002 r3, REQ-003 r1).
+
+### Confirmed (product owner delegated the decision to the orchestrator, 2026-12-05: "do the best which is good for the business")
+Rationale: a new portal in tier-2 cities must first win listings (supply). Incumbents charge brokers roughly ₹3,000+/month and owners ₹3,000+ per listing (third-party figures, unverified), so PropertyHub launches free and then prices well below them, with a free tier that stays useful.
+
+1. **Prices, limits and plan names are data, not code:** stored in the database and editable by an ADMIN (CLAUDE.md §5: no hardcoded business configuration). The figures below are the starting values. **GST (product owner, 2026-12-06): the business is not GST-registered yet**, so the listed price is the full price charged, with a plain payment receipt (no GST line, no GST invoice). When the business registers, GST and invoices are added (open item).
+2. **Launch offer:** for the first 3 months after public launch, every verified broker gets **Pro** free; then they move to **Starter** unless they pay. Owners keep 1 free listing throughout.
+3. **Owner plans (pay per listing, no subscription):**
+   | | Free | Extra listing | Featured boost (add-on) |
+   |---|---|---|---|
+   | Price | ₹0 | ₹299 per listing | ₹199 per listing |
+   | Active listings | 1 | +1 per purchase | — |
+   | Validity | 90 days | 90 days | 15 days at the top of its city's search results |
+   Photos per listing: 30 for everyone (current limit; not a plan feature).
+4. **Broker plans (monthly; verified broker profile required):**
+   | | Starter | Pro | Business |
+   |---|---|---|---|
+   | Price per month | ₹0 | ₹999 | ₹2,499 |
+   | Active listings | 5 | 25 | 75 |
+   | Operating cities | 1 | 3 | All |
+   | Open CRM leads (excl. won, lost, archived) | 50 | Unlimited | Unlimited |
+   | Reminders | In-app | In-app + SMS | In-app + SMS |
+   | 08:00 daily summary SMS | — | ✓ | ✓ |
+   | Featured listings per month | — | 2 | 6 |
+   | Verified badge | ✓ | ✓ | ✓ |
+   | Priority in the review queue | — | — | ✓ |
+   Billing: monthly, quarterly (10% off) or yearly (20% off).
+5. **Lapse or downgrade:** nothing is deleted. Listings above the new limit are paused, oldest first, until the user upgrades or removes some. Above the lead limit the CRM is read-only (no new manual leads; enquiry leads still arrive so no buyer is lost). SMS reminders stop; in-app reminders continue.
+6. **Not in the first version:** team/sub-agent accounts, pay-per-lead pricing, city-specific prices (the data model should allow them later).
+7. **Payments (product owner, 2026-12-06):** Razorpay (ADR-011). Broker plans are **prepaid, no auto-renew**: the broker pays for 1, 3 or 12 months up front and gets an in-app + SMS reminder 3 days before the plan ends; renewing is one tap. A plan or add-on is switched on only when the payment is confirmed by Razorpay.
+8. **Orchestrator interpretations (2026-12-06, under the owner's delegation "do the best for the business"):** buying the same plan again extends it from its current end date. Buying a higher plan starts it at once and credits the unused days of the current paid plan pro rata against the price. A lower plan starts when the current paid plan ends. While the launch offer runs, a verified broker may still buy Business (the offer's free Pro has no credit value). An extra listing adds 1 active-listing slot for its 90 days. A featured boost applies to one ACTIVE listing of the buyer for 15 days; brokers mark their monthly featured listings themselves. Featured listings show first in their city's search results. No refunds through the app (admin handles them manually in Razorpay). **Credit and open checkouts (orchestrator, 2026-12-06, T-027b fix round):** (A) the upgrade credit is quoted at checkout but decided when the payment is confirmed: if what was paid plus the credit owed at that moment covers the price, the plan is switched on and the credit is used once; otherwise nothing is switched on, the payment is marked for a manual refund and the user is told in-app ("Your payment for {plan} couldn't be applied; we'll refund it within 7 days"). (B) Unpaid checkouts are cancelled after 15 minutes (configurable); a payment that still arrives follows rule A. Starting a new upgrade checkout cancels the user's other unpaid plan checkouts. (C) Credit beyond the new plan's price is not lost: it becomes extra whole days of the new plan at its daily rate (price ÷ (months × 30 days)), rounded down.
+
+### Open
+- GST and invoices once the business registers for GST.
+- ~~Payment gateway~~ Decided 2026-12-06: Razorpay (ADR-011). The business must open the merchant account.
+- Review prices with real usage 3 months after launch.
 
 ---
 
@@ -21,7 +77,7 @@ Business requirements that change scope beyond the original blueprint are record
 
 ### Open
 - SMS template texts and DLT registration (product owner/ops, before production).
-- Whether reminders and the morning summary also go by SMS (cost) — in-app only for now.
+- ~~Whether reminders and the morning summary also go by SMS~~ Decided in REQ-005 r4: by SMS on plans with SMS (Pro, Business), in-app on every plan.
 
 ---
 
@@ -40,7 +96,7 @@ Business requirements that change scope beyond the original blueprint are record
 8. **Orchestrator interpretations (2026-12-05):** every lead is city-aware (CLAUDE.md §6): a lead from an enquiry takes the listing's city; a manual lead must pick one of the broker's operating cities. A lead's phone can be edited (the one-live-lead-per-phone rule still applies). The unverified-broker screen does not promise a review time; it links to the Account page's broker profile.
 
 ### Open
-- Plan limits for CRM (e.g. max leads) — with broker plan contents (milestone 7).
+- ~~Plan limits for CRM~~ Decided in REQ-005 (milestone 7).
 
 ---
 
@@ -59,7 +115,7 @@ Business requirements that change scope beyond the original blueprint are record
 9. **Reinstate (decided 2026-12-04):** reinstating a suspended listing restores the status it had before the suspension (PAUSED stays PAUSED, ACTIVE goes live), or EXPIRED if its validity has run out.
 
 ### Open
-- What each broker plan includes, and what the paid owner plan costs/includes (milestone 7).
+- ~~Broker and owner plan contents~~ Decided in REQ-005 (milestone 7).
 
 ---
 

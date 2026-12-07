@@ -2,13 +2,13 @@ import { NavLink } from 'react-router'
 import { hasRole, useAuth } from '@/features/auth'
 import { cx } from '@/shared/ui'
 
-/** Admin area sub-navigation; links follow the caller's roles (broker verification and cities: ADMIN only). */
+/** Admin area sub-navigation; links follow the caller's roles (broker verification, cities and plans: ADMIN only). */
 export function AdminNav() {
   const { user } = useAuth()
   const admin = hasRole(user, 'ADMIN')
   const links = [
     { to: '/admin/moderation', label: 'Listing review' },
-    ...(admin ? [{ to: '/admin/brokers', label: 'Broker verification' }, { to: '/admin/cities', label: 'Cities' }] : []),
+    ...(admin ? [{ to: '/admin/brokers', label: 'Broker verification' }, { to: '/admin/cities', label: 'Cities' }, { to: '/admin/plans', label: 'Plans' }] : []),
   ]
   return (
     <nav aria-label="Admin" className="-mx-4 flex gap-1 overflow-x-auto border-b border-line-200 px-4 [scrollbar-width:none]">

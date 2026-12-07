@@ -178,8 +178,13 @@ public class Property extends BaseEntity {
   @Column(name = "attributes")
   private Map<String, Object> attributes;
 
-  @Column(name = "is_featured", nullable = false, insertable = false, updatable = false)
-  private boolean featured;
+  /**
+   * End of the featured period (REQ-005: paid boost or broker allowance); written only by {@link
+   * PropertyRepository#extendFeatured}. {@code is_featured} is unused: featured = this is in the
+   * future.
+   */
+  @Column(name = "featured_until", insertable = false, updatable = false)
+  private Instant featuredUntil;
 
   @Column(name = "published_at")
   private Instant publishedAt;
@@ -547,8 +552,12 @@ public class Property extends BaseEntity {
     return status;
   }
 
-  public boolean isFeatured() {
-    return featured;
+  public Instant getFeaturedUntil() {
+    return featuredUntil;
+  }
+
+  public boolean isFeaturedAt(Instant now) {
+    return featuredUntil != null && featuredUntil.isAfter(now);
   }
 
   public Instant getPublishedAt() {

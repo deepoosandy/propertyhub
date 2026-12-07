@@ -12,7 +12,8 @@ import java.util.Objects;
  * @param recipient E.164 phone for SMS; ignored for IN_APP
  * @param payload template variables (no secrets); never logged
  * @param scheduledAt earliest delivery time; {@code null} means now
- * @param target what an IN_APP item links to; optional, ignored for other channels
+ * @param target what the notification is about (IN_APP: the item's link); optional. {@link
+ *     NotificationApi#cancelUpcoming} withdraws undelivered rows of any channel by it
  */
 public record NotificationRequest(
     Long userId,
@@ -68,5 +69,17 @@ public record NotificationRequest(
       Long userId, String phone, String templateCode, Map<String, String> payload) {
     return new NotificationRequest(
         userId, NotificationChannel.SMS, templateCode, phone, payload, null, null);
+  }
+
+  /** An SMS sent at or after {@code scheduledAt}, withdrawable by {@code target}. */
+  public static NotificationRequest sms(
+      Long userId,
+      String phone,
+      String templateCode,
+      Map<String, String> payload,
+      Instant scheduledAt,
+      NotificationTarget target) {
+    return new NotificationRequest(
+        userId, NotificationChannel.SMS, templateCode, phone, payload, scheduledAt, target);
   }
 }

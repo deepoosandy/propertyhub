@@ -22,5 +22,17 @@ public final class NotificationTemplates {
    */
   public static final String DAILY_SUMMARY = "DAILY_SUMMARY";
 
+  /**
+   * To a user with a paid plan: it ends in 3 days and nothing follows it (REQ-005 r7). Enqueued by
+   * subscription's renewal reminder job.
+   */
+  public static final String PLAN_RENEWAL_DUE = "PLAN_RENEWAL_DUE";
+
+  /**
+   * To a user whose captured payment could not be applied (the upgrade credit it relied on was
+   * gone, REQ-005 r8): the admin refunds it. In-app only.
+   */
+  public static final String PAYMENT_REFUND_DUE = "PAYMENT_REFUND_DUE";
+
   private NotificationTemplates() {}
 }
