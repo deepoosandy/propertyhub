@@ -25,7 +25,7 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 
 **Run locally:** step-by-step guide in `docs/run-locally.md` (2026-12-07).
 
-**Git:** PRs #7–#17 merged to `main`. `feature/broker-crm` = `main` + T-014 fix round and T-023 broker role lifecycle (`d89b695`), pushed 2026-12-05; next: PR to `main`.
+**Git:** PRs #7–#17 merged to `main`. `feature/broker-crm` (`d89b695`) pushed, PR to `main` pending. `feature/plans` (branched from it) has commit `c358059` (plans, payments backend, broker profile form, brand, run-locally guide), committed 2026-12-07, **not pushed**.
 
 Percentages are estimates by scope, not effort.
 
