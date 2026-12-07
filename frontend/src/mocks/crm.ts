@@ -6,6 +6,7 @@ import { delay, http, HttpResponse } from 'msw'
 import type { components } from '@/shared/api/generated/schema'
 import { currentUser } from './auth'
 import { cities, properties, toSummary } from './data'
+import { effectivePlan } from './plans'
 
 type S = components['schemas']
 type Lead = S['Lead']
@@ -107,6 +108,14 @@ function syncNext(store: Store, lead: Lead) {
   else delete lead.nextFollowUpAt
 }
 
+const openLeads = (store: Store) => store.leads.filter((l) => !l.archived && l.stage !== 'WON' && l.stage !== 'LOST').length
+
+/** Open CRM leads of a verified broker (not WON/LOST, not archived); seeds their CRM like the gate does. */
+export function mockOpenLeadCount(phone: string): number {
+  if (!stores.has(phone)) stores.set(phone, seed())
+  return openLeads(stores.get(phone)!)
+}
+
 /** The gate: a VERIFIED broker gets their store; otherwise a 401/403 Problem response. */
 function gate(request: Request): Store | Response {
   const user = currentUser(request)
@@ -206,6 +215,8 @@ export const crmHandlers = [
     if (!city) return problem(400, 'CITY_NOT_FOUND', 'Unknown city')
     const existing = store.leads.find((l) => !l.archived && l.contactPhone === phone)
     if (existing) return problem(409, 'LEAD_DUPLICATE', 'You already have a lead for this number', { leadId: existing.id })
+    const limit = effectivePlan(currentUser(request)!).plan.maxOpenLeads
+    if (limit !== undefined && openLeads(store) >= limit) return problem(409, 'LEAD_LIMIT_REACHED', 'Open lead limit reached', { limit })
     const now = new Date().toISOString()
     const lead: Lead = {
       id: id('LEAD'),

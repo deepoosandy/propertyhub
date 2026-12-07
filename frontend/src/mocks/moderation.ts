@@ -184,6 +184,8 @@ export const moderationHandlers = [
     const target = d.action === 'VERIFY' ? 'VERIFIED' : 'REJECTED'
     if (current === target) return problem(409, 'INVALID_STATUS_TRANSITION', `Already ${target}`)
     b.brokerProfile = { ...b.brokerProfile, verificationStatus: target }
+    // REQ-003 r9: a rejected applicant goes back to being a normal user (owner).
+    if (target === 'REJECTED') b.roles = (b.roles ?? []).filter((r) => r !== 'BROKER')
     return new HttpResponse(null, { status: 200 })
   }),
 ]

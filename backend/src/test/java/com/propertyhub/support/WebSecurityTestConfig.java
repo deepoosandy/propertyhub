@@ -9,6 +9,7 @@ import com.propertyhub.moderation.web.ModerationSecurityRules;
 import com.propertyhub.shared.config.ClockConfig;
 import com.propertyhub.shared.security.ProblemSecurityHandlers;
 import com.propertyhub.shared.security.SecurityConfig;
+import com.propertyhub.subscription.web.SubscriptionSecurityRules;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 
@@ -23,6 +24,7 @@ import org.springframework.context.annotation.Import;
   ListingSecurityRules.class,
   LocationSecurityRules.class,
   MediaSecurityRules.class,
-  ModerationSecurityRules.class
+  ModerationSecurityRules.class,
+  SubscriptionSecurityRules.class
 })
 public class WebSecurityTestConfig {}

@@ -164,7 +164,8 @@ class CrmPipelineIntegrationTest extends AbstractIntegrationTest {
 
   private int notifications(String targetType, String targetId) {
     return jdbc.queryForObject(
-        "select count(*) from notifications where target_type = ? and target_public_id = ?",
+        "select count(*) from notifications where target_type = ? and target_public_id = ?"
+            + " and channel = 'IN_APP'",
         Integer.class,
         targetType,
         targetId);
@@ -231,7 +232,8 @@ class CrmPipelineIntegrationTest extends AbstractIntegrationTest {
     assertThat(notifications("FOLLOW_UP", followUpId)).isEqualTo(1);
     assertThat(
             jdbc.queryForObject(
-                    "select scheduled_at from notifications where target_public_id = ?",
+                    "select scheduled_at from notifications where target_public_id = ?"
+                        + " and channel = 'IN_APP'",
                     java.sql.Timestamp.class,
                     followUpId)
                 .toInstant())
@@ -550,12 +552,13 @@ class CrmPipelineIntegrationTest extends AbstractIntegrationTest {
     dailySummary.run();
 
     String sql =
-        "select count(*) from notifications where user_id = ? and template_code = 'DAILY_SUMMARY'";
+        "select count(*) from notifications where user_id = ? and template_code = 'DAILY_SUMMARY'"
+            + " and channel = 'IN_APP'";
     assertThat(jdbc.queryForObject(sql, Integer.class, broker.id())).isEqualTo(1);
     assertThat(jdbc.queryForObject(sql, Integer.class, idle.id())).isZero();
     assertThat(
             jdbc.queryForObject(
-                "select payload->>'$.followUps' from notifications where user_id = ?"
+                "select payload->>'$.followUps' from notifications where channel = 'IN_APP' and user_id = ?"
                     + " and template_code = 'DAILY_SUMMARY'",
                 String.class,
                 broker.id()))

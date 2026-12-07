@@ -2,6 +2,8 @@ package com.propertyhub.listing.domain;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,18 +20,25 @@ public class MysqlPropertySearch implements PropertySearchPort {
   private static final String MATCH =
       "match(p.title, p.description) against (:text in natural language mode)";
 
-  private final EntityManager em;
+  /** Featured listings (REQ-005 r8) first, each group in the chosen sort. */
+  private static final String FEATURED_FIRST =
+      "(p.featured_until is not null and p.featured_until > :now) desc, ";
 
-  public MysqlPropertySearch(EntityManager em) {
+  private final EntityManager em;
+  private final Clock clock;
+
+  public MysqlPropertySearch(EntityManager em, Clock clock) {
     this.em = em;
+    this.clock = clock;
   }
 
   /** SQL text and its named parameters; public so tests can EXPLAIN the exact statement. */
-  public record SqlQuery(String select, String count, Map<String, Object> params) {}
+  public record SqlQuery(
+      String select, String count, Map<String, Object> params, Map<String, Object> countParams) {}
 
   @Override
   public SearchResult search(SearchCriteria criteria, int page, int size) {
-    SqlQuery sql = toSql(criteria);
+    SqlQuery sql = toSql(criteria, clock.instant());
     long offset = (long) page * size;
     List<Long> ids = List.of();
     if (offset <= Integer.MAX_VALUE - size) {
@@ -39,12 +48,12 @@ public class MysqlPropertySearch implements PropertySearchPort {
       ids = ((List<?>) select.getResultList()).stream().map(o -> ((Number) o).longValue()).toList();
     }
     long total =
-        ((Number) bind(em.createNativeQuery(sql.count()), sql.params()).getSingleResult())
+        ((Number) bind(em.createNativeQuery(sql.count()), sql.countParams()).getSingleResult())
             .longValue();
     return new SearchResult(ids, total);
   }
 
-  public static SqlQuery toSql(SearchCriteria c) {
+  public static SqlQuery toSql(SearchCriteria c, Instant now) {
     Map<String, Object> params = new LinkedHashMap<>();
     StringBuilder where =
         new StringBuilder(
@@ -108,8 +117,13 @@ public class MysqlPropertySearch implements PropertySearchPort {
           case PRICE_ASC -> "p.price asc, " + newest;
           case PRICE_DESC -> "p.price desc, " + newest;
         };
+    Map<String, Object> countParams = new LinkedHashMap<>(params);
+    params.put("now", now);
     return new SqlQuery(
-        "select p.id" + where + " order by " + order, "select count(*)" + where, params);
+        "select p.id" + where + " order by " + FEATURED_FIRST + order,
+        "select count(*)" + where,
+        params,
+        countParams);
   }
 
   private static Query bind(Query query, Map<String, Object> params) {

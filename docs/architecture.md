@@ -42,7 +42,7 @@ One Spring Boot application, split into modules with explicit public APIs. Each 
 | `media` | Upload, validation, resizing, storage abstraction, public URLs | `media_assets` |
 | `listing` | Properties, attributes, amenities, media links, lifecycle, shortlists, search | `properties`, `property_media`, `amenities`, `property_amenities`, `shortlists` |
 | `crm` | Enquiries → leads, pipeline, activities, follow-ups, site visits | `enquiries`, `leads`, `lead_activities`, `follow_ups`, `site_visits` |
-| `subscription` | Plans, subscriptions, payments, entitlements (quotas) | `plans`, `subscriptions`, `payments` |
+| `subscription` | Plans, subscriptions, payments, entitlements (quotas) | `plans`, `subscriptions`, `payments`, `payment_webhook_events`, `featured_uses` |
 | `moderation` | Listing review decisions, abuse reports, broker verification decisions | `moderation_actions`, `reports` |
 | `notification` | Outbox, templates, channel senders (SMS, email, WhatsApp, push), device tokens | `notifications`, `device_tokens` |
 | `provider` *(proposed, REQ-001)* | Home & construction service providers (architects, civil engineers, material suppliers, advocates, plumbers, electricians, contractors, labour): categories, profiles, cities served | `provider_categories`, `provider_profiles`, `provider_cities`, `provider_media` (tentative) |
@@ -131,8 +131,9 @@ Either way: server-generated `sitemap.xml` from the backend, canonical URLs, str
 ### ADR-010 Events and notifications (accepted)
 Domain events go through an outbox/publication registry, so a crash between commit and handling does not lose notifications. `notification` renders templates and sends through channel adapters (SMS provider, SMTP/transactional email, Expo push; WhatsApp later). All senders sit behind interfaces with a logging fake in `local`/`test`.
 
-### ADR-011 Payments (proposed)
+### ADR-011 Payments (accepted)
 `PaymentGatewayPort` with an Indian gateway adapter (Razorpay suggested: UPI, cards, netbanking, webhooks). Amounts in paise. Subscription activation is idempotent and driven by verified webhooks. Exact provider: **open question**.
+**Amended 2026-12-06 (user):** provider = **Razorpay** (Orders API + Checkout on the web, signature-verified webhooks; test mode until the merchant account is approved). Called over its REST API through `PaymentGatewayPort` with the existing HTTP client, so no new SDK dependency; keys (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`) only in the environment. The business opens the merchant account (PAN, bank, KYC). Revisit if fees or UPI success rates disappoint.
 
 ### ADR-012 Deployment (accepted)
 Single Hostinger VPS with Docker Compose services `nginx`, `backend`, `mysql`. The frontend is built into static files that Nginx serves. TLS via Let's Encrypt (certbot). Nightly `mysqldump` plus media sync to off-site storage, and a restore drill each milestone. Containers log to stdout with rotated json-file logs. Spring Actuator health is exposed only internally. Uptime monitoring is external.
@@ -155,7 +156,7 @@ The brief specifies **Spring Boot 3**. Spring Boot 4 has been released, and open
 
 1. ~~Do all new listings need manual approval?~~ **Decided 2026-12-04: all listings are reviewed** (REQ-002).
 2. ~~Is broker verification mandatory before posting?~~ **Decided 2026-12-04: yes** (REQ-002).
-3. ~~Can owners post for free?~~ **Decided 2026-12-04: 1 free active listing** (REQ-002). Still open: what each broker plan (and the paid owner plan) includes.
+3. ~~Can owners post for free?~~ **Decided 2026-12-04: 1 free active listing** (REQ-002). Plans decided 2026-12-05: REQ-005 (prices and limits stored as admin-editable data in `subscription`).
 4. Payment gateway preference (existing accounts?). SMS provider decided: **MSG91** (Flow API, DLT-approved OTP template; `Msg91OtpSender` in `identity`, to move behind `notification` when that module lands).
 5. Hindi UI at launch or later?
 6. ADR-008 (SEO approach). ADR-013 decided 2026-12-04 (Spring Boot 4).

@@ -9,6 +9,9 @@ import type { PropertyType, TransactionType } from '@/shared/api/types'
 import { categoryQuery, detectCategory } from '@/shared/lib/searchCategories'
 import { cx, HeartIcon, HomeIcon, PlusIcon, SearchIcon, UserIcon } from '@/shared/ui'
 import { useCurrentCity } from './useCurrentCity'
+import { APP_NAME } from '@/shared/config/brand'
+import brandMark from '@/assets/brand/mark.png'
+import brandWordmark from '@/assets/brand/wordmark.png'
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>
 
@@ -40,6 +43,7 @@ function HeaderNav({ city }: { city: string | undefined }) {
       {city && link('Rent', `/${city}/search?${categoryQuery('RENT')}`, category === 'RENT')}
       {city && link('Commercial', `/${city}/search?${categoryQuery('COMMERCIAL')}`, category === 'COMMERCIAL')}
       {link('Sell', '/post-property', pathname === '/post-property')}
+      {link('Pricing', '/pricing', pathname === '/pricing')}
     </nav>
   )
 }
@@ -173,7 +177,10 @@ export function Layout() {
       <header className="sticky top-0 z-20 border-b border-line-200 bg-white">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 lg:px-6">
           <div className="flex items-center gap-4">
-            <Link to="/" className="text-title font-bold text-primary-600">PropertyHub</Link>
+            <Link to="/" className="flex shrink-0 items-center gap-1.5" aria-label={`${APP_NAME} home`}>
+              <img src={brandMark} alt="" width={32} height={32} className="h-8 w-8" />
+              <img src={brandWordmark} alt={APP_NAME} width={144} height={24} className="h-6 w-auto" />
+            </Link>
             <HeaderNav city={city} />
           </div>
           <div className="flex items-center gap-2">

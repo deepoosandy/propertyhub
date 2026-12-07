@@ -4,11 +4,11 @@ import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { authApi, hasRole, useAuth } from '@/features/auth'
+import { MyPlanCard } from '@/features/subscription'
 import { errorMessage } from '@/shared/lib/errors'
 import { useDocumentTitle } from '@/shared/lib/useDocumentTitle'
-import { ArrowRightIcon, Badge, Button, Input, PlusIcon } from '@/shared/ui'
-
-const VERIFICATION_LABEL = { UNVERIFIED: 'Not verified', PENDING: 'Under review', VERIFIED: 'Verified', REJECTED: 'Not approved' } as const
+import { ArrowRightIcon, Button, Input, PlusIcon } from '@/shared/ui'
+import { BrokerProfileSection } from './BrokerProfileSection'
 
 function NavCard({ to, title, hint }: { to: string; title: string; hint: string }) {
   return (
@@ -84,23 +84,9 @@ export function AccountPage() {
         {hasRole(user, 'BROKER') && <NavCard to="/crm" title="Broker CRM" hint="Leads, follow-ups and site visits" />}
       </div>
 
-      <section id="broker" aria-labelledby="broker-title" className="flex scroll-mt-20 flex-col gap-2 rounded-lg border border-line-200 bg-white p-5">
-        <h2 id="broker-title" className="text-title font-semibold text-ink-900">Broker profile</h2>
-        {user?.brokerProfile ? (
-          <>
-            <p className="flex items-center gap-2 text-meta text-ink-700">
-              Verification: <Badge tone={user.brokerProfile.verificationStatus === 'VERIFIED' ? 'verified' : 'neutral'}>{VERIFICATION_LABEL[user.brokerProfile.verificationStatus ?? 'UNVERIFIED']}</Badge>
-            </p>
-            {user.brokerProfile.agencyName && <p className="text-meta text-ink-700">{user.brokerProfile.agencyName}</p>}
-            {user.brokerProfile.verificationStatus !== 'VERIFIED' && (
-              <p className="text-meta text-ink-500">Verified brokers get the CRM: a lead pipeline, follow-up reminders and site visit planning.</p>
-            )}
-          </>
-        ) : (
-          <p className="text-meta text-ink-500">Are you a broker? Verified brokers get a free CRM for leads, follow-ups and site visits.</p>
-        )}
-        <p className="text-meta text-ink-500">Editing the broker profile here is coming soon.</p>
-      </section>
+      <MyPlanCard />
+
+      <BrokerProfileSection />
 
       <form noValidate onSubmit={onSave} className="flex flex-col gap-4 rounded-lg border border-line-200 bg-white p-5">
         <h2 className="text-title font-semibold text-ink-900">Profile</h2>

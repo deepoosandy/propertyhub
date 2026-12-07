@@ -7,6 +7,7 @@ import { formatAgo, formatHeadline, formatPhone, formatPrice, phoneDigits, prope
 import { useDocumentTitle } from '@/shared/lib/useDocumentTitle'
 import { Badge, Button, EmptyState, ErrorState, PhoneIcon, Skeleton, Tabs } from '@/shared/ui'
 import { useEnquiryInbox } from '../api'
+import { APP_NAME } from '@/shared/config/brand'
 
 type Box = 'received' | 'sent'
 
@@ -42,7 +43,7 @@ function ReceivedCard({ e, showLead }: { e: Enquiry; showLead: boolean }) {
   const name = e.buyerName || (e.buyerPhone ? formatPhone(e.buyerPhone) : 'Buyer')
   const p = e.property
   const digits = e.buyerPhone ? phoneDigits(e.buyerPhone) : ''
-  const wa = `Hi ${e.buyerName ?? ''}, regarding your enquiry for ${p?.title ?? 'the property'} on PropertyHub.`.replace(/\s+,/, ',')
+  const wa = `Hi ${e.buyerName ?? ''}, regarding your enquiry for ${p?.title ?? 'the property'} on ${APP_NAME}.`.replace(/\s+,/, ',')
   const status = p?.status ? STATUS_LABEL[p.status] : undefined
   return (
     <article aria-label={name} className="flex flex-col gap-2 rounded-md border border-line-200 bg-white p-4 md:grid md:grid-cols-[200px_1fr_auto] md:items-start md:gap-4">

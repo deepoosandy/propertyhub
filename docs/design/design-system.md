@@ -2,6 +2,12 @@
 
 Shared by web (Tailwind theme) and mobile (RN theme object). Token names are the contract; values are proposals until brand is approved (see Open questions).
 
+## 0. Brand (product owner, 2026-12-06)
+- Public name **PropertyHub4U** (web titles, copy, messages). Code, packages, repository and docs keep the internal name "PropertyHub". Web code reads the name from `frontend/src/shared/config/brand.ts` (`APP_NAME`); never type it into copy.
+- Logo source: `docs/design/brand/propertyhub4u-logo.png` (navy `#0B1F3A`-ish + amber house mark and wordmark). Derived web assets: `frontend/src/assets/brand/mark.png` (house "PH" mark, 96 px), `wordmark.png` (text only, 96 px high), `frontend/public/favicon-32.png`, `apple-touch-icon.png` (180), `icon-512.png`.
+- Header: mark 32 px + wordmark 24 px high, linked to home, `alt` = APP_NAME. Keep clear space of at least the mark's window size around it; never recolour or stretch.
+- UI palette follows the logo (navy primary, amber accent), see §2.
+
 ## 1. Principles
 - Mobile-first: design at 360px, enhance at 768px (`md`) and 1024px (`lg`).
 - Fast on low-end Android / 3G: no hero videos, lazy images, skeletons not spinners.
@@ -10,34 +16,34 @@ Shared by web (Tailwind theme) and mobile (RN theme object). Token names are the
 
 ## 2. Tokens
 
-### Color — palette "Plum & Coral" (confirmed 2026-12-03)
+### Color — palette "Navy & Amber" (from the PropertyHub4U logo, product owner 2026-12-06; replaced "Plum & Coral" of 2026-12-03)
 | Token | Value | Use |
 |---|---|---|
-| `primary-50` | `#FAEEF4` | Selected tab/chip background, hover tint |
-| `primary-100` | `#F3D9E6` | Subtle fills |
-| `primary-500` | `#A8457F` | Gradient end on primary buttons and hero |
-| `primary-600` | `#7A2E5C` | Primary buttons, links, active tab/filter, focus ring |
-| `primary-700` | `#5E2347` | Pressed / selected text |
-| `primary-900` | `#3D1630` | Hero gradient start |
-| `accent-50` | `#FFF1EF` | Accent tint |
-| `accent-500` | `#FF6B5B` | Coral: Featured badge, FREE tag, hero glow (dark text only) |
-| `accent-700` | `#C2410C` | Coral-family colour when white text is needed |
+| `primary-50` | `#EEF3FA` | Selected tab/chip background, hover tint |
+| `primary-100` | `#D9E3F1` | Subtle fills |
+| `primary-500` | `#2B4C80` | Gradient end on primary buttons and hero |
+| `primary-600` | `#14305A` | Primary buttons, links, active tab/filter, focus ring |
+| `primary-700` | `#0D2140` | Pressed / selected text |
+| `primary-900` | `#0A1A33` | Hero gradient start |
+| `accent-50` | `#FDF4E3` | Accent tint |
+| `accent-500` | `#E0A030` | Amber (logo): Featured badge, FREE tag, counters, saved heart (navy/ink text only, never white) |
+| `accent-700` | `#8A5600` | Amber text on light fills (`accent-50`), star ratings |
 | `success-600` | `#16A34A` | Verified broker, success toast |
 | `whatsapp-600` | `#15803D` | WhatsApp button (always green, independent of palette) |
-| `danger-600` | `#B42318` | Errors, destructive (deeper than coral so errors never look like accents) |
-| `ink-900` | `#2A0F1F` | Headings, price |
-| `ink-700` | `#4A3A44` | Body text |
-| `ink-500` | `#6E5F68` | Secondary text, meta |
-| `line-200` | `#ECE4E8` | Borders, dividers |
-| `surface-50` | `#FCF9FA` | Page background |
+| `danger-600` | `#B42318` | Errors, destructive (red, never confused with amber accents) |
+| `ink-900` | `#0F1B2D` | Headings, price |
+| `ink-700` | `#3B4658` | Body text |
+| `ink-500` | `#5C6878` | Secondary text, meta |
+| `line-200` | `#E3E8EF` | Borders, dividers |
+| `surface-50` | `#F7F9FC` | Page background |
 | `white` | `#FFFFFF` | Cards, sheets |
 
-Contrast (WCAG AA): white on primary-600 8.9:1, white on primary-500 5.5:1, ink-900 on coral 6.3:1, ink-500 on white 6.0:1.
+Contrast (WCAG AA): white on primary-600 13.1:1, white on primary-500 8.6:1, ink-900 on amber (accent-500) 7.6:1, accent-700 on accent-50 5.6:1, ink-500 on white 5.7:1.
 
 ### Interaction
-- Primary button: plum gradient (600→500), lifts 1px with plum glow (`shadow-glow`) on hover, scales to 97% when pressed.
-- Secondary / chips / tabs: hover turns border/text plum; selected = `primary-50` tint + plum text (tabs also underline).
-- Cards: lift 4px with plum border and soft shadow on hover; photo zooms slightly.
+- Primary button: navy gradient (600→500), lifts 1px with navy glow (`shadow-glow`) on hover, scales to 97% when pressed.
+- Secondary / chips / tabs: hover turns border/text navy; selected = `primary-50` tint + navy text (tabs also underline).
+- Cards: lift 4px with navy border and soft shadow on hover; photo zooms slightly.
 
 ### Typography
 Font: system stack (`Inter` optional later) — zero download cost; Devanagari falls back to `Noto Sans Devanagari`.
@@ -86,9 +92,9 @@ Font: system stack (`Inter` optional later) — zero download cost; Devanagari f
 - **Desktop header:** logo · Buy · Rent · Commercial · Sell — `Post property FREE` · `Login`.
 - **Phone:** header = logo + Login; bottom tab bar (56px + safe area): Home · Search · Saved · Post · Me. Hidden on property details (its contact bar takes the bottom).
 - Search tabs are filter presets: Buy = SALE, Rent = RENT, Commercial = Shop/Office/Warehouse/Showroom, Plot = SALE + Plot/Agricultural land.
-- Not-yet-built targets show a "coming soon" page. Saved shows a coral count badge when logged in (screens/shortlist.md).
+- Not-yet-built targets show a "coming soon" page. Saved shows an amber count badge when logged in (screens/shortlist.md).
 - **CRM area `/crm/*`** (BROKER users): header gets a `CRM` link + left rail (desktop); on phone the bottom bar becomes Today · Leads · (+) Add · Visits · Me (lead detail: sticky Call · WhatsApp · More instead). See `screens/crm.md`.
-- **Notification bell** (signed-in users): header icon button with coral unread badge (`aria-label` "Notifications, n unread"); dropdown (latest 10, Mark all read, See all → `/notifications`), Esc / outside click closes.
+- **Notification bell** (signed-in users): header icon button with amber unread badge (`aria-label` "Notifications, n unread"); dropdown (latest 10, Mark all read, See all → `/notifications`), Esc / outside click closes.
 
 ## 5. Global error copy (Problem `code` → message)
 | Code / status | Message |
@@ -102,5 +108,5 @@ Font: system stack (`Inter` optional later) — zero download cost; Devanagari f
 Feature-specific codes are listed in each flow file.
 
 ## Open questions
-1. Brand: product name/logo final? (palette confirmed: Plum & Coral)
+1. ~~Brand~~ Decided 2026-12-06: PropertyHub4U, logo and Navy & Amber palette (§0, §2).
 2. Language: English only at launch, or English + Hindi toggle?

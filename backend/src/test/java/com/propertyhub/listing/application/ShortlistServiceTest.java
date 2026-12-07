@@ -37,7 +37,7 @@ class ShortlistServiceTest {
           properties,
           identity,
           views,
-          new ListingProperties(1, 2),
+          new ListingProperties(2),
           Clock.fixed(NOW, ZoneOffset.UTC));
 
   @BeforeEach

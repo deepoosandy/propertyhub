@@ -4,11 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.propertyhub.listing.domain.MysqlPropertySearch.SqlQuery;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class MysqlPropertySearchTest {
+
+  private static final Instant NOW = Instant.parse("2026-12-06T10:00:00Z");
+  private static final String FEATURED_FIRST =
+      "order by (p.featured_until is not null and p.featured_until > :now) desc, ";
 
   private static SearchCriteria criteria(String text, SearchSort sort) {
     return new SearchCriteria(
@@ -17,17 +22,20 @@ class MysqlPropertySearchTest {
 
   @Test
   void onlyCityActiveAndNotInInactiveLocalitiesByDefault() {
-    SqlQuery sql = MysqlPropertySearch.toSql(criteria(null, null));
+    SqlQuery sql = MysqlPropertySearch.toSql(criteria(null, null), NOW);
     assertThat(sql.select())
         .isEqualTo(
             "select p.id from properties p where p.city_id = :cityId and p.status = :status"
                 + " and p.deleted_at is null"
                 + " and (p.locality_id is null or p.locality_id not in (:hiddenLocalityIds))"
-                + " order by p.published_at desc, p.id desc");
+                + " "
+                + FEATURED_FIRST
+                + "p.published_at desc, p.id desc");
     assertThat(sql.count())
         .startsWith("select count(*) from properties p where")
         .doesNotContain("order");
-    assertThat(sql.params())
+    assertThat(sql.params()).containsEntry("now", NOW);
+    assertThat(sql.countParams())
         .containsOnlyKeys("cityId", "status", "hiddenLocalityIds")
         .containsEntry("status", "ACTIVE")
         .containsEntry("hiddenLocalityIds", List.of(4L, 5L));
@@ -51,7 +59,7 @@ class MysqlPropertySearchTest {
             PosterType.OWNER,
             "corner flat",
             SearchSort.PRICE_ASC);
-    SqlQuery sql = MysqlPropertySearch.toSql(c);
+    SqlQuery sql = MysqlPropertySearch.toSql(c, NOW);
     assertThat(sql.select())
         .contains(
             "p.locality_id in (:localityIds)",
@@ -65,7 +73,7 @@ class MysqlPropertySearchTest {
             "p.furnishing = :furnishing",
             "p.poster_type = :posterType",
             "against (:text in natural language mode)")
-        .endsWith("order by p.price asc, p.published_at desc, p.id desc")
+        .endsWith(FEATURED_FIRST + "p.price asc, p.published_at desc, p.id desc")
         .doesNotContain("corner", "like", "hiddenLocalityIds");
     assertThat(sql.params())
         .containsEntry("propertyTypes", List.of("APARTMENT", "VILLA"))
@@ -75,13 +83,14 @@ class MysqlPropertySearchTest {
 
   @Test
   void relevanceUsesTextScoreOnlyWithText() {
-    assertThat(MysqlPropertySearch.toSql(criteria("flat", SearchSort.RELEVANCE)).select())
+    assertThat(MysqlPropertySearch.toSql(criteria("flat", SearchSort.RELEVANCE), NOW).select())
         .endsWith(
-            "order by match(p.title, p.description) against (:text in natural language mode)"
+            FEATURED_FIRST
+                + "match(p.title, p.description) against (:text in natural language mode)"
                 + " desc, p.published_at desc, p.id desc");
-    assertThat(MysqlPropertySearch.toSql(criteria(null, SearchSort.RELEVANCE)).select())
-        .endsWith("order by p.published_at desc, p.id desc");
-    assertThat(MysqlPropertySearch.toSql(criteria(null, SearchSort.PRICE_DESC)).select())
-        .endsWith("order by p.price desc, p.published_at desc, p.id desc");
+    assertThat(MysqlPropertySearch.toSql(criteria(null, SearchSort.RELEVANCE), NOW).select())
+        .endsWith(FEATURED_FIRST + "p.published_at desc, p.id desc");
+    assertThat(MysqlPropertySearch.toSql(criteria(null, SearchSort.PRICE_DESC), NOW).select())
+        .endsWith(FEATURED_FIRST + "p.price desc, p.published_at desc, p.id desc");
   }
 }

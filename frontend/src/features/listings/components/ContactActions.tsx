@@ -4,6 +4,7 @@ import { ApiError } from '@/shared/api/http'
 import { errorMessage } from '@/shared/lib/errors'
 import { Button, cx } from '@/shared/ui'
 import { useRevealContact } from '../api'
+import { APP_NAME } from '@/shared/config/brand'
 
 interface Props {
   publicId: string
@@ -33,7 +34,7 @@ export function ContactActions({ publicId, title, disabled, onEnquire, layout }:
       if (kind === 'call') {
         window.location.href = `tel:+91${digits}`
       } else {
-        const text = encodeURIComponent(`Hi, I'm interested in ${title} on PropertyHub`)
+        const text = encodeURIComponent(`Hi, I'm interested in ${title} on ${APP_NAME}`)
         window.open(`https://wa.me/91${digits}?text=${text}`, '_blank', 'noopener')
       }
     } catch (e) {

@@ -50,6 +50,15 @@ export function currentUser(request: Request): UserProfile | null {
   return db.users[db.session.phone] ?? null
 }
 
+/** Replaces a stored user (by phone), e.g. after PUT /me/broker-profile. */
+export function saveMockUser(user: UserProfile) {
+  db.users[user.phone!] = user
+  save()
+}
+
+/** Tests: pre-seed a user before they log in (e.g. a REJECTED broker applicant). */
+export const seedMockUser = saveMockUser
+
 /** Users who signed in during this mock session (for GET /admin/users). */
 export const mockSessionUsers = (): UserProfile[] => Object.values(db.users)
 

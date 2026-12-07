@@ -8,6 +8,8 @@ import com.propertyhub.crm.domain.FollowUpRepository;
 import com.propertyhub.crm.domain.FollowUpStatus;
 import com.propertyhub.crm.domain.Lead;
 import com.propertyhub.crm.domain.LeadRepository;
+import com.propertyhub.identity.api.IdentityApi;
+import com.propertyhub.identity.api.UserContact;
 import com.propertyhub.notification.api.NotificationApi;
 import com.propertyhub.notification.api.NotificationRequest;
 import com.propertyhub.notification.api.NotificationTarget;
@@ -15,6 +17,7 @@ import com.propertyhub.notification.api.NotificationTemplates;
 import com.propertyhub.shared.web.BadRequestException;
 import com.propertyhub.shared.web.ConflictException;
 import com.propertyhub.shared.web.NotFoundException;
+import com.propertyhub.subscription.api.EntitlementApi;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -23,9 +26,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Follow-ups (REQ-003) and their in-app reminders (REQ-004 r3): each open follow-up has one
- * FOLLOW_UP_DUE item scheduled at its due time (target FOLLOW_UP), moved or withdrawn with it.
- * {@code leads.next_follow_up_at} is kept at the earliest open follow-up.
+ * Follow-ups (REQ-003) and their reminders (REQ-004 r3, REQ-005): each open follow-up has one
+ * FOLLOW_UP_DUE in-app item (plus an SMS on plans with smsReminders) scheduled at its due time
+ * (target FOLLOW_UP), moved or withdrawn with it. {@code leads.next_follow_up_at} is kept at the
+ * earliest open follow-up.
  */
 @Service
 public class FollowUpService {
@@ -42,6 +46,8 @@ public class FollowUpService {
   private final LeadRepository leads;
   private final CrmSupport support;
   private final NotificationApi notifications;
+  private final EntitlementApi entitlements;
+  private final IdentityApi identity;
   private final Clock clock;
 
   public FollowUpService(
@@ -49,11 +55,15 @@ public class FollowUpService {
       LeadRepository leads,
       CrmSupport support,
       NotificationApi notifications,
+      EntitlementApi entitlements,
+      IdentityApi identity,
       Clock clock) {
     this.followUps = followUps;
     this.leads = leads;
     this.support = support;
     this.notifications = notifications;
+    this.entitlements = entitlements;
+    this.identity = identity;
     this.clock = clock;
   }
 
@@ -165,16 +175,36 @@ public class FollowUpService {
     throw new BadRequestException(CrmErrors.INVALID_UPDATE, "Nothing to update");
   }
 
-  /** In-app FOLLOW_UP_DUE to the broker, shown at the due time. */
+  /**
+   * FOLLOW_UP_DUE to the broker at the due time: always in-app; also by SMS when the broker's plan
+   * has smsReminders (REQ-005). The plan is read when the reminder is (re)scheduled.
+   */
   private void remind(Lead lead, FollowUp followUp) {
     String name = lead.getContactName() != null ? lead.getContactName() : lead.getContactPhone();
+    long ownerId = followUp.getOwnerUserId();
+    Map<String, String> payload =
+        Map.of("leadName", name, "note", followUp.getNote() == null ? "" : followUp.getNote());
     notifications.enqueue(
         NotificationRequest.inApp(
-            followUp.getOwnerUserId(),
+            ownerId,
             NotificationTemplates.FOLLOW_UP_DUE,
-            Map.of("leadName", name, "note", followUp.getNote() == null ? "" : followUp.getNote()),
+            payload,
             followUp.getDueAt(),
             target(followUp)));
+    if (entitlements.effectivePlan(ownerId).smsReminders()) {
+      identity
+          .findContact(ownerId)
+          .map(UserContact::phone)
+          .ifPresent(phone ->
+              notifications.enqueue(
+                  NotificationRequest.sms(
+                      ownerId,
+                      phone,
+                      NotificationTemplates.FOLLOW_UP_DUE,
+                      payload,
+                      followUp.getDueAt(),
+                      target(followUp))));
+    }
   }
 
   private void afterChange(Lead lead, Instant now) {

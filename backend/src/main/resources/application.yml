@@ -117,14 +117,41 @@ app:
     processing-wait-timeout: 10s
     upload-rate-limit: { limit: 30, window: 1h }
   listing:
-    # REQ-002: listings an OWNER may have under review/active/paused without a paid plan.
-    owner-free-active-limit: 1
     # Listings one user may keep in the shortlist (SHORTLIST_FULL beyond it).
     shortlist-max: ${LISTING_SHORTLIST_MAX:500}
     expiry-job:
       # Moves ACTIVE listings past expires_at to EXPIRED (REQ-002 rule 5). "-" disables it.
       cron: ${LISTING_EXPIRY_CRON:0 7 * * * *}
       batch-size: 500
+  subscription:
+    # REQ-005 r2: end of the free Pro launch offer for verified brokers (ISO instant, e.g.
+    # 2027-04-01T00:00:00Z). Empty = public launch not dated yet, so the offer is running.
+    launch-offer-ends-at: ${LAUNCH_OFFER_ENDS_AT:}
+    # REQ-005 r8: unpaid checkouts are cancelled after this (by the lifecycle job); a late payment is
+    # then applied only if the credit owed at that moment still covers the price, else refunded.
+    checkout-ttl: 15m
+    checkout-rate-limit: { limit: 20, window: 1h }
+  payment:
+    # ADR-011 Razorpay (test mode until the merchant account is approved). Secrets only from the
+    # environment; the prod adapter refuses to start without all three. local/test use a fake gateway.
+    razorpay:
+      key-id: ${RAZORPAY_KEY_ID:}
+      key-secret: ${RAZORPAY_KEY_SECRET:}
+      webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+      base-url: https://api.razorpay.com
+      connect-timeout: 3s
+      read-timeout: 10s
+    # Calendar month of the broker featured allowance; date shown in the renewal reminder.
+    time-zone: Asia/Kolkata
+    # REQ-005 r7: reminder this long before a paid plan ends (in-app + SMS).
+    renewal-reminder-before: 3d
+    job-batch-size: 200
+    lifecycle-job:
+      # ACTIVE purchases past their end -> EXPIRED, SCHEDULED ones due -> ACTIVE. "-" disables it.
+      cron: ${SUBSCRIPTION_LIFECYCLE_CRON:0 */5 * * * *}
+    renewal-reminder-job:
+      # Sends due renewal reminders. "-" disables it.
+      cron: ${SUBSCRIPTION_RENEWAL_REMINDER_CRON:0 20 * * * *}
   crm:
     # REQ-003: the same buyer phone may enquire about the same listing once per window.
     enquiry-repeat-window: 24h
@@ -174,6 +201,15 @@ app:
         title: "Today's plan"
         body: "{followUps} follow-ups and {siteVisits} site visits today"
         msg91-template-id: ${MSG91_TEMPLATE_DAILY_SUMMARY:}
+      PLAN_RENEWAL_DUE:
+        title: "Plan ending soon"
+        body: "Your {planName} plan ends on {endsOn}. Renew to keep its features."
+        msg91-template-id: ${MSG91_TEMPLATE_PLAN_RENEWAL_DUE:}
+      PAYMENT_REFUND_DUE:
+        # In-app only (REQ-005 r8): a captured payment that could not be applied.
+        title: "Payment not applied"
+        body: "Your payment for {planName} couldn't be applied; we'll refund it within 7 days"
+        msg91-template-id: ${MSG91_TEMPLATE_PAYMENT_REFUND_DUE:}
   moderation:
     # Provisional rejection/suspension reason codes (REQ-002); clients show their own labels.
     rejection-reasons:

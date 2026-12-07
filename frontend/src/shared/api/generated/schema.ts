@@ -364,6 +364,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/properties/{id}/feature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Feature one of my ACTIVE listings with my plan's monthly allowance (brokers, REQ-005 r4)
+         * @description Uses one of the effective plan's featuredPerMonth for the current calendar month (IST) and
+         *     features the listing for 15 days from now, or from its current featured end if later. Featuring
+         *     the same listing again in the same month does not use another one, but is refused while it is
+         *     still featured. No allowance (e.g. Starter or owners) or all used → 409 FEATURED_LIMIT_REACHED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Featured */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FeatureResult"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description LISTING_NOT_FOUND (unknown, deleted or not mine) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description LISTING_NOT_ACTIVE, ALREADY_FEATURED, FEATURED_LIMIT_REACHED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cities": {
         parameters: {
             query?: never;
@@ -450,7 +513,7 @@ export interface paths {
         };
         /**
          * Search active listings
-         * @description Only ACTIVE listings of an active city; listings in an inactive locality are never returned (with or without a locality filter). Filters are ANDed; values inside a list filter are ORed. Locality slugs that are unknown or inactive in the city match nothing (no error). bedrooms are exact counts. Areas compare the normalised sq ft value. q is matched with MySQL full-text search on title and description (words under 3 letters and stopwords are ignored; punctuation is dropped). sort RELEVANCE = text score when q is given, otherwise NEWEST; ties are broken by newest published, so pages are stable. page * size may be at most 10000 (deeper pages: 400 VALIDATION_FAILED, field page, code MAX_RESULT_WINDOW). isShortlisted is set only for authenticated callers.
+         * @description Only ACTIVE listings of an active city; listings in an inactive locality are never returned (with or without a locality filter). Filters are ANDed; values inside a list filter are ORed. Locality slugs that are unknown or inactive in the city match nothing (no error). bedrooms are exact counts. Areas compare the normalised sq ft value. q is matched with MySQL full-text search on title and description (words under 3 letters and stopwords are ignored; punctuation is dropped). sort RELEVANCE = text score when q is given, otherwise NEWEST; ties are broken by newest published, so pages are stable. Featured listings (isFeatured, REQ-005 r8) come first, each group in the chosen sort. page * size may be at most 10000 (deeper pages: 400 VALIDATION_FAILED, field page, code MAX_RESULT_WINDOW). isShortlisted is set only for authenticated callers.
          */
         get: {
             parameters: {
@@ -665,7 +728,7 @@ export interface paths {
                 403: components["responses"]["Forbidden"];
                 /** @description LISTING_NOT_FOUND (also for listings of other users) */
                 404: components["responses"]["NotFound"];
-                /** @description INVALID_STATUS_TRANSITION, LISTING_LIMIT_REACHED (owner free listing limit) */
+                /** @description INVALID_STATUS_TRANSITION, LISTING_LIMIT_REACHED (listings under review, active or paused would exceed the effective plan's maxActiveListings, owners and brokers; Problem member `limit`) */
                 409: components["responses"]["Conflict"];
                 422: components["responses"]["BusinessRule"];
             };
@@ -717,7 +780,7 @@ export interface paths {
                 403: components["responses"]["Forbidden"];
                 /** @description LISTING_NOT_FOUND (also for listings of other users) */
                 404: components["responses"]["NotFound"];
-                /** @description INVALID_STATUS_TRANSITION, LISTING_LIMIT_REACHED (RENEW: EXPIRED → PENDING_REVIEW with the submit checks; approval starts a new validity period) */
+                /** @description INVALID_STATUS_TRANSITION, LISTING_LIMIT_REACHED (plan limit, Problem member `limit`; RENEW: EXPIRED → PENDING_REVIEW with the submit checks; approval starts a new validity period) */
                 409: components["responses"]["Conflict"];
                 422: components["responses"]["BusinessRule"];
             };
@@ -1425,7 +1488,7 @@ export interface paths {
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
-                /** @description LEAD_DUPLICATE: I already have a live lead for this phone; Problem member `leadId` = that lead */
+                /** @description LEAD_DUPLICATE: I already have a live lead for this phone; Problem member `leadId` = that lead. LEAD_LIMIT_REACHED: open leads (not WON/LOST, not archived) already at the effective plan's maxOpenLeads; Problem member `limit` (REQ-005 r5: only manual creation is limited, enquiry leads always arrive) */
                 409: components["responses"]["Conflict"];
             };
         };
@@ -1973,7 +2036,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Purchasable plans */
+        /** Plans and add-ons on offer (active ones, by sort order; REQ-005) */
         get: {
             parameters: {
                 query?: {
@@ -1994,6 +2057,7 @@ export interface paths {
                         "application/json": components["schemas"]["Plan"][];
                     };
                 };
+                400: components["responses"]["BadRequest"];
             };
         };
         put?: never;
@@ -2011,7 +2075,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Current subscription and entitlement usage */
+        /**
+         * My effective plan and usage
+         * @description The effective plan (REQ-005): a paid broker PLAN that is running now wins (source PAID, endsAt = its end;
+         *     its limits are those frozen at purchase). Otherwise users without a VERIFIED broker profile are on
+         *     OWNER_FREE (plus one active-listing slot per running OWNER_EXTRA_LISTING add-on); a VERIFIED broker is on
+         *     BROKER_PRO while the launch offer runs (source LAUNCH_OFFER, endsAt = offer end, absent before public
+         *     launch), else on BROKER_STARTER (source FREE).
+         */
         get: {
             parameters: {
                 query?: never;
@@ -2030,6 +2101,7 @@ export interface paths {
                         "application/json": components["schemas"]["Subscription"];
                     };
                 };
+                401: components["responses"]["Unauthorized"];
             };
         };
         put?: never;
@@ -2049,7 +2121,27 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start checkout; returns gateway order details for the client SDK */
+        /**
+         * Start buying a plan or add-on (REQ-005 r7, r8; ADR-011)
+         * @description Prices: plan price x billingMonths, less quarterlyDiscountPct (3 months) or yearlyDiscountPct (12 months),
+         *     rounded to the rupee. Buying a higher-priced broker plan than the paid plan running now credits that plan's
+         *     unused whole days pro rata (creditPaise; the launch-offer Pro has no credit value). No GST.
+         *     Audience: OWNER plans for users without a VERIFIED broker profile, BROKER plans for VERIFIED brokers only
+         *     (else 403 PLAN_NOT_AVAILABLE). Free plans cannot be bought (422 PLAN_NOT_PURCHASABLE).
+         *     Result PAYMENT_REQUIRED: open Razorpay Checkout with gatewayKey and gatewayOrderId, then send its result to
+         *     /subscriptions/checkout/{paymentId}/confirm. Nothing is switched on until the payment is verified (that call
+         *     or the gateway webhook). Result ACTIVATED: the amount after credit is 0, so it is switched on at once and no
+         *     payment is taken; credit beyond the price becomes bonusDays of the new plan (whole days at its daily rate).
+         *     The credit is quoted here but decided when the payment is verified: if what was paid plus the credit owed
+         *     then no longer covers the price (the credit shrank or another checkout used it), nothing is switched on, the
+         *     payment is refunded by hand and the user gets an in-app notice (REQ-005 r8). An unpaid checkout is cancelled
+         *     after 15 minutes (a payment that still arrives follows the same rule); a new upgrade checkout cancels the
+         *     caller's other unpaid plan checkouts. At most 20 checkouts per user per hour (429 RATE_LIMITED).
+         *     Activation: the same plan again extends it from its current end; a higher-priced plan starts now (the current
+         *     one ends now); a lower-priced plan starts when the current paid plan ends. OWNER_EXTRA_LISTING adds one
+         *     active-listing slot for its durationDays; OWNER_FEATURED features propertyId for its durationDays (from the
+         *     current featured end if later).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -2059,13 +2151,11 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": {
-                        planCode: string;
-                    };
+                    "application/json": components["schemas"]["CheckoutRequest"];
                 };
             };
             responses: {
-                /** @description Checkout created */
+                /** @description Checkout created (or activated at once when nothing is due) */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -2074,6 +2164,137 @@ export interface paths {
                         "application/json": components["schemas"]["Checkout"];
                     };
                 };
+                /** @description VALIDATION_FAILED: billingMonths required for a PLAN and not allowed for an ADD_ON (BILLING_MONTHS); propertyId required for OWNER_FEATURED and not allowed otherwise (PROPERTY_ID) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description PLAN_NOT_AVAILABLE (wrong audience for the caller) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description PLAN_NOT_FOUND (unknown or inactive), LISTING_NOT_FOUND (featured target unknown, deleted or not mine) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description LISTING_NOT_ACTIVE (featured target is not ACTIVE) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description PLAN_NOT_PURCHASABLE (free plan) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description RATE_LIMITED (Retry-After) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description PAYMENT_GATEWAY_UNAVAILABLE (the order could not be created; nothing was stored, retry) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/checkout/{paymentId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm a payment with the Razorpay Checkout result (signature-verified, idempotent)
+         * @description The signature must equal HMAC-SHA256(razorpayOrderId + "|" + razorpayPaymentId, key secret) and the order must
+         *     be this payment's order, else 400 PAYMENT_SIGNATURE_INVALID. Activates the purchase (see checkout) and returns
+         *     the caller's effective plan. Confirming an already paid payment changes nothing and answers the same way.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    paymentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CheckoutConfirmation"];
+                };
+            };
+            responses: {
+                /** @description Paid and activated; the caller's effective plan */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Subscription"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, PAYMENT_SIGNATURE_INVALID */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description PAYMENT_NOT_FOUND (unknown or not mine) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                409: components["responses"]["Conflict"];
             };
         };
         delete?: never;
@@ -2091,11 +2312,21 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Payment gateway webhook (signature-verified, idempotent) */
+        /**
+         * Payment gateway webhook (signature-verified, idempotent)
+         * @description gateway = razorpay (else 404). X-Razorpay-Signature must equal HMAC-SHA256(raw body, webhook secret), else 400
+         *     WEBHOOK_SIGNATURE_INVALID. Events are recorded once by X-Razorpay-Event-Id (a repeat is acknowledged and
+         *     ignored). payment.captured and order.paid activate the purchase when the amount and currency (INR) match;
+         *     payment.failed marks an unpaid payment FAILED; other events are acknowledged and ignored. Bodies over 64 KB
+         *     are refused (413 PAYLOAD_TOO_LARGE).
+         */
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Razorpay-Signature": string;
+                    "X-Razorpay-Event-Id"?: string;
+                };
                 path: {
                     gateway: string;
                 };
@@ -2107,12 +2338,31 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Acknowledged */
+                /** @description Acknowledged (also for repeats and ignored events) */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description WEBHOOK_SIGNATURE_INVALID, MALFORMED_REQUEST */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                /** @description PAYLOAD_TOO_LARGE */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
                 };
             };
         };
@@ -2400,6 +2650,99 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All plans and add-ons, active and inactive, by sort order (ADMIN) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Plans */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminPlan"][];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/plans/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit a plan's name, price, discounts, limits, flags and visibility (ADMIN; REQ-005 r1)
+         * @description code, audience, kind and durationDays are not editable. Absent limits mean unlimited.
+         *     Takes effect at once for everyone on that plan (listing and lead limits, SMS flags).
+         *     An inactive plan is hidden from GET /plans only.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    code: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PlanUpdate"];
+                };
+            };
+            responses: {
+                /** @description Updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminPlan"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description PLAN_NOT_FOUND */
+                404: components["responses"]["NotFound"];
+                /** @description VERSION_CONFLICT (stale `version`) */
+                409: components["responses"]["Conflict"];
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -2842,6 +3185,7 @@ export interface components {
             /** Format: uri */
             coverImageUrl?: string;
             posterType?: components["schemas"]["PosterType"];
+            /** @description Featured now (paid boost or broker allowance, REQ-005): shown first in its city search */
             isFeatured?: boolean;
             /** @description Whether the caller shortlisted it; present only when authenticated */
             isShortlisted?: boolean;
@@ -3193,46 +3537,153 @@ export interface components {
                 LOST: number;
             };
         };
+        /** @description A plan or add-on (REQ-005). Prices in paise excluding GST. An absent limit means unlimited. */
         Plan: {
-            code?: string;
-            name?: string;
+            /** @description e.g. OWNER_FREE, BROKER_STARTER, BROKER_PRO */
+            code: string;
             /** @enum {string} */
-            audience?: "OWNER" | "BROKER";
+            audience: "OWNER" | "BROKER";
+            /**
+             * @description PLAN: what a user is on (one at a time); ADD_ON: bought on top
+             * @enum {string}
+             */
+            kind: "PLAN" | "ADD_ON";
+            name: string;
             /** Format: int64 */
-            pricePaise?: number;
-            durationDays?: number;
-            features?: {
-                maxActiveListings?: number;
-                featuredSlots?: number;
-                crmEnabled?: boolean;
-                maxLeads?: number;
-            };
+            pricePaise: number;
+            /** @description PLAN: one billing month; ADD_ON: how long it lasts */
+            durationDays: number;
+            quarterlyDiscountPct: number;
+            yearlyDiscountPct: number;
+            /** @description Listings under review */
+            maxActiveListings?: number;
+            /** @description Absent = unlimited (not enforced yet) */
+            maxOperatingCities?: number;
+            /** @description CRM leads not WON/LOST and not archived; absent = unlimited */
+            maxOpenLeads?: number;
+            crmEnabled: boolean;
+            /** @description Follow-up reminders also by SMS */
+            smsReminders: boolean;
+            /** @description 08:00 daily summary also by SMS */
+            dailySummarySms: boolean;
+            featuredPerMonth: number;
+            priorityReview: boolean;
+        };
+        AdminPlan: components["schemas"]["Plan"] & {
+            /** @description Inactive plans are hidden from GET /plans */
+            isActive: boolean;
+            sortOrder: number;
+            /** @description Send back in PlanUpdate.version */
+            version: number;
+        };
+        /** @description Full replacement of the editable fields. Absent limits mean unlimited. */
+        PlanUpdate: {
+            name: string;
+            /** Format: int64 */
+            pricePaise: number;
+            quarterlyDiscountPct: number;
+            yearlyDiscountPct: number;
+            maxActiveListings?: number;
+            maxOperatingCities?: number;
+            maxOpenLeads?: number;
+            crmEnabled: boolean;
+            smsReminders: boolean;
+            dailySummarySms: boolean;
+            featuredPerMonth: number;
+            priorityReview: boolean;
+            isActive: boolean;
+            /** @description AdminPlan.version as read; stale → 409 VERSION_CONFLICT */
+            version: number;
         };
         Subscription: {
-            id?: string;
-            plan?: components["schemas"]["Plan"];
-            /** @enum {string} */
-            status?: "PENDING_PAYMENT" | "ACTIVE" | "EXPIRED" | "CANCELLED";
-            /** Format: date-time */
-            startsAt?: string;
-            /** Format: date-time */
+            plan: components["schemas"]["Plan"];
+            /**
+             * @description Always ACTIVE (the effective plan)
+             * @enum {string}
+             */
+            status: "PENDING_PAYMENT" | "ACTIVE" | "EXPIRED" | "CANCELLED";
+            /**
+             * @description FREE: OWNER_FREE or BROKER_STARTER; LAUNCH_OFFER: BROKER_PRO free during the launch offer (REQ-005 r2); PAID: a bought plan
+             * @enum {string}
+             */
+            source: "FREE" | "LAUNCH_OFFER" | "PAID";
+            /**
+             * Format: date-time
+             * @description PAID: end of the running paid plan; LAUNCH_OFFER: offer end; absent when free or when the public launch date is not set yet
+             */
             endsAt?: string;
-            usage?: {
-                activeListings?: number;
-                featuredUsed?: number;
-                leads?: number;
+            usage: {
+                /**
+                 * Format: int64
+                 * @description Listings under review
+                 */
+                activeListings: number;
+                /**
+                 * Format: int64
+                 * @description CRM leads not WON/LOST and not archived
+                 */
+                openLeads: number;
             };
         };
+        CheckoutRequest: {
+            planCode: string;
+            /**
+             * @description Required for a PLAN; not allowed for an ADD_ON
+             * @enum {integer}
+             */
+            billingMonths?: 1 | 3 | 12;
+            /** @description Required for OWNER_FEATURED: one of my ACTIVE listings; not allowed otherwise */
+            propertyId?: string;
+        };
         Checkout: {
+            /**
+             * @description ACTIVATED: nothing was due after credit, switched on at once (no payment fields)
+             * @enum {string}
+             */
+            result: "PAYMENT_REQUIRED" | "ACTIVATED";
+            planCode: string;
+            /** @description PLAN only */
+            billingMonths?: number;
+            /**
+             * Format: int64
+             * @description Amount to pay (price less credit; no GST)
+             */
+            amountPaise: number;
+            /**
+             * Format: int64
+             * @description Unused days of the current paid plan credited on an upgrade (quoted, at most the price)
+             */
+            creditPaise: number;
+            /** @description ACTIVATED: extra days of the new plan bought by credit beyond the price; else 0 */
+            bonusDays: number;
+            /** @enum {string} */
+            currency: "INR";
+            /** @description PAYMENT_REQUIRED only; use in /subscriptions/checkout/{paymentId}/confirm */
             paymentId?: string;
-            gateway?: string;
+            /**
+             * @description PAYMENT_REQUIRED only
+             * @enum {string}
+             */
+            gateway?: "RAZORPAY";
+            /** @description PAYMENT_REQUIRED only; Razorpay order_id for Checkout */
             gatewayOrderId?: string;
-            /** Format: int64 */
-            amountPaise?: number;
-            /** @constant */
-            currency?: "INR";
-            /** @description Public key for client SDK */
+            /** @description PAYMENT_REQUIRED only; public key id for Razorpay Checkout */
             gatewayKey?: string;
+        };
+        /** @description The Razorpay Checkout success handler's fields */
+        CheckoutConfirmation: {
+            razorpayPaymentId: string;
+            razorpayOrderId: string;
+            razorpaySignature: string;
+        };
+        FeatureResult: {
+            propertyId: string;
+            /** Format: date-time */
+            featuredUntil: string;
+            /** @description Listings featured with the allowance this calendar month (IST) */
+            usedThisMonth: number;
+            /** @description The plan's monthly allowance */
+            featuredPerMonth: number;
         };
         ModerationDecision: {
             /** @enum {string} */

@@ -1,4 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { subscriptionKeys } from '@/features/subscription'
 import { ApiError, http } from '@/shared/api/http'
 import { useToast } from '@/shared/ui'
 import { CRM_ERRORS } from './labels'
@@ -114,8 +115,8 @@ function useCrmMutation<V, R>(fn: (v: V) => Promise<R>) {
     onError: (e) => {
       if (isConcurrent(e)) toast.show(CRM_ERRORS.CONCURRENT_UPDATE!, 'error')
     },
-    // Every change can move counts, stages and timelines: refetch the CRM queries.
-    onSettled: () => qc.invalidateQueries({ queryKey: ['crm'] }),
+    // Every change can move counts, stages and timelines: refetch the CRM queries and the plan usage (open leads).
+    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: ['crm'] }), qc.invalidateQueries({ queryKey: subscriptionKeys.mine() })]),
   })
 }
 

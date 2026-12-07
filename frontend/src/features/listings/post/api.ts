@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { subscriptionKeys } from '@/features/subscription'
 import { http } from '@/shared/api/http'
 import type { Amenity, MediaAsset, PropertyDetail, PropertyInput, PropertySummaryPage, PropertyStatus } from '@/shared/api/types'
 
@@ -46,15 +47,20 @@ export function useListingAction() {
       else await listingApi.status(v.id, v.action)
     },
     onSuccess: (_d, v) =>
-      Promise.all([qc.invalidateQueries({ queryKey: ['me', 'properties'] }), qc.invalidateQueries({ queryKey: ['property', v.id] })]),
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ['me', 'properties'] }),
+        qc.invalidateQueries({ queryKey: ['property', v.id] }),
+        // Plan usage counts listings under review, active or paused.
+        qc.invalidateQueries({ queryKey: subscriptionKeys.mine() }),
+      ]),
   })
 }
 
 /** Messages for listing Problem codes from the contract (create, update, submit, status, media). */
 export const LISTING_ERRORS: Record<string, string> = {
   LISTING_QUOTA_EXCEEDED: "You've reached your plan's listing limit. Upgrade your plan to post more.",
-  LISTING_LIMIT_REACHED:
-    "You've reached the free listing limit for owners. Mark a sold or rented property, or delete an old listing, then try again.",
+  // Shown with the plan limit and a pricing link via PlanLimitMessage (features/subscription); this is the plain-text fallback.
+  LISTING_LIMIT_REACHED: "You've reached your plan's limit of active listings.",
   BROKER_NOT_VERIFIED: 'Your broker profile is awaiting verification. You can post once our team verifies it.',
   VERSION_CONFLICT: 'This listing was changed elsewhere. Reload the page and try again.',
   LISTING_NOT_EDITABLE: "This listing can't be edited in its current status.",

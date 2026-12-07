@@ -94,7 +94,7 @@ public class NotificationService implements NotificationApi {
                 ? capped(request.payload())
                 : request.payload(),
             scheduledAt,
-            request.channel() == NotificationChannel.IN_APP ? request.target() : null);
+            request.target());
     // In-app items need no delivery: stored as SENT and shown once scheduled_at has passed (the
     // dispatcher never touches them, so scheduled_at keeps the intended time).
     if (request.channel() == NotificationChannel.IN_APP) {

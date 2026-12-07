@@ -8,6 +8,7 @@ import { useDocumentTitle } from '@/shared/lib/useDocumentTitle'
 import { Button, Input, OtpInput, PhoneInput } from '@/shared/ui'
 import { authApi } from '../api'
 import { useAuth } from '../AuthContext'
+import { APP_NAME } from '@/shared/config/brand'
 
 const OTP_ERRORS = { OTP_INVALID: 'That code is incorrect. Check the SMS and try again.' }
 const phoneSchema = z.object({ phone: z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit mobile number') })
@@ -87,7 +88,7 @@ export function LoginPage() {
             <PhoneInput label="Mobile number" autoFocus error={phoneForm.formState.errors.phone?.message} {...phoneForm.register('phone')} />
             {error && <p role="alert" className="text-meta text-danger-600">{error}</p>}
             <Button type="submit" size="lg" block loading={busy}>Get OTP</Button>
-            <p className="text-caption text-ink-500">By continuing you agree to PropertyHub's terms and privacy policy.</p>
+            <p className="text-caption text-ink-500">By continuing you agree to {APP_NAME}'s terms and privacy policy.</p>
           </form>
         )}
 
@@ -133,7 +134,7 @@ export function LoginPage() {
             )}
           >
             <div>
-              <h1 className="text-display font-bold text-ink-900">Welcome to PropertyHub!</h1>
+              <h1 className="text-display font-bold text-ink-900">Welcome to {APP_NAME}!</h1>
               <p className="mt-1 text-meta text-ink-500">What should owners and brokers call you?</p>
             </div>
             <Input label="Your name" autoComplete="name" autoFocus error={nameForm.formState.errors.fullName?.message} {...nameForm.register('fullName')} />

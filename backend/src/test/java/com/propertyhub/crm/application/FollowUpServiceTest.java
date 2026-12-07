@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -18,12 +19,16 @@ import com.propertyhub.crm.domain.Lead;
 import com.propertyhub.crm.domain.LeadActivityRepository;
 import com.propertyhub.crm.domain.LeadRepository;
 import com.propertyhub.crm.domain.LeadSource;
+import com.propertyhub.identity.api.IdentityApi;
+import com.propertyhub.identity.api.UserContact;
 import com.propertyhub.notification.api.NotificationApi;
 import com.propertyhub.notification.api.NotificationChannel;
 import com.propertyhub.notification.api.NotificationRequest;
 import com.propertyhub.notification.api.NotificationTarget;
 import com.propertyhub.shared.web.ApiException;
+import com.propertyhub.subscription.api.EntitlementApi;
 import com.propertyhub.support.MutableClock;
+import com.propertyhub.support.TestPlans;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
@@ -43,13 +48,22 @@ class FollowUpServiceTest {
   private final LeadRepository leads = mock(LeadRepository.class);
   private final LeadActivityRepository activities = mock(LeadActivityRepository.class);
   private final NotificationApi notifications = mock(NotificationApi.class);
+  private final EntitlementApi entitlements = mock(EntitlementApi.class);
+  private final IdentityApi identity = mock(IdentityApi.class);
   private final FollowUpService service =
       new FollowUpService(
-          followUps, leads, new CrmSupport(leads, activities), notifications, clock);
+          followUps,
+          leads,
+          new CrmSupport(leads, activities),
+          notifications,
+          entitlements,
+          identity,
+          clock);
   private Lead lead;
 
   @BeforeEach
   void setUp() {
+    when(entitlements.effectivePlan(BROKER)).thenReturn(TestPlans.starter());
     lead =
         Lead.manual(BROKER, 1L, "Ravi", "+919876500001", null, LeadSource.MANUAL, clock.instant());
     ReflectionTestUtils.setField(lead, "id", 55L);
@@ -79,6 +93,26 @@ class FollowUpServiceTest {
     assertThat(r.target())
         .isEqualTo(new NotificationTarget(NotificationTarget.Type.FOLLOW_UP, view.id()));
     verify(leads).syncNextFollowUp(55L);
+  }
+
+  @Test
+  void planWithSmsRemindersAlsoSchedulesAnSmsToTheBroker() {
+    when(entitlements.effectivePlan(BROKER)).thenReturn(TestPlans.pro());
+    when(identity.findContact(BROKER))
+        .thenReturn(
+            Optional.of(new UserContact(BROKER, "01B", "Amit", "+919800000007", true, null, true)));
+    Instant due = clock.instant().plus(Duration.ofHours(3));
+    var view = service.create(BROKER, LEAD_ID, due, "Call");
+
+    ArgumentCaptor<NotificationRequest> sent = ArgumentCaptor.forClass(NotificationRequest.class);
+    verify(notifications, times(2)).enqueue(sent.capture());
+    NotificationRequest sms = sent.getAllValues().get(1);
+    assertThat(sms.channel()).isEqualTo(NotificationChannel.SMS);
+    assertThat(sms.recipient()).isEqualTo("+919800000007");
+    assertThat(sms.templateCode()).isEqualTo("FOLLOW_UP_DUE");
+    assertThat(sms.scheduledAt()).isEqualTo(due);
+    assertThat(sms.target())
+        .isEqualTo(new NotificationTarget(NotificationTarget.Type.FOLLOW_UP, view.id()));
   }
 
   @Test

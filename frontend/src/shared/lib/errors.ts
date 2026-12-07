@@ -45,7 +45,9 @@ interface FieldProblem {
 }
 
 function fieldSentence(e: FieldProblem, labels: Record<string, string>): string {
-  const label = e.field ? (labels[e.field] ?? FIELD_LABELS[e.field] ?? humanize(e.field)) : 'A value'
+  // List elements (`operatingCities[0]`) use the list's label.
+  const key = e.field?.replace(/\[\d+\]$/, '')
+  const label = e.field ? (labels[e.field] ?? FIELD_LABELS[e.field] ?? (key && (labels[key] ?? FIELD_LABELS[key])) ?? humanize(e.field)) : 'A value'
   switch (e.code) {
     case 'REQUIRED':
     case 'NOT_NULL':

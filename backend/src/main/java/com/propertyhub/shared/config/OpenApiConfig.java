@@ -17,7 +17,7 @@ public class OpenApiConfig {
   @Bean
   public OpenAPI propertyHubOpenApi() {
     return new OpenAPI()
-        .info(new Info().title("PropertyHub API (local)").version("v1"))
+        .info(new Info().title("PropertyHub4U API (local)").version("v1"))
         .components(
             new Components()
                 .addSecuritySchemes(

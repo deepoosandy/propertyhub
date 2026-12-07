@@ -33,6 +33,8 @@ import com.propertyhub.media.api.MediaApi;
 import com.propertyhub.media.api.MediaAssetRef;
 import com.propertyhub.media.api.MediaUrls;
 import com.propertyhub.shared.web.ApiException;
+import com.propertyhub.subscription.api.EntitlementApi;
+import com.propertyhub.subscription.api.PlanEntitlements;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -61,24 +63,37 @@ class ListingServiceTest {
   private final LocationApi location = mock(LocationApi.class);
   private final MediaApi media = mock(MediaApi.class);
   private final ListingViewAssembler views = mock(ListingViewAssembler.class);
+  private final EntitlementApi entitlements = mock(EntitlementApi.class);
   private final Clock clock = Clock.fixed(Instant.parse("2026-12-04T10:00:00Z"), ZoneOffset.UTC);
   private final ListingService service =
       new ListingService(
-          properties,
-          amenities,
-          identity,
-          location,
-          media,
-          views,
-          new ListingProperties(1, 500),
-          clock);
+          properties, amenities, identity, location, media, views, entitlements, clock);
 
   @BeforeEach
   void setUp() {
+    planLimit(1);
     when(identity.findActiveUserId(CALLER)).thenReturn(Optional.of(USER_ID));
     asUser("USER");
     when(location.findActiveCityBySlug("lucknow")).thenReturn(Optional.of(LUCKNOW));
     when(location.findActiveLocality(1L, "gomti-nagar")).thenReturn(Optional.of(GOMTI));
+  }
+
+  /** The caller's effective plan allows {@code maxActiveListings} (null = unlimited). */
+  private void planLimit(Integer maxActiveListings) {
+    when(entitlements.effectivePlan(USER_ID))
+        .thenReturn(
+            new PlanEntitlements(
+                "TEST",
+                PlanEntitlements.Source.FREE,
+                null,
+                maxActiveListings,
+                null,
+                null,
+                false,
+                false,
+                false,
+                0,
+                false));
   }
 
   private void asUser(String role, String... brokerStatus) {
@@ -402,7 +417,30 @@ class ListingServiceTest {
   }
 
   @Test
-  void brokerMustBeVerifiedToSubmitAndHasNoLimit() {
+  void brokerIsLimitedByItsPlanAndTheProblemCarriesTheLimit() {
+    Property p = Property.draft(USER_ID, PosterType.BROKER, content(), pricing(), "slug");
+    when(properties.findByPublicIdAndDeletedAtIsNull(LISTING)).thenReturn(Optional.of(p));
+    asUser("BROKER", "VERIFIED");
+    planLimit(25);
+    when(properties.countByPostedByUserIdAndStatusInAndDeletedAtIsNull(
+            USER_ID, Property.COUNTED_FOR_LIMIT))
+        .thenReturn(25L);
+    var ex =
+        org.junit.jupiter.api.Assertions.assertThrows(
+            ApiException.class, () -> service.submit(CALLER, LISTING));
+    assertThat(ex.getCode()).isEqualTo("LISTING_LIMIT_REACHED");
+    assertThat(ex.getProperties()).containsEntry("limit", 25);
+
+    when(properties.countByPostedByUserIdAndStatusInAndDeletedAtIsNull(
+            USER_ID, Property.COUNTED_FOR_LIMIT))
+        .thenReturn(24L);
+    service.submit(CALLER, LISTING);
+    assertThat(p.getStatus()).isEqualTo(PropertyStatus.PENDING_REVIEW);
+  }
+
+  @Test
+  void brokerMustBeVerifiedToSubmitAndUnlimitedPlanSkipsTheCount() {
+    planLimit(null);
     Property p = Property.draft(USER_ID, PosterType.BROKER, content(), pricing(), "slug");
     when(properties.findByPublicIdAndDeletedAtIsNull(LISTING)).thenReturn(Optional.of(p));
     asUser("BROKER", "REJECTED");

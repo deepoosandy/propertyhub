@@ -6,11 +6,10 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Listing settings (application.yml {@code app.listing}). {@code ownerFreeActiveLimit}: listings an
- * OWNER may have in PENDING_REVIEW/ACTIVE/PAUSED without a paid plan (REQ-002 rule 3). {@code
- * shortlistMax}: listings one user may keep in the shortlist (env {@code LISTING_SHORTLIST_MAX}).
+ * Listing settings (application.yml {@code app.listing}). {@code shortlistMax}: listings one user
+ * may keep in the shortlist (env {@code LISTING_SHORTLIST_MAX}). The active-listing limit comes
+ * from the poster's plan (subscription, REQ-005).
  */
 @Validated
 @ConfigurationProperties("app.listing")
-public record ListingProperties(
-    @Min(0) int ownerFreeActiveLimit, @DefaultValue("500") @Min(1) int shortlistMax) {}
+public record ListingProperties(@DefaultValue("500") @Min(1) int shortlistMax) {}

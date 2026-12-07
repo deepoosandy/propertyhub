@@ -2,6 +2,8 @@ package com.propertyhub.crm.application;
 
 import com.propertyhub.crm.domain.FollowUpRepository;
 import com.propertyhub.crm.domain.SiteVisitRepository;
+import com.propertyhub.identity.api.IdentityApi;
+import com.propertyhub.identity.api.UserContact;
 import com.propertyhub.notification.api.NotificationApi;
 import com.propertyhub.notification.api.NotificationRequest;
 import com.propertyhub.notification.api.NotificationTemplates;
@@ -21,9 +23,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * REQ-004 r3: at 08:00 in {@code app.crm.time-zone} every entitled broker with open follow-ups or
- * scheduled visits today gets one in-app DAILY_SUMMARY (in-app only, see requirements). Once per
- * broker per local day: the claim row in {@code crm_daily_summaries} and the notification are
- * written in one transaction, so a second run or instance skips it and a failure leaves no claim.
+ * scheduled visits today gets one in-app DAILY_SUMMARY, plus an SMS when the plan has
+ * dailySummarySms (REQ-005). Once per broker per local day: the claim row in {@code
+ * crm_daily_summaries} and the notification are written in one transaction, so a second run or
+ * instance skips it and a failure leaves no claim.
  */
 @Service
 public class DailySummaryService {
@@ -34,6 +37,7 @@ public class DailySummaryService {
   private final SiteVisitRepository visits;
   private final NotificationApi notifications;
   private final EntitlementApi entitlements;
+  private final IdentityApi identity;
   private final CrmProperties props;
   private final TransactionTemplate tx;
   private final Clock clock;
@@ -43,6 +47,7 @@ public class DailySummaryService {
       SiteVisitRepository visits,
       NotificationApi notifications,
       EntitlementApi entitlements,
+      IdentityApi identity,
       CrmProperties props,
       PlatformTransactionManager transactionManager,
       Clock clock) {
@@ -50,6 +55,7 @@ public class DailySummaryService {
     this.visits = visits;
     this.notifications = notifications;
     this.entitlements = entitlements;
+    this.identity = identity;
     this.props = props;
     this.tx = new TransactionTemplate(transactionManager);
     this.clock = clock;
@@ -90,14 +96,22 @@ public class DailySummaryService {
             if (followUps.claimDailySummary(ownerId, today, now) == 0) {
               return false;
             }
+            Map<String, String> payload =
+                Map.of(
+                    "followUps", Long.toString(e.getValue()[0]),
+                    "siteVisits", Long.toString(e.getValue()[1]));
             notifications.enqueue(
                 NotificationRequest.inApp(
-                    ownerId,
-                    NotificationTemplates.DAILY_SUMMARY,
-                    Map.of(
-                        "followUps", Long.toString(e.getValue()[0]),
-                        "siteVisits", Long.toString(e.getValue()[1])),
-                    null));
+                    ownerId, NotificationTemplates.DAILY_SUMMARY, payload, null));
+            if (entitlements.effectivePlan(ownerId).dailySummarySms()) {
+              identity
+                  .findContact(ownerId)
+                  .map(UserContact::phone)
+                  .ifPresent(phone ->
+                      notifications.enqueue(
+                          NotificationRequest.sms(
+                              ownerId, phone, NotificationTemplates.DAILY_SUMMARY, payload)));
+            }
             return true;
           });
       if (Boolean.TRUE.equals(done)) {
