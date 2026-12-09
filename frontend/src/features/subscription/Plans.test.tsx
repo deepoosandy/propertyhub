@@ -9,7 +9,7 @@ import { renderRoute } from '@/test/render'
 const BROKER = '9999900002'
 const card = (name: string) => screen.findByRole('article', { name: new RegExp(`^${name}`) })
 
-it('shows owner plans with GST note and disabled paid items', async () => {
+it('shows owner plans with final prices and Buy buttons', async () => {
   renderRoute('/pricing')
   expect(await screen.findByRole('heading', { level: 1, name: 'Plans & pricing' })).toBeInTheDocument()
   const free = await card('Free')
@@ -17,8 +17,8 @@ it('shows owner plans with GST note and disabled paid items', async () => {
   expect(within(free).getByText('1 active listing')).toBeInTheDocument()
   const extra = await card('Extra listing')
   expect(extra).toHaveTextContent('₹299 per listing')
-  expect(extra).toHaveTextContent('+ 18% GST')
-  expect(within(extra).getByRole('button', { name: 'Coming soon' })).toBeDisabled()
+  expect(extra).not.toHaveTextContent('GST')
+  expect(within(extra).getByRole('button', { name: 'Buy' })).toBeEnabled()
   expect(await card('Featured boost')).toHaveTextContent('Lasts 15 days')
 })
 
@@ -33,7 +33,7 @@ it('shows broker plans with computed quarterly and yearly prices and the launch 
   expect(pro).toHaveTextContent('₹2,697 / quarter · save 10%')
   expect(pro).toHaveTextContent('₹9,590 / year · save 20%')
   expect(pro).toHaveTextContent('CRM with unlimited open leads')
-  expect(within(pro).getByRole('button', { name: 'Coming soon' })).toBeDisabled()
+  expect(within(pro).getByRole('button', { name: 'Buy' })).toBeEnabled()
   const business = await card('Business')
   expect(business).toHaveTextContent('₹23,990 / year · save 20%')
   expect(business).toHaveTextContent('All cities')

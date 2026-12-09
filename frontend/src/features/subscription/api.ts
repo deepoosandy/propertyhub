@@ -16,9 +16,11 @@ export function usePlans(audience: Audience) {
   })
 }
 
+export const fetchMySubscription = (signal?: AbortSignal) => http<Subscription>('/me/subscription', { signal })
+
 export function useMySubscription() {
   return useQuery({
     queryKey: subscriptionKeys.mine(),
-    queryFn: ({ signal }) => http<Subscription>('/me/subscription', { signal }),
+    queryFn: ({ signal }) => fetchMySubscription(signal),
   })
 }

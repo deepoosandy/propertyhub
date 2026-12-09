@@ -40,17 +40,6 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
       @Param("failed") PaymentStatus failed,
       @Param("reason") String reason);
 
-  /** CREATED payments older than the checkout TTL → FAILED (CHECKOUT_EXPIRED). */
-  @Modifying(flushAutomatically = true, clearAutomatically = true)
-  @Query(
-      "update Payment p set p.status = :failed, p.failureReason = :reason,"
-          + " p.version = p.version + 1 where p.status = :created and p.createdAt < :cutoff")
-  int failStaleCreated(
-      @Param("created") PaymentStatus created,
-      @Param("failed") PaymentStatus failed,
-      @Param("reason") String reason,
-      @Param("cutoff") Instant cutoff);
-
   // ---- payment_webhook_events (idempotency; no entity needed)
 
   /**

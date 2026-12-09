@@ -1,8 +1,9 @@
 // Mock plan endpoints (REQ-005): GET /plans, GET /me/subscription, GET /admin/plans, PUT /admin/plans/{code},
-// POST /subscriptions/checkout, POST /subscriptions/checkout/{paymentId}/confirm, POST /me/properties/{id}/feature.
+// POST /subscriptions/checkout, POST /subscriptions/checkout/{paymentId}/confirm, POST /me/properties/{id}/feature,
+// POST /dev/payments/{paymentId}/simulate (local-profile-only dev endpoint; the mock acts as the simulated gateway).
 // The webhook is server-to-server (Razorpay -> backend), so it has no mock.
 import { delay, http, HttpResponse } from 'msw'
-import type { AdminPlan, Checkout, CheckoutConfirmation, CheckoutRequest, FeatureResult, Plan, PlanUpdate, Subscription } from '@/shared/api/types'
+import type { AdminPlan, Checkout, CheckoutConfirmation, CheckoutRequest, FeatureResult, PaymentSimulation, Plan, PlanUpdate, Subscription } from '@/shared/api/types'
 import { currentUser } from './auth'
 import { mockOpenLeadCount } from './crm'
 import { properties } from './data'
@@ -11,6 +12,7 @@ import {
   addMockExtraListing,
   effectiveListingLimit,
   effectivePlan,
+  mockGatewayKey,
   mockLaunchOfferEndsAt,
   mockPlan,
   mockPlans,
@@ -63,6 +65,20 @@ function price(p: AdminPlan, months: number): number {
 
 /** Pending mock checkouts by paymentId. */
 const pending = new Map<string, { phone: string; planCode: string; billingMonths?: number; propertyId?: string; orderId: string }>()
+/** Settled (paid) payments -> owner phone, so a repeated simulate answers like confirm. */
+const settled = new Map<string, string>()
+
+/** Switches a pending mock purchase on (confirm and simulated SUCCESS share it). */
+function settle(paymentId: string) {
+  const p = pending.get(paymentId)
+  if (!p) return
+  pending.delete(paymentId)
+  settled.set(paymentId, p.phone)
+  const plan = mockPlan(p.planCode)!
+  if (plan.kind === 'PLAN') setMockPaidPlan(p.phone, plan.code, new Date(Date.now() + p.billingMonths! * plan.durationDays * DAY).toISOString())
+  else if (plan.code === 'OWNER_EXTRA_LISTING') addMockExtraListing(p.phone)
+  else if (plan.code === 'OWNER_FEATURED' && p.propertyId) featureListing(p.propertyId, plan.durationDays)
+}
 /** Broker featured allowance uses: phone|yyyy-mm -> listing ids. */
 const featuredUses = new Map<string, Set<string>>()
 let seq = 0
@@ -178,7 +194,8 @@ export const subscriptionHandlers = [
       paymentId,
       gateway: 'RAZORPAY',
       gatewayOrderId: orderId,
-      gatewayKey: 'rzp_test_mock',
+      // Same key as the backend's local fake gateway: the web treats it as the simulated gateway.
+      gatewayKey: mockGatewayKey(),
     }
     return HttpResponse.json(body, { status: 201 })
   }),
@@ -196,11 +213,30 @@ export const subscriptionHandlers = [
     const p = pending.get(params.paymentId as string)
     if (!p || p.phone !== user.phone) return problem(404, 'PAYMENT_NOT_FOUND', 'Payment not found')
     if (b.razorpayOrderId !== p.orderId) return problem(400, 'PAYMENT_SIGNATURE_INVALID', 'The payment could not be verified')
-    pending.delete(params.paymentId as string)
-    const plan = mockPlan(p.planCode)!
-    if (plan.kind === 'PLAN') setMockPaidPlan(p.phone, plan.code, new Date(Date.now() + p.billingMonths! * plan.durationDays * DAY).toISOString())
-    else if (plan.code === 'OWNER_EXTRA_LISTING') addMockExtraListing(p.phone)
-    else if (plan.code === 'OWNER_FEATURED' && p.propertyId) featureListing(p.propertyId, plan.durationDays)
+    settle(params.paymentId as string)
+    return HttpResponse.json(mySubscription(user))
+  }),
+
+  // Dev tag: local profile only on the backend. SUCCESS settles like confirm; FAILURE leaves it unpaid.
+  http.post(`${API}/dev/payments/:paymentId/simulate`, async ({ params, request }) => {
+    await delay()
+    const user = currentUser(request)
+    if (!user) return problem(401, 'UNAUTHORIZED', 'Login required')
+    const b = (await request.json()) as Partial<PaymentSimulation>
+    if (b.outcome == null)
+      return problem(400, 'VALIDATION_FAILED', 'Validation failed', { errors: [{ field: 'outcome', code: 'NOT_NULL', message: 'outcome is required' }] })
+    if (b.outcome !== 'SUCCESS' && b.outcome !== 'FAILURE') return problem(400, 'MALFORMED_REQUEST', 'Request body is not readable')
+    const id = params.paymentId as string
+    const p = pending.get(id)
+    if (p && p.phone !== user.phone) return problem(404, 'PAYMENT_NOT_FOUND', 'Payment not found')
+    if (!p) {
+      // Already settled or failed by an earlier call (idempotent like confirm) or unknown.
+      if (!settled.has(id) || settled.get(id) !== user.phone) return problem(404, 'PAYMENT_NOT_FOUND', 'Payment not found')
+      return HttpResponse.json(mySubscription(user))
+    }
+    // FAILURE marks the payment FAILED but keeps it unpaid: a later SUCCESS (or confirm) still settles it, as the
+    // backend settles anything not PAID/REFUND_DUE.
+    if (b.outcome === 'SUCCESS') settle(id)
     return HttpResponse.json(mySubscription(user))
   }),
 

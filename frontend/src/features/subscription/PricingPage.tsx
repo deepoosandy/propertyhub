@@ -1,9 +1,13 @@
-import { Link, useSearchParams } from 'react-router'
+import { useState } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { loginPath, useAuth } from '@/features/auth'
 import type { Plan } from '@/shared/api/types'
 import { errorMessage } from '@/shared/lib/errors'
 import { useDocumentTitle } from '@/shared/lib/useDocumentTitle'
 import { Button, EmptyState, ErrorState, Skeleton, Tabs } from '@/shared/ui'
 import { usePlans, type Audience } from './api'
+import { isVerifiedBroker } from './audience'
+import { PurchaseSheet } from './PurchaseSheet'
 import { formatRupees, planFeatures, termPrices } from './pricing'
 
 const TABS = [
@@ -16,14 +20,33 @@ const TAB_PREFIX = 'pricing-tab'
 
 const CTA = 'inline-flex h-11 w-full items-center justify-center rounded-md px-4 text-meta font-semibold'
 
-function PlanCta({ plan }: { plan: Plan }) {
-  if (plan.pricePaise > 0) {
-    return (
-      <Button variant="secondary" block disabled>
-        Coming soon
-      </Button>
-    )
+function BuyCta({ plan }: { plan: Plan }) {
+  const { status, user } = useAuth()
+  const navigate = useNavigate()
+  const { pathname, search } = useLocation()
+  const [open, setOpen] = useState(false)
+  if (status === 'authenticated') {
+    const broker = isVerifiedBroker(user)
+    if (plan.audience === 'OWNER' && broker) return <p className="text-meta text-ink-500">For owner accounts</p>
+    if (plan.audience === 'BROKER' && !broker)
+      return (
+        <Link to="/account#broker" className={`${CTA} border border-primary-600 text-primary-600 hover:bg-primary-50`}>
+          Get verified first
+        </Link>
+      )
   }
+  return (
+    <>
+      <Button block onClick={() => (status === 'authenticated' ? setOpen(true) : void navigate(loginPath(pathname + search)))}>
+        Buy
+      </Button>
+      {status === 'authenticated' && <PurchaseSheet plan={plan} open={open} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+function PlanCta({ plan }: { plan: Plan }) {
+  if (plan.pricePaise > 0) return <BuyCta plan={plan} />
   return plan.audience === 'OWNER' ? (
     <Link to="/post-property" className={`${CTA} bg-gradient-to-r from-primary-600 to-primary-500 text-white`}>
       Post property free
@@ -49,7 +72,6 @@ function PlanCard({ plan }: { plan: Plan }) {
           {free ? 'Free' : formatRupees(plan.pricePaise)}
           {unit && <span className="text-meta font-normal text-ink-700">{unit}</span>}
         </p>
-        {!free && <p className="text-meta text-ink-500">+ 18% GST</p>}
         {termPrices(plan).map((t) => (
           <p key={t.label} className="text-meta text-ink-700">
             {formatRupees(t.paise)} / {t.label} · save {t.discountPct}%
@@ -113,7 +135,7 @@ export function PricingPage() {
         )}
         <PlanList audience={audience} />
       </div>
-      <p className="text-meta text-ink-500">Prices exclude 18% GST. Online payment is coming soon.</p>
+      <p className="text-meta text-ink-500">Prices include all charges. Pay securely with UPI, cards or netbanking via Razorpay.</p>
     </div>
   )
 }

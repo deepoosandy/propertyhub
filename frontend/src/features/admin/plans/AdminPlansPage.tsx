@@ -148,7 +148,7 @@ function PlanEditor({ plan, onConflict, onSaved }: { plan: AdminPlan; onConflict
       </div>
       <Input label="Name" maxLength={60} error={errs.name?.message} {...form.register('name')} />
       <Input
-        label={plan.kind === 'ADD_ON' ? 'Price per purchase (₹, excl. GST)' : 'Price per month (₹, excl. GST)'}
+        label={plan.kind === 'ADD_ON' ? 'Price per purchase (₹)' : 'Price per month (₹)'}
         inputMode="decimal"
         error={errs.price?.message}
         {...form.register('price')}
@@ -203,7 +203,7 @@ export function AdminPlansPage() {
       <AdminNav />
       <div>
         <h1 className="text-display font-bold text-ink-900">Plans</h1>
-        <p className="text-meta text-ink-500">Changes apply at once to everyone on the plan. Prices exclude GST.</p>
+        <p className="text-meta text-ink-500">Changes apply at once to everyone on the plan.</p>
       </div>
       {notice && <p role="alert" className="rounded-md bg-accent-50 p-3 text-meta text-ink-900">{notice}</p>}
       {plans.isPending ? (

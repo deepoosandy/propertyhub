@@ -37,8 +37,17 @@ export function addMockExtraListing(phone: string) {
 }
 export const mockExtraListings = (phone: string) => extraListings.get(phone) ?? 0
 
+/** Razorpay key the mock checkout returns: the local fake gateway by default; tests set a real-looking key to exercise Razorpay Checkout. */
+const FAKE_KEY = 'rzp_test_fake'
+let gatewayKey = FAKE_KEY
+export const mockGatewayKey = () => gatewayKey
+export function setMockGatewayKey(key: string) {
+  gatewayKey = key
+}
+
 export function resetMockPlans() {
   plans = fresh()
+  gatewayKey = FAKE_KEY
   launchOffer = { running: true }
   paidPlans.clear()
   extraListings.clear()

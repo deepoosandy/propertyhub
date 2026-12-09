@@ -1,4 +1,4 @@
-// Display-only price formatting for plans (REQ-005). Prices come from the API in paise, excluding GST.
+// Display-only price formatting for plans (REQ-005). Prices come from the API in paise and are final (no tax added).
 import type { Plan } from '@/shared/api/types'
 
 const rupeeFmt = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 })

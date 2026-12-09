@@ -1,4 +1,5 @@
 export { subscriptionKeys } from './api'
+export { FeatureListingAction } from './FeatureListingAction'
 export { MyPlanCard } from './MyPlanCard'
 export { isPlanLimitError } from './limits'
 export { PlanLimitMessage } from './PlanLimitMessage'
