@@ -9,7 +9,7 @@ Verdicts: QA = PASS / FAIL / NOT VERIFIED / not run · Review = APPROVE / CHANGE
 
 Plan agreed 2026-12-04: finish milestone 4 (property APIs), then milestone 6 (Broker CRM). Moderation approve/reject and broker verification are pulled forward from milestone 7 because REQ-002 makes listings and brokers unusable without them.
 
-**Now (2026-12-07):** `main` has everything through PR #18 (broker CRM). `feature/plans` pushed (plans, payments backend, broker profile form, PropertyHub4U brand, run-locally guide; PR to `main` pending, opened by the user). Current branch `feature/payments-web`: T-031 DONE (review APPROVE), T-027c payments web DONE (QA PASS, review APPROVE). Next: T-032 payments contract follow-ups. Rules: REQ-003 (CRM), REQ-004 (notifications), REQ-005 (plans/payments), REQ-006 (brand).
+**Now (2026-12-07):** `main` has everything through PR #18 (broker CRM). `feature/plans` pushed (plans, payments backend, broker profile form, PropertyHub4U brand, run-locally guide; PR to `main` pending, opened by the user). Current branch `feature/payments-web` (committed `61ed9d5`, not pushed): T-031 DONE (review APPROVE), T-027c payments web DONE (QA PASS, review APPROVE). Next: T-032 payments contract follow-ups. Rules: REQ-003 (CRM), REQ-004 (notifications), REQ-005 (plans/payments), REQ-006 (brand).
 
 | ID | Task | Milestone | Agent | State | Started | Notes |
 |---|---|---|---|---|---|---|

@@ -25,7 +25,7 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 
 **Run locally:** step-by-step guide in `docs/run-locally.md` (2026-12-07).
 
-**Git:** PRs #7–#18 merged to `main` (#18 = broker CRM). `feature/plans` = `main` + plans, payments backend, broker profile form, brand, run-locally guide (`c358059`), pushed 2026-12-07; next: PR to `main`.
+**Git:** PRs #7–#18 merged to `main` (#18 = broker CRM). `feature/plans` = `main` + plans, payments backend, broker profile form, brand, run-locally guide (`c358059`), pushed 2026-12-07; next: PR to `main`. `feature/payments-web` (from `feature/plans`): commit `61ed9d5` = T-027c web checkout, T-031 simulated payment + lock retry, QA/review docs; local only, not pushed.
 
 Percentages are estimates by scope, not effort.
 
