@@ -2303,6 +2303,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dev/payments/{paymentId}/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simulate the gateway outcome of my payment (local profile only; never available in production)
+         * @description Local profile only; never available in production (outside the local profile the endpoint does not exist: 404).
+         *     For trying checkout without Razorpay when Checkout returned gatewayKey rzp_test_fake. SUCCESS settles the
+         *     payment exactly like a verified captured payment (same activation and credit rules, including the
+         *     refund-due outcome); FAILURE marks an unpaid payment FAILED like the payment.failed webhook (a settled payment
+         *     is not changed). Only the payment's owner may call it. Returns the caller's effective plan.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    paymentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PaymentSimulation"];
+                };
+            };
+            responses: {
+                /** @description Simulated; the caller's effective plan */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Subscription"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (outcome missing), MALFORMED_REQUEST (unknown outcome) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description PAYMENT_NOT_FOUND (unknown or not mine); NOT_FOUND outside the local profile */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/payments/webhook/{gateway}": {
         parameters: {
             query?: never;
@@ -3537,7 +3606,7 @@ export interface components {
                 LOST: number;
             };
         };
-        /** @description A plan or add-on (REQ-005). Prices in paise excluding GST. An absent limit means unlimited. */
+        /** @description A plan or add-on (REQ-005). Prices in paise; final price, no GST (REQ-005 r1). An absent limit means unlimited. */
         Plan: {
             /** @description e.g. OWNER_FREE, BROKER_STARTER, BROKER_PRO */
             code: string;
@@ -3667,7 +3736,7 @@ export interface components {
             gateway?: "RAZORPAY";
             /** @description PAYMENT_REQUIRED only; Razorpay order_id for Checkout */
             gatewayOrderId?: string;
-            /** @description PAYMENT_REQUIRED only; public key id for Razorpay Checkout */
+            /** @description PAYMENT_REQUIRED only; public key id for Razorpay Checkout. The value rzp_test_fake means the simulated gateway of the local profile: the web skips Razorpay Checkout and offers POST /dev/payments/{paymentId}/simulate instead (local only). */
             gatewayKey?: string;
         };
         /** @description The Razorpay Checkout success handler's fields */
@@ -3675,6 +3744,11 @@ export interface components {
             razorpayPaymentId: string;
             razorpayOrderId: string;
             razorpaySignature: string;
+        };
+        /** @description Local profile only; never available in production */
+        PaymentSimulation: {
+            /** @enum {string} */
+            outcome: "SUCCESS" | "FAILURE";
         };
         FeatureResult: {
             propertyId: string;

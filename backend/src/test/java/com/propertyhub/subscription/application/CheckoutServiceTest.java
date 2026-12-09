@@ -252,6 +252,31 @@ class CheckoutServiceTest {
   }
 
   @Test
+  void confirmRetriesTheTransactionAfterALostDeadlock() {
+    Payment mine = Payment.draft(7L, 99_900, 0).attach(1L, "order_1");
+    when(payments.findUserIdByPublicId("P1")).thenReturn(Optional.of(7L));
+    when(payments.lockByPublicId("P1"))
+        .thenThrow(new org.springframework.dao.CannotAcquireLockException("deadlock"))
+        .thenReturn(Optional.of(mine));
+    when(gateway.isValidPaymentSignature("order_1", "pay_1", "good")).thenReturn(true);
+    service.confirm(CALLER, "P1", new Confirmation("pay_1", "order_1", "good"));
+    verify(payments, org.mockito.Mockito.times(2)).lockByPublicId("P1");
+    verify(activation).settle(mine, "pay_1", NOW);
+  }
+
+  @Test
+  void confirmGivesUpAfterThreeLostLockRaces() {
+    when(payments.findUserIdByPublicId("P1")).thenReturn(Optional.of(7L));
+    when(payments.lockByPublicId("P1"))
+        .thenThrow(new org.springframework.dao.CannotAcquireLockException("lock wait timeout"));
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> service.confirm(CALLER, "P1", new Confirmation("pay_1", "order_1", "good")))
+        .isInstanceOf(org.springframework.dao.CannotAcquireLockException.class);
+    verify(payments, org.mockito.Mockito.times(LockRetry.ATTEMPTS)).lockByPublicId("P1");
+    verify(activation, never()).settle(any(), any(), any());
+  }
+
+  @Test
   void gatewayFailureStoresNothing() {
     broker(true);
     when(gateway.createOrder(anyLong(), anyString(), anyString()))

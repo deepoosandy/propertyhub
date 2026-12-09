@@ -51,7 +51,7 @@ describe('pricing page (QA)', () => {
     expect(screen.queryByText('Verified brokers get Pro free during launch')).not.toBeInTheDocument()
   })
 
-  it('never calls checkout or any write endpoint: paid items are disabled "Coming soon"', async () => {
+  it('never calls checkout for a logged-out visitor: Buy goes to login first', async () => {
     const writes: string[] = []
     server.events.on('request:start', ({ request }) => {
       // The app restores the session on start (POST /auth/refresh); that is not a purchase or a write.
@@ -59,14 +59,9 @@ describe('pricing page (QA)', () => {
       if (request.method !== 'GET' || /checkout|payment/i.test(request.url)) writes.push(`${request.method} ${request.url}`)
     })
     const user = userEvent.setup()
-    renderRoute('/pricing?for=broker')
-    const buttons = await within(await card('Business')).findAllByRole('button', { name: 'Coming soon' })
-    for (const b of buttons) {
-      expect(b).toBeDisabled()
-      await user.click(b)
-    }
-    await user.click(screen.getByRole('tab', { name: 'Owners' }))
-    for (const b of await within(await card('Featured boost')).findAllByRole('button', { name: 'Coming soon' })) await user.click(b)
+    const { router } = renderRoute('/pricing?for=broker')
+    await user.click(within(await card('Business')).getByRole('button', { name: 'Buy' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
     expect(writes).toEqual([])
   })
 

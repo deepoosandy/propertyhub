@@ -1,6 +1,6 @@
 # PropertyHub — Project Status
 
-**As of:** 2026-12-05 · **Source of truth for milestones:** `docs/development-roadmap.md` · **Requirements:** `docs/requirements.md`
+**As of:** 2026-12-07 · **Source of truth for milestones:** `docs/development-roadmap.md` · **Requirements:** `docs/requirements.md`
 
 Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a decision
 
@@ -14,7 +14,7 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 | 4 | Property APIs | 🟡 | 85% (schema, photo upload, listing CRUD + lifecycle, moderation, search, shortlist: all QA'd and reviewed); contact reveal (T-019) + staging left |
 | 5 | Web frontend | 🟡 | 85% (runs on the real backend; only contact reveal still mocked) |
 | 6 | Broker CRM | 🟡 | 95% (backend + web done and verified live; left: MISSED follow-up job, broker-profile form done (T-028, uncommitted), plan limits decided in REQ-005, built in milestone 7) |
-| 7 | Admin and subscriptions | 🟡 | 70% (payments backend T-027a/b DONE: Razorpay test mode, QA PASS, review APPROVE; web checkout T-027c next) (admin cities, listing review queue, broker verification, user search: backend + web; plans REQ-005: table + seed + backend T-025 DONE (review APPROVE, QA PASS, fix round done; web T-026 DONE (QA PASS, review APPROVE, fix round done); known gap: REQ-005 r5 pause-on-lapse not built — after the launch offer ends, brokers over 5 listings keep them live and only new submits are blocked), web next, payments blocked on gateway) |
+| 7 | Admin and subscriptions | 🟡 | 85% (payments backend T-027a/b and web checkout T-027c DONE, QA PASS, review APPROVE; Razorpay test mode, live keys pending; T-032 follow-ups next) (admin cities, listing review queue, broker verification, user search: backend + web; plans REQ-005: table + seed + backend T-025 DONE (review APPROVE, QA PASS, fix round done; web T-026 DONE (QA PASS, review APPROVE, fix round done); known gap: REQ-005 r5 pause-on-lapse not built — after the launch offer ends, brokers over 5 listings keep them live and only new submits are blocked), web next, payments blocked on gateway) |
 | 8 | Mobile application | 🔴 | 0% |
 | 9 | Production deployment | 🔴 | 5% (local compose only) |
 | — | REQ-001 Service providers marketplace | ⚪ | Requirements recorded; 10 open questions |
@@ -25,7 +25,7 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 
 **Run locally:** step-by-step guide in `docs/run-locally.md` (2026-12-07).
 
-**Git:** PRs #7–#18 merged to `main` (#18 = broker CRM). `feature/plans` = `main` + plans, payments backend, broker profile form, brand, run-locally guide (`c358059`), pushed 2026-12-07; next: PR to `main`.
+**Git:** PRs #7–#19 merged to `main` (#18 = broker CRM, #19 = plans + payments backend). `feature/plans` = `main` + plans, payments backend, broker profile form, brand, run-locally guide (`c358059`), pushed 2026-12-07; next: PR to `main`. `feature/payments-web` (from `feature/plans`): commit `61ed9d5` = T-027c web checkout, T-031 simulated payment + lock retry, QA/review docs; pushed, main merged in; PR to `main` next.
 
 Percentages are estimates by scope, not effort.
 
@@ -33,10 +33,10 @@ Percentages are estimates by scope, not effort.
 
 | Suite | Result | Notes |
 |---|---|---|
-| Frontend unit/component (Vitest) | ✅ 216 / 216 passed (2026-12-06, orchestrator run) | 33 test files |
+| Frontend unit/component (Vitest) | ✅ 247 / 247 passed (2026-12-10, orchestrator run) | 35 test files |
 | Frontend lint (oxlint) | ✅ Clean | |
 | Frontend build (tsc + Vite) | ✅ Builds | |
-| Backend (`mvnw verify`) | ✅ 979 run, 0 failed, 0 skipped (2026-12-07, orchestrator run); 0 failed, 0 skipped | Spring Boot 4.2.0; Colima (Testcontainers MySQL), orchestrator run 2026-12-04; all migrations through `V202612042330` apply cleanly; counted by summing `tests=` in surefire XML |
+| Backend (`mvnw verify`) | ✅ 993 run, 0 failed, 0 skipped (2026-12-10, QA run); 0 failed, 0 skipped | Spring Boot 4.2.0; Colima (Testcontainers MySQL), orchestrator run 2026-12-04; all migrations through `V202612042330` apply cleanly; counted by summing `tests=` in surefire XML |
 | Live web on real backend (2026-12-04) | ✅ Scripted Playwright run | Owner uploads photos + submits → admin rejects in UI with reason → owner sees reason in My listings → resubmit → admin approves in UI → buyer finds it in search → saves → Saved page; sign-in survives reload (refresh cookie via proxy) |
 | Live API smoke (2026-12-04) | ✅ Manual | Local MySQL + backend: owner posts → submit → admin queue → approve (expires +90 days) → public search finds it → buyer shortlists; bad sort → 400 `VALIDATION_FAILED`; address hidden |
 | Playwright end-to-end | 🔴 Not set up as a suite | Manual scripted tour of all web pages passed on mock API |
@@ -196,8 +196,11 @@ Architects, civil engineers, building material suppliers, advocates (registry), 
 5. Add the PropertyHub blueprint to the repo (e.g. `docs/blueprint.md`) so agents can read it; today it exists only outside the repo.
 
 ## 6. Recommended next steps
-1. Open and merge the `feature/broker-crm` PR to `main` (T-014 fix round + T-023).
-2. Finish milestone 6: MISSED follow-up job, broker-profile edit form (design first; refetch `/me` after save), lead id in FOLLOW_UP/SITE_VISIT notification targets; plan limits wait on the product owner.
-3. T-021 contract additions (summary rejection/expiry fields, broker request date); T-019 contact reveal (needs product-owner rules: who can reveal, daily limit).
-4. Add `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` to `infra/.env` so the local database starts with one command.
-5. Review and extend the provisional amenity list; check the first GitHub Actions run.
+1. Merge the `feature/plans` PR to `main` (user).
+2. Payments: T-031 local simulated payment + confirm deadlock retry DONE (review APPROVE); T-027c web checkout DONE, QA PASS, review APPROVE (Buy buttons, Razorpay Checkout, result screens, feature a listing, renew/upgrade, drop "+ 18% GST"); QA and review.
+3. Before live payments: Razorpay merchant account and keys in `infra/.env` (user); MSG91 sender id and DLT templates registered as PropertyHub4U.
+4. REQ-005 r5 pause-on-lapse, operating-cities limit, queued-SMS stop after a downgrade (backend slice).
+5. Finish milestone 6: MISSED follow-up job, lead id in FOLLOW_UP/SITE_VISIT notification targets.
+6. T-021 contract additions; T-019 contact reveal (needs product-owner rules: who can reveal, daily limit).
+7. Add `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` to `infra/.env` (user) so `docker compose up` works (see `docs/run-locally.md`).
+8. Review the provisional amenity list; check the first GitHub Actions run.

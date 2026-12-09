@@ -202,6 +202,8 @@ export const listingHandlers = [
 
 /** Poster phone of a listing (mock moderation: self-moderation check). */
 export const ownerOf = (id: string) => owners.get(id)
+/** Test helper: hands a seeded listing to a poster (reset with the other mock state). */
+export const setMockOwner = (id: string, phone: string) => void owners.set(id, phone)
 
 /** Public only if ACTIVE; any other status (incl. SOLD/RENTED) only for the poster and staff (contract + backend). */
 export function canView(request: Request, p: PropertyDetail): boolean {

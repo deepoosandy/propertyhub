@@ -50,8 +50,9 @@ const buttons = (li: HTMLElement) => within(li).queryAllByRole('button').map((b)
 it('offers the contract transitions per status', async () => {
   await openMine()
   expect(buttons(await row('QA draft'))).toEqual(['Edit', 'Submit for review', 'Delete'])
-  expect(buttons(await row('QA live sale'))).toEqual(['View', 'Edit', 'Pause', 'Mark sold'])
-  expect(buttons(await row('QA live rent'))).toEqual(['View', 'Edit', 'Pause', 'Mark rented'])
+  // Live rows also offer the owner's featured boost once the plans load (checkout.md).
+  await waitFor(async () => expect(buttons(await row('QA live sale'))).toEqual(['View', 'Edit', 'Pause', 'Mark sold', 'Feature']))
+  expect(buttons(await row('QA live rent'))).toEqual(['View', 'Edit', 'Pause', 'Mark rented', 'Feature'])
   expect(buttons(await row('QA paused'))).toEqual(['Edit', 'Resume', 'Mark sold'])
   // EXPIRED is not editable (backend Property.EDITABLE → 409 LISTING_NOT_EDITABLE): Renew only.
   expect(buttons(await row('QA expired'))).toEqual(['Renew'])

@@ -15,6 +15,7 @@ import com.propertyhub.subscription.domain.SubscriptionStatus;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -46,6 +47,7 @@ public class SubscriptionJobs {
   private final NotificationApi notifications;
   private final IdentityApi identity;
   private final PaymentProperties props;
+  private final UserLock userLock;
   private final TransactionTemplate tx;
   private final Clock clock;
 
@@ -56,8 +58,10 @@ public class SubscriptionJobs {
       NotificationApi notifications,
       IdentityApi identity,
       PaymentProperties props,
+      UserLock userLock,
       PlatformTransactionManager transactionManager,
       Clock clock) {
+    this.userLock = userLock;
     this.subscriptions = subscriptions;
     this.payments = payments;
     this.subscriptionProps = subscriptionProps;
@@ -100,21 +104,46 @@ public class SubscriptionJobs {
   /**
    * REQ-005 r8 decision B: unpaid checkouts older than {@code app.subscription.checkout-ttl} are
    * cancelled with their CREATED payments; a payment that still arrives later is settled by the
-   * credit rule at activation. Returns the number of purchases cancelled.
+   * credit rule at activation. One transaction per user that takes the user lock first, like
+   * checkout and settlement, so it waits for them instead of deadlocking with them (it then touches
+   * only that user's purchase and payment rows, as checkout's upgrade replacement does). Returns
+   * the number of purchases cancelled.
    */
   public int cancelStaleCheckouts(Instant now) {
     Instant cutoff = now.minus(subscriptionProps.checkoutTtl());
-    Integer cancelled =
-        tx.execute(s -> {
-          payments.failStaleCreated(
-              PaymentStatus.CREATED, PaymentStatus.FAILED, Payment.CHECKOUT_EXPIRED, cutoff);
-          return subscriptions.cancelStalePending(
-              SubscriptionStatus.PENDING_PAYMENT, SubscriptionStatus.CANCELLED, cutoff);
-        });
-    if (cancelled != null && cancelled > 0) {
+    List<Long> users =
+        tx.execute(s ->
+            subscriptions.findUsersWithStalePending(
+                SubscriptionStatus.PENDING_PAYMENT,
+                cutoff,
+                PageRequest.of(0, props.jobBatchSize())));
+    int cancelled = 0;
+    for (Long userId : users == null ? List.<Long>of() : users) {
+      Integer n =
+          LockRetry.run("checkout_expiry", () -> tx.execute(s -> cancelStaleOf(userId, cutoff)));
+      cancelled += n == null ? 0 : n;
+    }
+    if (cancelled > 0) {
       log.info("event=checkouts_expired count={}", cancelled);
     }
-    return cancelled == null ? 0 : cancelled;
+    return cancelled;
+  }
+
+  private int cancelStaleOf(long userId, Instant cutoff) {
+    userLock.lock(userId);
+    List<Long> stale = new ArrayList<>();
+    for (Subscription s : subscriptions.lockAllOfUser(userId)) {
+      if (s.getStatus() == SubscriptionStatus.PENDING_PAYMENT
+          && s.getCreatedAt().isBefore(cutoff)) {
+        s.cancelPending();
+        stale.add(s.getId());
+      }
+    }
+    if (!stale.isEmpty()) {
+      payments.failCreated(
+          stale, PaymentStatus.CREATED, PaymentStatus.FAILED, Payment.CHECKOUT_EXPIRED);
+    }
+    return stale.size();
   }
 
   /** Sends due renewal reminders; returns how many this call sent. */

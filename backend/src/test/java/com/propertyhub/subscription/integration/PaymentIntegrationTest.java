@@ -6,7 +6,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.propertyhub.subscription.application.DevPaymentSimulator;
 import com.propertyhub.subscription.application.SubscriptionJobs;
+import com.propertyhub.subscription.web.DevPaymentController;
 import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
 import java.util.List;
@@ -14,6 +16,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -29,6 +32,7 @@ class PaymentIntegrationTest extends SubscriptionFixtures {
   private static final String WEBHOOK_SECRET = "test-only-razorpay-webhook-secret";
 
   @Autowired SubscriptionJobs jobs;
+  @Autowired ApplicationContext context;
 
   static String hmac(String secret, String data) throws Exception {
     Mac mac = Mac.getInstance("HmacSHA256");
@@ -89,6 +93,21 @@ class PaymentIntegrationTest extends SubscriptionFixtures {
             + " where p.public_id = ?",
         String.class,
         checkout.get("paymentId").asString());
+  }
+
+  /** Outside the local profile the simulated payment does not exist (contract tag Dev). */
+  @Test
+  void devPaymentSimulationIsNotMappedOutsideTheLocalProfile() throws Exception {
+    Caller owner = user(null, 0);
+    JsonNode co = checkout(owner, "{\"planCode\":\"OWNER_EXTRA_LISTING\"}");
+    call(
+            post("/api/v1/dev/payments/" + co.get("paymentId").asString() + "/simulate")
+                .content("{\"outcome\":\"SUCCESS\"}"),
+            owner)
+        .andExpect(status().isNotFound());
+    assertThat(paymentStatus(co)).isEqualTo("CREATED");
+    assertThat(context.getBeanNamesForType(DevPaymentController.class)).isEmpty();
+    assertThat(context.getBeanNamesForType(DevPaymentSimulator.class)).isEmpty();
   }
 
   @Test

@@ -91,6 +91,16 @@ public class PaymentWebhookService {
             ? eventId.strip()
             : Hashing.sha256Hex(new String(body, StandardCharsets.UTF_8));
     String stored = json.writeValueAsString(redact(root.deepCopy()));
+    // The event record rolls back with a lost lock race, so the rerun handles it afresh.
+    LockRetry.run(
+        "payment_webhook",
+        () -> {
+          handleOnce(id, type, stored, root);
+          return null;
+        });
+  }
+
+  private void handleOnce(String id, String type, String stored, JsonNode root) {
     tx.executeWithoutResult(s -> {
       Instant now = clock.instant();
       if (payments.recordWebhookEvent(id, type, stored, now) == 0) {

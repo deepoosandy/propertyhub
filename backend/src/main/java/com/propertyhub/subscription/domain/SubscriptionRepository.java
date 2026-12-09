@@ -44,15 +44,15 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, Long
             SubscriptionStatus.PENDING_PAYMENT));
   }
 
-  /** Unpaid checkouts older than the TTL → CANCELLED (REQ-005 r8, decision B). */
-  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  /**
+   * Users with unpaid checkouts older than the TTL (REQ-005 r8, decision B); the lifecycle job
+   * cancels them one user at a time under the user lock.
+   */
   @Query(
-      "update Subscription s set s.status = :cancelled, s.version = s.version + 1"
-          + " where s.status = :pending and s.createdAt < :cutoff")
-  int cancelStalePending(
-      @Param("pending") SubscriptionStatus pending,
-      @Param("cancelled") SubscriptionStatus cancelled,
-      @Param("cutoff") Instant cutoff);
+      "select distinct s.userId from Subscription s where s.status = :pending"
+          + " and s.createdAt < :cutoff")
+  List<Long> findUsersWithStalePending(
+      @Param("pending") SubscriptionStatus pending, @Param("cutoff") Instant cutoff, Pageable page);
 
   /**
    * ACTIVE purchases that have ended → EXPIRED; re-checks the condition, so reruns are harmless.

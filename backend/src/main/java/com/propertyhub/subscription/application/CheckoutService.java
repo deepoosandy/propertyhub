@@ -33,6 +33,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -196,28 +197,49 @@ public class CheckoutService {
    */
   public SubscriptionView confirm(CurrentUser caller, String paymentId, Confirmation c) {
     long userId = userId(caller);
-    tx.executeWithoutResult(s -> {
-      // User lock first, then the payment row (same order as checkout and the webhook).
-      if (!payments.findUserIdByPublicId(paymentId).map(id -> id == userId).orElse(false)) {
-        throw new NotFoundException(SubscriptionErrors.PAYMENT_NOT_FOUND, "Payment not found");
-      }
-      userLock.lock(userId);
-      Payment payment =
-          payments
-              .lockByPublicId(paymentId)
-              .filter(p -> p.getUserId() == userId)
-              .orElseThrow(() ->
-                  new NotFoundException(SubscriptionErrors.PAYMENT_NOT_FOUND, "Payment not found"));
-      if (!payment.getGatewayOrderId().equals(c.razorpayOrderId())
-          || !gateway.isValidPaymentSignature(
-              payment.getGatewayOrderId(), c.razorpayPaymentId(), c.razorpaySignature())) {
-        log.warn("event=payment_signature_invalid paymentId={} via=confirm", paymentId);
-        throw new BadRequestException(
-            SubscriptionErrors.PAYMENT_SIGNATURE_INVALID, "The payment could not be verified");
-      }
-      activation.settle(payment, c.razorpayPaymentId(), clock.instant());
-    });
+    withOwnPayment(
+        userId,
+        paymentId,
+        payment -> {
+          if (!payment.getGatewayOrderId().equals(c.razorpayOrderId())
+              || !gateway.isValidPaymentSignature(
+                  payment.getGatewayOrderId(), c.razorpayPaymentId(), c.razorpaySignature())) {
+            log.warn("event=payment_signature_invalid paymentId={} via=confirm", paymentId);
+            throw new BadRequestException(
+                SubscriptionErrors.PAYMENT_SIGNATURE_INVALID, "The payment could not be verified");
+          }
+          activation.settle(payment, c.razorpayPaymentId(), clock.instant());
+        });
     return planService.subscriptionOf(userId);
+  }
+
+  /**
+   * Runs {@code action} on the caller's own payment in one transaction, holding the user lock and
+   * then the payment row lock (same order as checkout, the webhook and the lifecycle job). A lost
+   * deadlock or lock wait reruns the whole transaction (at most {@link LockRetry#ATTEMPTS} tries).
+   * Someone else's or an unknown payment: 404.
+   */
+  void withOwnPayment(long userId, String paymentId, Consumer<Payment> action) {
+    LockRetry.run(
+        "payment_settle",
+        () -> {
+          tx.executeWithoutResult(s -> {
+            if (!payments.findUserIdByPublicId(paymentId).map(id -> id == userId).orElse(false)) {
+              throw new NotFoundException(
+                  SubscriptionErrors.PAYMENT_NOT_FOUND, "Payment not found");
+            }
+            userLock.lock(userId);
+            Payment payment =
+                payments
+                    .lockByPublicId(paymentId)
+                    .filter(p -> p.getUserId() == userId)
+                    .orElseThrow(() ->
+                        new NotFoundException(
+                            SubscriptionErrors.PAYMENT_NOT_FOUND, "Payment not found"));
+            action.accept(payment);
+          });
+          return null;
+        });
   }
 
   Quote quote(long userId, CheckoutCommand command, Instant now) {
@@ -336,7 +358,7 @@ public class CheckoutService {
         q.propertyId());
   }
 
-  private long userId(CurrentUser caller) {
+  long userId(CurrentUser caller) {
     return identity
         .findActiveUserId(caller.publicId())
         .orElseThrow(UnauthorizedException::authenticationRequired);

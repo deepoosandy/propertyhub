@@ -36,6 +36,8 @@ tags:
   - name: Subscriptions
   - name: Reports
   - name: Admin
+  - name: Dev
+    description: Local profile only; never available in production (the endpoints do not exist there, 404).
 
 security:
   - bearerAuth: []
@@ -1002,6 +1004,33 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: 'PAYMENT_NOT_FOUND (unknown or not mine)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '409': { $ref: '#/components/responses/Conflict' }
+  /dev/payments/{paymentId}/simulate:
+    post:
+      tags: [Dev]
+      summary: Simulate the gateway outcome of my payment (local profile only; never available in production)
+      description: |
+        Local profile only; never available in production (outside the local profile the endpoint does not exist: 404).
+        For trying checkout without Razorpay when Checkout returned gatewayKey rzp_test_fake. SUCCESS settles the
+        payment exactly like a verified captured payment (same activation and credit rules, including the
+        refund-due outcome); FAILURE marks an unpaid payment FAILED like the payment.failed webhook (a settled payment
+        is not changed). Only the payment's owner may call it. Returns the caller's effective plan.
+      parameters:
+        - { name: paymentId, in: path, required: true, schema: { type: string, maxLength: 26 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentSimulation' }
+      responses:
+        '200':
+          description: Simulated; the caller's effective plan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Subscription' }
+        '400': { description: 'VALIDATION_FAILED (outcome missing), MALFORMED_REQUEST (unknown outcome)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: 'PAYMENT_NOT_FOUND (unknown or not mine); NOT_FOUND outside the local profile', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
   /payments/webhook/{gateway}:
     post:
       tags: [Subscriptions]
@@ -1877,7 +1906,7 @@ components:
     # ---- subscriptions
     Plan:
       type: object
-      description: A plan or add-on (REQ-005). Prices in paise excluding GST. An absent limit means unlimited.
+      description: A plan or add-on (REQ-005). Prices in paise; final price, no GST (REQ-005 r1). An absent limit means unlimited.
       required: [code, audience, kind, name, pricePaise, durationDays, quarterlyDiscountPct, yearlyDiscountPct, crmEnabled, smsReminders, dailySummarySms, featuredPerMonth, priorityReview]
       properties:
         code: { type: string, description: 'e.g. OWNER_FREE, BROKER_STARTER, BROKER_PRO' }
@@ -1959,7 +1988,7 @@ components:
         paymentId: { type: string, description: 'PAYMENT_REQUIRED only; use in /subscriptions/checkout/{paymentId}/confirm' }
         gateway: { type: string, enum: [RAZORPAY], description: PAYMENT_REQUIRED only }
         gatewayOrderId: { type: string, description: 'PAYMENT_REQUIRED only; Razorpay order_id for Checkout' }
-        gatewayKey: { type: string, description: 'PAYMENT_REQUIRED only; public key id for Razorpay Checkout' }
+        gatewayKey: { type: string, description: 'PAYMENT_REQUIRED only; public key id for Razorpay Checkout. The value rzp_test_fake means the simulated gateway of the local profile: the web skips Razorpay Checkout and offers POST /dev/payments/{paymentId}/simulate instead (local only).' }
     CheckoutConfirmation:
       type: object
       description: The Razorpay Checkout success handler's fields
@@ -1968,6 +1997,12 @@ components:
         razorpayPaymentId: { type: string, minLength: 1, maxLength: 64 }
         razorpayOrderId: { type: string, minLength: 1, maxLength: 64 }
         razorpaySignature: { type: string, minLength: 1, maxLength: 128 }
+    PaymentSimulation:
+      type: object
+      description: Local profile only; never available in production
+      required: [outcome]
+      properties:
+        outcome: { type: string, enum: [SUCCESS, FAILURE] }
     FeatureResult:
       type: object
       required: [propertyId, featuredUntil, usedThisMonth, featuredPerMonth]
