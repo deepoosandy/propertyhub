@@ -37,3 +37,6 @@ backend/data/
 
 # Claude Code agent worktrees
 .claude/worktrees/
+
+# scripts/local.sh logs
+/.local/

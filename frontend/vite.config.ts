@@ -5,7 +5,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
-import { renderPagesHeaders } from './build/pagesHeaders.ts'
+import { mediaOriginFor, renderPagesHeaders } from './build/pagesHeaders.ts'
 
 /** The MSW service worker lives in public/ for dev and tests; it must never be deployed. */
 const dropMockWorker = (): Plugin => {
@@ -31,7 +31,8 @@ const pagesHeaders = (): Plugin => {
       file = join(resolve(c.root, c.build.outDir), '_headers')
       const env = loadEnv(c.mode, c.envDir || c.root, 'VITE_')
       apiBaseUrl = env.VITE_API_BASE_URL
-      mediaOrigin = env.VITE_MEDIA_ORIGIN
+      // Fails the production build early when the photo origin is missing or malformed.
+      mediaOrigin = mediaOriginFor(c.mode, apiBaseUrl, env.VITE_MEDIA_ORIGIN)
     },
     closeBundle: () => {
       if (existsSync(file)) writeFileSync(file, renderPagesHeaders(readFileSync(file, 'utf8'), apiBaseUrl, mediaOrigin))

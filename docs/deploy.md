@@ -100,13 +100,22 @@ These files are never committed (`.gitignore`).
 
 ## 7a. Photo bucket (Cloudflare R2) and storage token
 
-The backend stores listing photos in R2 (`MEDIA_STORAGE=r2`, default) and the browser loads them from `https://media.example.in`. One R2 token serves photos and backups.
+The backend stores listing photos in R2 (`MEDIA_STORAGE=r2`, default) and the browser loads them from `https://media.example.in`. Each R2 token is scoped to one bucket, so a leaked backend token cannot touch the backups (and the reverse):
+
+| Token | Permission | Bucket | Used by | Stored in |
+|---|---|---|---|---|
+| `media` | Object Read & Write | `propertyhub-media` only | backend uploads/deletes, `migrate-media-to-r2.sh`, `restore.sh --r2-media` | `infra/.env.prod` (`R2_*`) |
+| `backups` | Object Read & Write | `propertyhub-backups` only | `backup.sh`, `restore.sh` | host rclone config of `deploy` (remote `r2-backups`), step 14 |
+| `media-read` | Object Read only | `propertyhub-media` only | nightly photo backup | host rclone config (remote `r2-media-ro`), step 14 |
+
+The backend container only receives the four `R2_*` values (`infra/docker-compose.prod.yml`); the backup tokens are never in `.env.prod`.
 
 1. Cloudflare > **R2** > (enable R2, free tier) > **Create bucket** `propertyhub-media` (location Automatic). Also create `propertyhub-backups` now (private, used in step 14).
 2. Bucket `propertyhub-media` > **Settings > Custom Domains > Connect Domain** > `media.example.in` (Cloudflare adds the DNS record and HTTPS). Leave the **r2.dev** public URL **disabled**: photos are public only through your domain, which keeps Cloudflare caching and protection. `propertyhub-backups` gets **no** public access.
-3. R2 > **Manage API tokens > Create API token**: permission **Object Read & Write**, **Apply to specific buckets only**: `propertyhub-media` and `propertyhub-backups`; no TTL or a long one you renew. This token cannot create or delete buckets or touch other buckets (least privilege). Note the **Access Key ID** and **Secret Access Key** (shown once) and the **Account ID** (R2 > Overview).
+3. R2 > **Manage API tokens > Create API token** named `media`: permission **Object Read & Write**, **Apply to specific buckets only**: `propertyhub-media` (only this one); no TTL or a long one you renew. It cannot create or delete buckets or touch any other bucket. Note the **Access Key ID** and **Secret Access Key** (shown once) and the **Account ID** (R2 > Overview). The two backup tokens follow in step 14.
 4. In `infra/.env.prod` (step 8): `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_MEDIA_BUCKET=propertyhub-media`; `MEDIA_PUBLIC_BASE_URL` defaults to `https://media.<DOMAIN>/`. The backend refuses to start when one of them is missing (the log names the missing variable, never a value).
-5. No CORS rule is needed: the website shows photos with `<img>`, which does not use CORS. The website's CSP allows the photo host through `VITE_MEDIA_ORIGIN` (step 9).
+5. No CORS rule is needed: the website shows photos with `<img>`, which does not use CORS. The website's CSP allows the photo host through `VITE_MEDIA_ORIGIN` (step 9; a production Pages build fails without it).
+6. Stop browsers from guessing file types on the photo host: Cloudflare > your domain > **Rules > Transform Rules > Modify Response Header > Create rule** `media nosniff`: *Custom filter expression*, field **Hostname** equals `media.example.in`; then **Set static** header `X-Content-Type-Options` = `nosniff`. Deploy. Check: `curl -sI https://media.example.in/<any key> | grep -i x-content-type` shows `nosniff`.
 
 Uploaded keys are unique (`<year>/<month>/<id>/<variant>.jpg`), stored with `Content-Type: image/jpeg` and `Cache-Control: public, max-age=31536000, immutable`. Deleting a failed upload removes its objects.
 
@@ -148,7 +157,7 @@ Every line is explained in the file. For staging:
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Razorpay Dashboard in **Test mode** > Account & Settings > API Keys (`rzp_test_...`) |
 | `RAZORPAY_WEBHOOK_SECRET` | any random value; you enter the same in step 12 |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_MEDIA_BUCKET` | from step 7a (`MEDIA_STORAGE=r2`; `MEDIA_PUBLIC_BASE_URL` empty = `https://media.<DOMAIN>/`) |
-| `BACKUP_REMOTE` | after step 14, e.g. `r2:propertyhub-backups` |
+| `BACKUP_REMOTE`, `MEDIA_BACKUP_SOURCE` | after step 14: `r2-backups:propertyhub-backups`, `r2-media-ro:propertyhub-media` |
 
 **Never** commit or share this file. Then start the API:
 
@@ -212,16 +221,24 @@ Razorpay Dashboard (Test mode) > **Webhooks > Add**: URL `https://api.example.in
 
 ## 14. Backups
 
-`infra/scripts/backup.sh` writes a database dump and a photo archive to `/var/backups/propertyhub` (kept **14 days**), then copies both to `BACKUP_REMOTE` with rclone (kept **30 days**). `deploy.sh` also runs it before every deploy. With R2 photo storage (step 7a) the photo archive only holds the local `media` volume (fallback or not yet migrated); photos in the R2 bucket are **not** copied by this script yet (follow-up).
+`infra/scripts/backup.sh` writes a database dump and a photo archive to `/var/backups/propertyhub` (kept **14 days**), then copies both to `BACKUP_REMOTE` with rclone (kept **30 days**). `deploy.sh` also runs it before every deploy. The photo archive holds only the local `media` volume (fallback or not yet migrated); the photos in R2 are mirrored by `infra/scripts/backup-media-bucket.sh` (called by `backup.sh`) from `MEDIA_BACKUP_SOURCE` into `BACKUP_REMOTE/media/current/`. A photo deleted or replaced in the media bucket is moved to `BACKUP_REMOTE/media/removed/<date>/` and kept **30 days**, so a deletion never wipes the backup at once; if the media bucket lists no files while the backup has some (wrong bucket or token), the mirror stops with an error instead of emptying the backup.
 
-**Off-site bucket (Cloudflare R2, free up to 10 GB):** Bucket `propertyhub-backups` (private, created in step 7a). Use the token from step 7a (*Object Read & Write* on `propertyhub-media` and `propertyhub-backups` only) and the S3 endpoint `https://<account-id>.r2.cloudflarestorage.com`. On the server:
+**Off-site bucket (Cloudflare R2, free up to 10 GB):** bucket `propertyhub-backups` (private, created in step 7a). R2 > **Manage API tokens > Create API token** twice:
+
+- `backups`: **Object Read & Write**, specific bucket `propertyhub-backups` only.
+- `media-read`: **Object Read only**, specific bucket `propertyhub-media` only.
+
+On the server, as `deploy` (the keys go into `~/.config/rclone/rclone.conf`, readable only by `deploy`; never into `.env.prod`, so the backend container never sees them):
 
 ```bash
-rclone config create r2 s3 provider=Cloudflare access_key_id=<key-id> secret_access_key=<secret> endpoint=https://<account-id>.r2.cloudflarestorage.com acl=private
-rclone lsd r2:                     # must list propertyhub-backups
+rclone config create r2-backups s3 provider=Cloudflare access_key_id=<backups-key-id> secret_access_key=<backups-secret> endpoint=https://<account-id>.r2.cloudflarestorage.com acl=private no_check_bucket=true
+rclone config create r2-media-ro s3 provider=Cloudflare access_key_id=<media-read-key-id> secret_access_key=<media-read-secret> endpoint=https://<account-id>.r2.cloudflarestorage.com no_check_bucket=true
+chmod 600 ~/.config/rclone/rclone.conf
+rclone lsf r2-backups:propertyhub-backups     # works (empty at first)
+rclone lsf r2-media-ro:propertyhub-media      # lists the photo folders (empty before the first upload)
 ```
 
-Set `BACKUP_REMOTE=r2:propertyhub-backups` in `.env.prod`. Any other rclone provider (Backblaze B2, S3, Google Drive, …) works the same way with its own `rclone config`.
+Set `BACKUP_REMOTE=r2-backups:propertyhub-backups` and `MEDIA_BACKUP_SOURCE=r2-media-ro:propertyhub-media` in `.env.prod` (remote names only, no secrets). Any other rclone provider (Backblaze B2, S3, Google Drive, …) works the same way for `BACKUP_REMOTE` with its own `rclone config`.
 
 Nightly run (as `deploy`):
 
@@ -231,14 +248,18 @@ crontab -e
 30 2 * * * /home/deploy/propertyhub/infra/scripts/backup.sh >> /var/backups/propertyhub/backup.log 2>&1
 ```
 
-Check the next morning: `tail /var/backups/propertyhub/backup.log` ends with `Off-site copy done`.
+Check the next morning: `tail /var/backups/propertyhub/backup.log` ends with `Photo bucket backup done` (or `... not backed up` if `MEDIA_BACKUP_SOURCE` is empty).
 
 **Restore** (replaces all current data, asks you to type RESTORE, makes a safety backup first):
 
 ```bash
 infra/scripts/restore.sh --list                                   # backups in the bucket
 infra/scripts/restore.sh db-<date>.sql.gz media-<date>.tar.gz     # fetched from the bucket if not on the server
+infra/scripts/restore.sh --r2-media            # photos in R2: dry run (what would be copied back)
+infra/scripts/restore.sh --r2-media --apply    # copies BACKUP_REMOTE/media/current into the media bucket (never deletes)
 ```
+
+`--r2-media` writes with the backend's `media` token from `.env.prod` and reads the backup with the host's `r2-backups` remote. Photos deleted in the last 30 days are under `media/removed/<date>/` in the backup bucket; copy single ones back with `rclone copy`.
 
 Practise a restore once per milestone (ADR-012), e.g. on staging.
 
@@ -276,9 +297,10 @@ At [uptimerobot.com](https://uptimerobot.com) add an **HTTPS monitor** for `http
 | `413` when uploading a photo | The photo is over 10 MB |
 | Backend log `app.media.storage=r2 needs these environment variables` | Fill in the named `R2_*` settings (step 7a), then `deploy.sh --no-pull` |
 | Photos upload but show broken | `https://media.example.in/<key>` must open: custom domain connected (step 7a.2), `MEDIA_PUBLIC_BASE_URL` = that host; blocked by the CSP: set `VITE_MEDIA_ORIGIN` in Pages and redeploy |
-| Upload fails with 500, log mentions S3/R2 `403` | Token lacks access to `propertyhub-media` or `R2_MEDIA_BUCKET` is wrong |
+| Upload fails with 500, log mentions S3/R2 `403` | The `media` token lacks Object Read & Write on `propertyhub-media`, or `R2_MEDIA_BUCKET` is wrong |
+| Backup log: `lists no files but the backup has some: not syncing` | `MEDIA_BACKUP_SOURCE` points at the wrong bucket or the `media-read` token cannot list it: `rclone lsf r2-media-ro:propertyhub-media` |
 | `429 Too Many Requests` on login | Too many OTP attempts from one network: wait a few minutes |
-| Backup log: rclone error | `rclone lsd r2:` must work as `deploy`; check the R2 token and `BACKUP_REMOTE` |
+| Backup log: rclone error | As `deploy`, `rclone lsf r2-backups:propertyhub-backups` and `rclone lsf r2-media-ro:propertyhub-media` must work; check the `backups`/`media-read` tokens, `BACKUP_REMOTE` and `MEDIA_BACKUP_SOURCE` |
 | Disk full | `df -h`; old images: `docker image prune -f`; old backups are removed after 14 days |
 | Out of memory | `free -h`; upgrade to KVM 2 in the Hostinger panel (no reinstall needed) |
 | Locked out of SSH | Hostinger panel > VPS > Browser terminal |

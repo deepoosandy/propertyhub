@@ -15,47 +15,27 @@ case "${1:-}" in
   *) echo "Usage: $0 [--apply]" >&2; exit 2 ;;
 esac
 
-account_id="$(env_value R2_ACCOUNT_ID)"
-bucket="$(env_value R2_MEDIA_BUCKET)"
-for name in R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_MEDIA_BUCKET; do
-  if [[ -z "$(env_value "$name")" ]]; then
-    echo "Set $name in $ENV_FILE first." >&2
-    exit 1
-  fi
-done
-
-# rclone remote "dst" from env vars; the secrets go through the environment, never argv.
-RCLONE_CONFIG_DST_TYPE=s3
-RCLONE_CONFIG_DST_PROVIDER=Cloudflare
-RCLONE_CONFIG_DST_ENDPOINT="https://$account_id.r2.cloudflarestorage.com"
-RCLONE_CONFIG_DST_ACCESS_KEY_ID="$(env_value R2_ACCESS_KEY_ID)"
-RCLONE_CONFIG_DST_SECRET_ACCESS_KEY="$(env_value R2_SECRET_ACCESS_KEY)"
-RCLONE_CONFIG_DST_NO_CHECK_BUCKET=true
-export RCLONE_CONFIG_DST_TYPE RCLONE_CONFIG_DST_PROVIDER RCLONE_CONFIG_DST_ENDPOINT \
-  RCLONE_CONFIG_DST_ACCESS_KEY_ID RCLONE_CONFIG_DST_SECRET_ACCESS_KEY RCLONE_CONFIG_DST_NO_CHECK_BUCKET
+export_media_remote
 
 rclone() {
-  docker run --rm \
-    -v propertyhub_media:/media:ro \
-    -e RCLONE_CONFIG_DST_TYPE -e RCLONE_CONFIG_DST_PROVIDER -e RCLONE_CONFIG_DST_ENDPOINT \
-    -e RCLONE_CONFIG_DST_ACCESS_KEY_ID -e RCLONE_CONFIG_DST_SECRET_ACCESS_KEY \
-    -e RCLONE_CONFIG_DST_NO_CHECK_BUCKET \
-    "$RCLONE_IMAGE" "$@"
+  local env_args=() name
+  for name in "${MEDIA_REMOTE_VARS[@]}"; do env_args+=(-e "$name"); done
+  docker run --rm -v propertyhub_media:/media:ro "${env_args[@]}" "$RCLONE_IMAGE" "$@"
 }
 
-# Same headers as the backend's uploads (R2Storage); temp files of interrupted uploads are skipped.
-copy_args=(copy /media "dst:$bucket" --checksum --exclude '.upload-*.tmp'
-  --header-upload 'Cache-Control: public, max-age=31536000, immutable' --stats-one-line -v)
+# Temp files of interrupted uploads are skipped.
+copy_args=(copy /media "media:$MEDIA_BUCKET" --checksum --exclude '.upload-*.tmp'
+  --header-upload "$MEDIA_CACHE_CONTROL" --stats-one-line -v)
 
 if [[ "$apply" == false ]]; then
-  log "Dry run: files that would be copied to $bucket (nothing is changed)"
+  log "Dry run: files that would be copied to $MEDIA_BUCKET (nothing is changed)"
   rclone "${copy_args[@]}" --dry-run
   log "Dry run done. Run again with --apply to copy."
   exit 0
 fi
 
-log "Copying the media volume to $bucket"
+log "Copying the media volume to $MEDIA_BUCKET"
 rclone "${copy_args[@]}"
 log "Verifying: every local file must exist in the bucket with the same checksum"
-rclone check /media "dst:$bucket" --one-way --exclude '.upload-*.tmp'
+rclone check /media "media:$MEDIA_BUCKET" --one-way --exclude '.upload-*.tmp'
 log "Media migration OK"

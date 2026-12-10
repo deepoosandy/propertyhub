@@ -16,6 +16,20 @@ To put the site on a server (staging, then production), see [deploy.md](deploy.m
 
 ---
 
+**Quick way (after the one-time setup in steps 1–3):** one script starts and stops everything.
+
+```bash
+scripts/local.sh start     # database + backend + website, then open http://localhost:5173
+scripts/local.sh demo      # website only with fake data (no backend, no database)
+scripts/local.sh status    # what is running
+scripts/local.sh logs backend   # follow the backend log (or: logs web); Ctrl+C to leave
+scripts/local.sh stop      # stop everything (your data is kept)
+```
+
+Logs are in `.local/logs/`. The manual steps below do the same thing one by one.
+
+---
+
 ## 1. Install the tools (once)
 
 | Tool | Version | macOS (Homebrew) | Check |
