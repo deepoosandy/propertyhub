@@ -1,0 +1,17 @@
+# Cloudflare Pages response headers (docs/deploy.md). At build time __API_ORIGIN__ becomes the
+# origin of VITE_API_BASE_URL and __MEDIA_ORIGIN__ the origin of VITE_MEDIA_ORIGIN (photos on the
+# R2 custom domain); build/pagesHeaders.ts. Razorpay Checkout needs its script
+# and frames (docs/design/screens/checkout.md).
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(self "https://checkout.razorpay.com" "https://api.razorpay.com")
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://checkout.razorpay.com; frame-src https://api.razorpay.com https://checkout.razorpay.com; connect-src 'self' __API_ORIGIN__ https://api.razorpay.com https://lumberjack.razorpay.com; img-src 'self' data: blob: __API_ORIGIN__ __MEDIA_ORIGIN__ https://*.razorpay.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self' https://api.razorpay.com; frame-ancestors 'none'
+  Cache-Control: no-cache
+
+# Vite output has content hashes in the file names.
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable

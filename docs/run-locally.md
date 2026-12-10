@@ -12,6 +12,8 @@ You end up with:
 
 Commands are for **macOS** (zsh/bash). Linux is the same; Windows notes are at the end.
 
+To put the site on a server (staging, then production), see [deploy.md](deploy.md).
+
 ---
 
 ## 1. Install the tools (once)

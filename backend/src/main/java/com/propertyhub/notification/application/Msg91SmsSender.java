@@ -1,5 +1,6 @@
 package com.propertyhub.notification.application;
 
+import com.propertyhub.shared.config.SmsMode;
 import com.propertyhub.shared.util.PhoneMasking;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -10,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
 import org.springframework.boot.http.client.HttpClientSettings;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -27,6 +29,7 @@ import org.springframework.web.client.RestClientResponseException;
  */
 @Component
 @Profile("!local & !test")
+@Conditional(SmsMode.SentViaMsg91.class)
 public class Msg91SmsSender implements SmsSender {
 
   private static final Logger log = LoggerFactory.getLogger(Msg91SmsSender.class);

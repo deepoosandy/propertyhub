@@ -9,6 +9,9 @@
 .env
 .env.*
 !.env.example
+!infra/.env.prod.example
+infra/nginx/certs/*
+!infra/nginx/certs/README
 !frontend/.env.development
 
 # Backend

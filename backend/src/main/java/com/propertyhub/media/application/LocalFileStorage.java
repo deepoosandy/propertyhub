@@ -9,10 +9,15 @@ import java.util.Comparator;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
-/** Stores files under {@code app.media.storage-root} on the local disk (a volume in Docker). */
+/**
+ * Stores files under {@code app.media.storage-root} on the local disk (a volume in Docker). Used
+ * when {@code app.media.storage=local} (default for local and test; R2 in staging/prod).
+ */
 @Component
+@ConditionalOnProperty(name = "app.media.storage", havingValue = "local", matchIfMissing = true)
 public class LocalFileStorage implements StoragePort {
 
   private static final Logger log = LoggerFactory.getLogger(LocalFileStorage.class);

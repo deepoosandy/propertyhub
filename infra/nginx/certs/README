@@ -1,0 +1,2 @@
+# Cloudflare Origin CA certificate for the API hostname (gitignored): origin.pem + origin.key.
+# See docs/deploy.md "Origin certificate".

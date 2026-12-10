@@ -1,6 +1,8 @@
 package com.propertyhub.identity.application;
 
-/** Fixed OTP accepted in addition to the real one; exists only in the local profile. */
+/**
+ * Fixed OTP accepted in addition to the real one; exists only in the local and staging profiles.
+ */
 public record DevOtpCode(String code) {
 
   public boolean matches(String candidate) {

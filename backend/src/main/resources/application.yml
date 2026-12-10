@@ -109,8 +109,11 @@ app:
     max-pixels: 50000000
     jpeg-quality: 0.82
     variants: { thumb: 320, card: 640, large: 1280 }
+    # local = files under storage-root (LocalFileStorage); r2 = Cloudflare R2 (R2Storage,
+    # staging/prod default, app.media.r2.*; startup fails if an R2 variable is missing).
+    storage: ${MEDIA_STORAGE:local}
     storage-root: ${MEDIA_STORAGE_ROOT:./data/media}
-    # Prod: Nginx serves the storage root at /media/.
+    # local storage behind Nginx: https://<api-host>/media/; r2: the bucket's public custom domain.
     public-base-url: ${MEDIA_PUBLIC_BASE_URL:/media/}
     # Images decoded at the same time (each needs up to ~30 MB); others wait, then MEDIA_BUSY.
     max-concurrent-processing: 4

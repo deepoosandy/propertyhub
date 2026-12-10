@@ -3829,7 +3829,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description A dependency is unavailable (e.g. OTP_DELIVERY_FAILED when the SMS provider fails); safe to retry */
+        /** @description A dependency is unavailable; safe to retry. Codes OTP_DELIVERY_FAILED (SMS provider failed), MEDIA_BUSY, SERVICE_UNAVAILABLE (returned by the edge proxy when the API is down or restarting, 502/503/504) */
         ServiceUnavailable: {
             headers: {
                 [name: string]: unknown;

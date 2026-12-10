@@ -1,0 +1,28 @@
+/**
+ * Cloudflare Pages `_headers` (docs/deploy.md): `public/_headers` names the API origin as
+ * `__API_ORIGIN__` and the photo origin as `__MEDIA_ORIGIN__`; the build replaces them with the
+ * origin of `VITE_API_BASE_URL` (e.g. https://api.example.in) and of `VITE_MEDIA_ORIGIN` (the R2
+ * bucket's custom domain, e.g. https://media.example.in). A relative or missing value adds no origin.
+ */
+export const API_ORIGIN_PLACEHOLDER = '__API_ORIGIN__'
+export const MEDIA_ORIGIN_PLACEHOLDER = '__MEDIA_ORIGIN__'
+
+/** Origin of an absolute http(s) URL; '' for relative or missing values. */
+export function originOf(url: string | undefined): string {
+  if (!url || !/^https?:\/\//i.test(url)) return ''
+  return new URL(url).origin
+}
+
+export const apiOrigin = originOf
+
+function fill(template: string, placeholder: string, origin: string): string {
+  return template.replaceAll(` ${placeholder}`, origin ? ` ${origin}` : '').replaceAll(placeholder, origin)
+}
+
+export function renderPagesHeaders(
+  template: string,
+  apiBaseUrl: string | undefined,
+  mediaOrigin?: string | undefined,
+): string {
+  return fill(fill(template, API_ORIGIN_PLACEHOLDER, originOf(apiBaseUrl)), MEDIA_ORIGIN_PLACEHOLDER, originOf(mediaOrigin))
+}

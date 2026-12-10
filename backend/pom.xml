@@ -28,7 +28,20 @@
     <jacoco.version>0.8.16</jacoco.version>
     <toolchains-plugin.version>3.3.0</toolchains-plugin.version>
     <twelvemonkeys.version>3.15.3</twelvemonkeys.version>
+    <awssdk.version>2.60.3</awssdk.version>
   </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>software.amazon.awssdk</groupId>
+        <artifactId>bom</artifactId>
+        <version>${awssdk.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
 
   <dependencies>
     <dependency>
@@ -92,6 +105,31 @@
       <groupId>com.twelvemonkeys.imageio</groupId>
       <artifactId>imageio-metadata</artifactId>
       <version>${twelvemonkeys.version}</version>
+    </dependency>
+
+    <!-- media: Cloudflare R2 (S3-compatible, ADR-009 amendment 2026-12-10). Blocking JDK
+         HttpURLConnection client only: Apache (4/5) and Netty clients are excluded (fewer jars). -->
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>s3</artifactId>
+      <exclusions>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>apache-client</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>apache5-client</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>netty-nio-client</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>url-connection-client</artifactId>
     </dependency>
 
     <!-- test -->

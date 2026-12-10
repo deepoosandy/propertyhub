@@ -9,7 +9,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record IdentityProperties(
     Otp otp, RefreshToken refreshToken, RefreshCookie refreshCookie, RateLimits rateLimit) {
 
-  /** {@code devCode} is honoured only in the local profile (see {@link DevOtpCodeConfig}). */
+  /**
+   * {@code devCode} is honoured only in the local and staging profiles (see {@link
+   * DevOtpCodeConfig}).
+   */
   public record Otp(Duration ttl, int maxAttempts, Duration resendAfter, String devCode) {}
 
   public record RefreshToken(Duration ttl) {}
