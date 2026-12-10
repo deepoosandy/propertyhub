@@ -27,3 +27,31 @@ compose() {
 log() {
   printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"
 }
+
+# rclone remote "media:" = the R2 media bucket with the backend's media-only token from .env.prod
+# (R2_*), passed as environment variables so the secret never appears in argv or a config file.
+# Sets MEDIA_BUCKET. PROPERTYHUB_R2_ENDPOINT overrides the endpoint (tests against an S3 server).
+export_media_remote() {
+  local name
+  for name in R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_MEDIA_BUCKET; do
+    if [[ -z "$(env_value "$name")" ]]; then
+      echo "Set $name in $ENV_FILE first." >&2
+      exit 1
+    fi
+  done
+  MEDIA_BUCKET="$(env_value R2_MEDIA_BUCKET)"
+  export RCLONE_CONFIG_MEDIA_TYPE=s3
+  export RCLONE_CONFIG_MEDIA_PROVIDER=Cloudflare
+  export RCLONE_CONFIG_MEDIA_ENDPOINT="${PROPERTYHUB_R2_ENDPOINT:-https://$(env_value R2_ACCOUNT_ID).r2.cloudflarestorage.com}"
+  RCLONE_CONFIG_MEDIA_ACCESS_KEY_ID="$(env_value R2_ACCESS_KEY_ID)"
+  RCLONE_CONFIG_MEDIA_SECRET_ACCESS_KEY="$(env_value R2_SECRET_ACCESS_KEY)"
+  export RCLONE_CONFIG_MEDIA_ACCESS_KEY_ID RCLONE_CONFIG_MEDIA_SECRET_ACCESS_KEY
+  export RCLONE_CONFIG_MEDIA_NO_CHECK_BUCKET=true
+}
+
+# Variable names of the "media:" remote, for `docker run -e NAME` (values stay in the environment).
+MEDIA_REMOTE_VARS=(RCLONE_CONFIG_MEDIA_TYPE RCLONE_CONFIG_MEDIA_PROVIDER RCLONE_CONFIG_MEDIA_ENDPOINT
+  RCLONE_CONFIG_MEDIA_ACCESS_KEY_ID RCLONE_CONFIG_MEDIA_SECRET_ACCESS_KEY RCLONE_CONFIG_MEDIA_NO_CHECK_BUCKET)
+
+# Same headers as the backend's uploads (R2Storage).
+MEDIA_CACHE_CONTROL='Cache-Control: public, max-age=31536000, immutable'

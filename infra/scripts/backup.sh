@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Database dump (gzip) + media archive into BACKUP_DIR (kept 14 days), then an off-site copy with
-# rclone to BACKUP_REMOTE (kept 30 days; any rclone remote, Cloudflare R2 by default, see deploy.md).
+# rclone to BACKUP_REMOTE (kept 30 days; any rclone remote, Cloudflare R2 by default, see deploy.md),
+# then the R2 photo bucket (backup-media-bucket.sh).
 # Cron (as the deploy user, nightly 02:30 server time):
 #   30 2 * * * /home/deploy/propertyhub/infra/scripts/backup.sh >> /var/backups/propertyhub/backup.log 2>&1
 # shellcheck source=infra/scripts/common.sh
@@ -46,5 +47,7 @@ log "Uploading to $BACKUP_REMOTE"
 rclone copyto "$db_file" "$BACKUP_REMOTE/$(basename "$db_file")" </dev/null
 rclone copyto "$media_file" "$BACKUP_REMOTE/$(basename "$media_file")" </dev/null
 log "Removing remote backups older than $REMOTE_RETENTION_DAYS days"
-rclone delete "$BACKUP_REMOTE" --min-age "${REMOTE_RETENTION_DAYS}d" --include 'db-*.sql.gz' --include 'media-*.tar.gz' </dev/null
+rclone delete "$BACKUP_REMOTE" --max-depth 1 --min-age "${REMOTE_RETENTION_DAYS}d" --include 'db-*.sql.gz' --include 'media-*.tar.gz' </dev/null
 log "Off-site copy done"
+# Photos in the R2 bucket (MEDIA_STORAGE=r2); the archive above only holds the local volume.
+"$(dirname "${BASH_SOURCE[0]}")/backup-media-bucket.sh"
