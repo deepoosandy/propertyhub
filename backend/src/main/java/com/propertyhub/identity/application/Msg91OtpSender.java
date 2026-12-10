@@ -1,6 +1,7 @@
 package com.propertyhub.identity.application;
 
 import com.propertyhub.identity.domain.OtpPurpose;
+import com.propertyhub.shared.config.SmsMode;
 import com.propertyhub.shared.util.PhoneMasking;
 import java.util.List;
 import java.util.Map;
@@ -9,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
 import org.springframework.boot.http.client.HttpClientSettings;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -23,6 +25,7 @@ import org.springframework.web.client.RestClientException;
  */
 @Component
 @Profile("!local & !test")
+@Conditional(SmsMode.SentViaMsg91.class)
 public class Msg91OtpSender implements OtpSender {
 
   private static final Logger log = LoggerFactory.getLogger(Msg91OtpSender.class);

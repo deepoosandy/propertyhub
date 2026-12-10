@@ -1,10 +1,11 @@
 /// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { rmSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { renderPagesHeaders } from './build/pagesHeaders.ts'
 
 /** The MSW service worker lives in public/ for dev and tests; it must never be deployed. */
 const dropMockWorker = (): Plugin => {
@@ -18,8 +19,28 @@ const dropMockWorker = (): Plugin => {
   }
 }
 
+/** Cloudflare Pages `_headers`: fill in the API and photo origins (CSP) from VITE_API_BASE_URL and VITE_MEDIA_ORIGIN. */
+const pagesHeaders = (): Plugin => {
+  let file = ''
+  let apiBaseUrl: string | undefined
+  let mediaOrigin: string | undefined
+  return {
+    name: 'pages-headers',
+    apply: 'build',
+    configResolved: (c) => {
+      file = join(resolve(c.root, c.build.outDir), '_headers')
+      const env = loadEnv(c.mode, c.envDir || c.root, 'VITE_')
+      apiBaseUrl = env.VITE_API_BASE_URL
+      mediaOrigin = env.VITE_MEDIA_ORIGIN
+    },
+    closeBundle: () => {
+      if (existsSync(file)) writeFileSync(file, renderPagesHeaders(readFileSync(file, 'utf8'), apiBaseUrl, mediaOrigin))
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), dropMockWorker()],
+  plugins: [react(), tailwindcss(), dropMockWorker(), pagesHeaders()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   // /media: image URLs are relative in the backend's local profile.
   server: { proxy: { '/api': 'http://localhost:8080', '/media': 'http://localhost:8080' } },

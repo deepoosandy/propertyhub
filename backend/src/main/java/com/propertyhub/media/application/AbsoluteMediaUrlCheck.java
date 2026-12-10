@@ -7,11 +7,12 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 /**
- * Prod fails fast unless {@code MEDIA_PUBLIC_BASE_URL} is an absolute http(s) URL: media urls in
- * API responses are {@code format: uri} and are used by the mobile app, which has no page origin.
+ * Prod and staging fail fast unless {@code MEDIA_PUBLIC_BASE_URL} is an absolute http(s) URL: media
+ * urls in API responses are {@code format: uri} and are used by the mobile app, which has no page
+ * origin.
  */
 @Component
-@Profile("prod")
+@Profile("prod | staging")
 class AbsoluteMediaUrlCheck implements InitializingBean {
 
   private final MediaProperties properties;
@@ -39,6 +40,6 @@ class AbsoluteMediaUrlCheck implements InitializingBean {
     }
     throw new IllegalStateException(
         "MEDIA_PUBLIC_BASE_URL must be an absolute http(s) URL in prod, e.g."
-            + " https://propertyhub.example/media/");
+            + " https://media.example.in/ (R2) or https://api.example.in/media/ (local storage)");
   }
 }

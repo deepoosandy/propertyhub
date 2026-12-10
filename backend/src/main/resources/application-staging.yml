@@ -1,0 +1,22 @@
+# Private staging on the production VPS (ADR-012 amendment 2026-12-10): prod settings plus
+#  - a fixed OTP from the server env (OTP_DEV_CODE; prod refuses to start with one),
+#  - Razorpay test keys (rzp_test_...),
+#  - MSG91 optional: with MSG91_AUTH_KEY empty, OTP and notification SMS are only logged (SmsMode).
+# Cloudflare Access keeps the website and API host private (docs/deploy.md).
+server:
+  # Trust X-Forwarded-* only from the internal Nginx proxy (Tomcat RemoteIpValve).
+  forward-headers-strategy: native
+app:
+  media:
+    # Required and absolute, as in prod (AbsoluteMediaUrlCheck).
+    public-base-url: ${MEDIA_PUBLIC_BASE_URL}
+    # Cloudflare R2 (docs/deploy.md); MEDIA_STORAGE=local falls back to the media volume + Nginx /media/.
+    storage: ${MEDIA_STORAGE:r2}
+    r2:
+      account-id: ${R2_ACCOUNT_ID:}
+      access-key-id: ${R2_ACCESS_KEY_ID:}
+      secret-access-key: ${R2_SECRET_ACCESS_KEY:}
+      bucket: ${R2_MEDIA_BUCKET:}
+  identity:
+    otp:
+      dev-code: ${OTP_DEV_CODE:}

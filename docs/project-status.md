@@ -1,6 +1,6 @@
 # PropertyHub — Project Status
 
-**As of:** 2026-12-07 · **Source of truth for milestones:** `docs/development-roadmap.md` · **Requirements:** `docs/requirements.md`
+**As of:** 2026-12-10 · **Source of truth for milestones:** `docs/development-roadmap.md` · **Requirements:** `docs/requirements.md`
 
 Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a decision
 
@@ -13,10 +13,10 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 | 3 | Backend foundation | 🟡 | 85% |
 | 4 | Property APIs | 🟡 | 85% (schema, photo upload, listing CRUD + lifecycle, moderation, search, shortlist: all QA'd and reviewed); contact reveal (T-019) + staging left |
 | 5 | Web frontend | 🟡 | 85% (runs on the real backend; only contact reveal still mocked) |
-| 6 | Broker CRM | 🟡 | 95% (backend + web done and verified live; left: MISSED follow-up job, broker-profile form done (T-028, uncommitted), plan limits decided in REQ-005, built in milestone 7) |
+| 6 | Broker CRM | 🟡 | 95% (backend + web done and verified live; left: MISSED follow-up job; broker-profile form (T-028) and plan limits done, in `main`) |
 | 7 | Admin and subscriptions | 🟡 | 85% (payments backend T-027a/b and web checkout T-027c DONE, QA PASS, review APPROVE; Razorpay test mode, live keys pending; T-032 follow-ups next) (admin cities, listing review queue, broker verification, user search: backend + web; plans REQ-005: table + seed + backend T-025 DONE (review APPROVE, QA PASS, fix round done; web T-026 DONE (QA PASS, review APPROVE, fix round done); known gap: REQ-005 r5 pause-on-lapse not built — after the launch offer ends, brokers over 5 listings keep them live and only new submits are blocked), web next, payments blocked on gateway) |
 | 8 | Mobile application | 🔴 | 0% |
-| 9 | Production deployment | 🔴 | 5% (local compose only) |
+| 9 | Production deployment | 🟡 | 60% (T-033 deployment setup DONE, QA + review APPROVE: Cloudflare Pages web, Cloudflare DNS/TLS/Access + Authenticated Origin Pulls, 4 GB VPS for API + MySQL, Cloudflare-only firewall, R2 off-site backups, `docs/deploy.md`; T-034 R2 images running; first real deploy waits on the VPS + Cloudflare account; follow-up: per-hostname AOP before staging holds real data) |
 | — | REQ-001 Service providers marketplace | ⚪ | Requirements recorded; 10 open questions |
 
 **Overall:** of the core workflow (**Listing → Moderation → Search → Enquiry → Broker CRM → Follow-up → Site Visit**), **Listing, Moderation, Search, Enquiry, Broker CRM, Follow-up and Site Visit** all run end to end on the real backend and web app (CRM verified live 2026-12-05). Contact reveal (T-019) is still mocked. API coverage: **31 of 55** contract operations implemented in the backend.
@@ -33,10 +33,10 @@ Percentages are estimates by scope, not effort.
 
 | Suite | Result | Notes |
 |---|---|---|
-| Frontend unit/component (Vitest) | ✅ 247 / 247 passed (2026-12-10, orchestrator run) | 35 test files |
+| Frontend unit/component (Vitest) | ✅ 249 / 249 passed (2026-12-10, orchestrator run) | 36 test files |
 | Frontend lint (oxlint) | ✅ Clean | |
 | Frontend build (tsc + Vite) | ✅ Builds | |
-| Backend (`mvnw verify`) | ✅ 993 run, 0 failed, 0 skipped (2026-12-10, QA run); 0 failed, 0 skipped | Spring Boot 4.2.0; Colima (Testcontainers MySQL), orchestrator run 2026-12-04; all migrations through `V202612042330` apply cleanly; counted by summing `tests=` in surefire XML |
+| Backend (`mvnw verify`) | ✅ 1003 run, 0 failed, 0 skipped (2026-12-10, orchestrator run); 0 failed, 0 skipped | Spring Boot 4.2.0; Colima (Testcontainers MySQL), orchestrator run 2026-12-04; all migrations through `V202612042330` apply cleanly; counted by summing `tests=` in surefire XML |
 | Live web on real backend (2026-12-04) | ✅ Scripted Playwright run | Owner uploads photos + submits → admin rejects in UI with reason → owner sees reason in My listings → resubmit → admin approves in UI → buyer finds it in search → saves → Saved page; sign-in survives reload (refresh cookie via proxy) |
 | Live API smoke (2026-12-04) | ✅ Manual | Local MySQL + backend: owner posts → submit → admin queue → approve (expires +90 days) → public search finds it → buyer shortlists; bad sort → 400 `VALIDATION_FAILED`; address hidden |
 | Playwright end-to-end | 🔴 Not set up as a suite | Manual scripted tour of all web pages passed on mock API |
@@ -196,8 +196,8 @@ Architects, civil engineers, building material suppliers, advocates (registry), 
 5. Add the PropertyHub blueprint to the repo (e.g. `docs/blueprint.md`) so agents can read it; today it exists only outside the repo.
 
 ## 6. Recommended next steps
-1. Merge the `feature/plans` PR to `main` (user).
-2. Payments: T-031 local simulated payment + confirm deadlock retry DONE (review APPROVE); T-027c web checkout DONE, QA PASS, review APPROVE (Buy buttons, Razorpay Checkout, result screens, feature a listing, renew/upgrade, drop "+ 18% GST"); QA and review.
+1. Open and merge the `feature/payments-web` PR to `main` (user): T-027c web checkout + T-031 simulated payment/lock retry, both QA PASS and review APPROVE.
+2. T-032 payments follow-ups (next): `paymentStatus` in confirm/simulate responses (also lets the confirm poll detect a settled boost), featured allowance left in Subscription, `featuredUntil` on PropertySummary, Renew after a plan has ended.
 3. Before live payments: Razorpay merchant account and keys in `infra/.env` (user); MSG91 sender id and DLT templates registered as PropertyHub4U.
 4. REQ-005 r5 pause-on-lapse, operating-cities limit, queued-SMS stop after a downgrade (backend slice).
 5. Finish milestone 6: MISSED follow-up job, lead id in FOLLOW_UP/SITE_VISIT notification targets.

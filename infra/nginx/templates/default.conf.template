@@ -1,0 +1,115 @@
+# API origin behind Cloudflare (proxied, SSL "Full (strict)", Authenticated Origin Pulls).
+# Rendered by the nginx image at start: envsubst replaces only ${API_DOMAIN} and ${DOMAIN}
+# (NGINX_ENVSUBST_FILTER); nginx variables like $host stay. The website is on Cloudflare Pages.
+
+server_tokens off;
+resolver 127.0.0.11 valid=10s ipv6=off;
+# Spring accepts 11 MB requests and swallows up to 12 MB to answer 413 as Problem JSON itself.
+client_max_body_size 12m;
+
+# Real client IP from Cloudflare: CF-Connecting-IP, trusted only from Cloudflare's ranges.
+include /etc/nginx/cloudflare/realip.conf;
+
+# Basic rate limit for OTP request/verify and token refresh, keyed on the real client IP
+# (the backend has finer per-phone and per-IP limits).
+limit_req_zone $binary_remote_addr zone=auth:10m rate=20r/m;
+limit_req_status 429;
+
+# Web origins allowed to read Nginx-generated errors (Spring handles CORS for its own responses).
+map $http_origin $cors_origin {
+    default "";
+    "https://${DOMAIN}" $http_origin;
+    "https://www.${DOMAIN}" $http_origin;
+}
+map $cors_origin $cors_credentials {
+    "" "";
+    default "true";
+}
+
+gzip on;
+gzip_vary on;
+gzip_proxied any;
+gzip_comp_level 5;
+gzip_min_length 1024;
+gzip_types application/json application/problem+json text/plain;
+
+# Plain HTTP: Cloudflare connects over HTTPS (Full strict); redirect anything else.
+server {
+    listen 80 default_server;
+    server_name _;
+    return 301 https://${API_DOMAIN}$request_uri;
+}
+
+# Unknown host names / direct IP scans: refuse the TLS handshake.
+server {
+    listen 443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    # Container-local plain HTTP for deploy.sh's smoke test (not published, no client certificate).
+    listen 127.0.0.1:8080;
+    server_name ${API_DOMAIN};
+    include /etc/nginx/snippets/tls.conf;
+
+    # Authenticated Origin Pulls: only Cloudflare (with its client certificate) gets past TLS.
+    ssl_client_certificate /etc/nginx/cloudflare/authenticated_origin_pull_ca.pem;
+    ssl_verify_client on;
+
+    # Spring Actuator stays internal (health is checked inside the Docker network).
+    location ^~ /actuator {
+        return 404;
+    }
+
+    location /api/v1/auth/ {
+        limit_req zone=auth burst=10 nodelay;
+        include /etc/nginx/snippets/api-errors.conf;
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/proxy-backend.conf;
+    }
+
+    location /api/ {
+        include /etc/nginx/snippets/api-errors.conf;
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/proxy-backend.conf;
+    }
+
+    location @problem_413 {
+        include /etc/nginx/snippets/cors-error.conf;
+        return 413 '{"type":"about:blank","title":"Payload Too Large","status":413,"code":"MEDIA_TOO_LARGE","detail":"The upload exceeds the maximum allowed size"}';
+    }
+
+    location @problem_429 {
+        include /etc/nginx/snippets/cors-error.conf;
+        add_header Retry-After 60 always;
+        return 429 '{"type":"about:blank","title":"Too Many Requests","status":429,"code":"RATE_LIMITED","detail":"Too many requests, try again in a minute"}';
+    }
+
+    location @problem_503 {
+        include /etc/nginx/snippets/cors-error.conf;
+        add_header Retry-After 30 always;
+        return 503 '{"type":"about:blank","title":"Service Unavailable","status":503,"code":"SERVICE_UNAVAILABLE","detail":"The service is restarting, try again shortly"}';
+    }
+
+    # Fallback only (MEDIA_STORAGE=local): resized listing images from the media volume. With the
+    # default R2 storage the photos come from media.<domain> and this location stays unused.
+    # File names are unique per upload, so they can be cached for a long time.
+    location /media/ {
+        alias /srv/media/;
+        autoindex off;
+        try_files $uri =404;
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        # The website (another origin) shows these images; no credentials involved.
+        add_header Cross-Origin-Resource-Policy "cross-origin" always;
+    }
+
+    location / {
+        return 404;
+    }
+}

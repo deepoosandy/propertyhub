@@ -1,0 +1,121 @@
+# API + database on one VPS (ADR-012); the website is on Cloudflare Pages and Cloudflare proxies
+# api.<domain> to this server. Usage (from the repo root, on the server):
+#   cp infra/.env.prod.example infra/.env.prod   # then fill in values (see docs/deploy.md)
+#   docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod up -d --build
+# infra/scripts/deploy.sh wraps this with a backup, health wait and smoke test.
+name: propertyhub
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?set in infra/.env.prod}
+      MYSQL_USER: ${MYSQL_USER:?set in infra/.env.prod}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set in infra/.env.prod}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set in infra/.env.prod}
+      TZ: UTC
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+00:00
+      - --innodb-buffer-pool-size=512M
+      - --max-connections=100
+    # Not published: only the backend reaches it on the internal Compose network.
+    # 512 MB buffer pool + connections and overhead; KVM 1 has 4 GB in total.
+    mem_limit: 1g
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    logging: *logging
+
+  backend:
+    build:
+      context: ../backend
+    image: propertyhub-backend:latest
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:?staging or prod}
+      DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE}
+      DB_USER: ${MYSQL_USER}
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?set in infra/.env.prod}
+      # The website origins (Cloudflare Pages); same-site with API_DOMAIN, so the refresh cookie works.
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://${DOMAIN},https://www.${DOMAIN}}
+      # Photos: Cloudflare R2 (default), served from the bucket's custom domain media.<DOMAIN>.
+      # MEDIA_STORAGE=local = fallback to the media volume, served by Nginx at
+      # https://<API_DOMAIN>/media/ (set MEDIA_PUBLIC_BASE_URL to that then).
+      MEDIA_STORAGE: ${MEDIA_STORAGE:-r2}
+      MEDIA_PUBLIC_BASE_URL: ${MEDIA_PUBLIC_BASE_URL:-https://media.${DOMAIN}/}
+      MEDIA_STORAGE_ROOT: /app/data/media
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_MEDIA_BUCKET: ${R2_MEDIA_BUCKET:-}
+      ADMIN_PHONES: ${ADMIN_PHONES:-}
+      OTP_DEV_CODE: ${OTP_DEV_CODE:-}
+      MSG91_AUTH_KEY: ${MSG91_AUTH_KEY:-}
+      MSG91_OTP_TEMPLATE_ID: ${MSG91_OTP_TEMPLATE_ID:-}
+      MSG91_OTP_VARIABLE: ${MSG91_OTP_VARIABLE:-otp}
+      MSG91_TEMPLATE_ENQUIRY_RECEIVED: ${MSG91_TEMPLATE_ENQUIRY_RECEIVED:-}
+      MSG91_TEMPLATE_ENQUIRY_CONFIRMATION: ${MSG91_TEMPLATE_ENQUIRY_CONFIRMATION:-}
+      MSG91_TEMPLATE_FOLLOW_UP_DUE: ${MSG91_TEMPLATE_FOLLOW_UP_DUE:-}
+      MSG91_TEMPLATE_DAILY_SUMMARY: ${MSG91_TEMPLATE_DAILY_SUMMARY:-}
+      MSG91_TEMPLATE_PLAN_RENEWAL_DUE: ${MSG91_TEMPLATE_PLAN_RENEWAL_DUE:-}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      LAUNCH_OFFER_ENDS_AT: ${LAUNCH_OFFER_ENDS_AT:-}
+      JAVA_OPTS: ${JAVA_OPTS:--Xms256m -Xmx1g -XX:+ExitOnOutOfMemoryError -Duser.timezone=UTC}
+    # Heap -Xmx1g (JAVA_OPTS) + metaspace, threads and image processing buffers.
+    mem_limit: 1600m
+    # Media volume: local-storage fallback, and the source of migrate-media-to-r2.sh.
+    volumes:
+      - media:/app/data/media
+    # Port 8080 is not published; Nginx proxies /api/ only. Health (image HEALTHCHECK):
+    # /actuator/health, reachable inside the Compose network only.
+    logging: *logging
+
+  nginx:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?set in infra/.env.prod}
+      DOMAIN: ${DOMAIN:?set in infra/.env.prod}
+      # Only these are substituted in the templates.
+      NGINX_ENVSUBST_FILTER: ^(API_DOMAIN|DOMAIN)$$
+    # IPv4 only: Cloudflare reaches the origin through the A record, and the Cloudflare-only
+    # firewall (server-setup.sh --cloudflare-only) covers IPv4.
+    ports:
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+    volumes:
+      - ./nginx/templates:/etc/nginx/templates:ro
+      - ./nginx/snippets:/etc/nginx/snippets:ro
+      # Cloudflare real-IP ranges and the Authenticated Origin Pulls CA (public files).
+      - ./nginx/cloudflare:/etc/nginx/cloudflare:ro
+      # Cloudflare Origin CA certificate: origin.pem + origin.key (docs/deploy.md).
+      - ./nginx/certs:/etc/nginx/certs:ro
+      # Serves /media/ only when MEDIA_STORAGE=local; empty and unused with R2.
+      - media:/srv/media:ro
+    logging: *logging
+
+volumes:
+  mysql-data:
+  media:

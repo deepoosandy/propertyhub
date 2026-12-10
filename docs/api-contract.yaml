@@ -1357,7 +1357,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     ServiceUnavailable:
-      description: A dependency is unavailable (e.g. OTP_DELIVERY_FAILED when the SMS provider fails); safe to retry
+      description: 'A dependency is unavailable; safe to retry. Codes OTP_DELIVERY_FAILED (SMS provider failed), MEDIA_BUSY, SERVICE_UNAVAILABLE (returned by the edge proxy when the API is down or restarting, 502/503/504)'
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
