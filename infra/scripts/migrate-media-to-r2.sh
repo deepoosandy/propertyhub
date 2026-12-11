@@ -8,7 +8,6 @@
 # shellcheck source=infra/scripts/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-RCLONE_IMAGE="rclone/rclone:1.76.1"
 case "${1:-}" in
   "") apply=false ;;
   --apply) apply=true ;;
@@ -17,10 +16,12 @@ esac
 
 export_media_remote
 
+volume="$(media_volume)"
+
 rclone() {
   local env_args=() name
   for name in "${MEDIA_REMOTE_VARS[@]}"; do env_args+=(-e "$name"); done
-  docker run --rm -v propertyhub_media:/media:ro "${env_args[@]}" "$RCLONE_IMAGE" "$@"
+  docker run --rm -v "$volume:/media:ro" "${env_args[@]}" "$RCLONE_IMAGE" "$@"
 }
 
 # Temp files of interrupted uploads are skipped.

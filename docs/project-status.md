@@ -16,7 +16,7 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 | 6 | Broker CRM | 🟡 | 95% (backend + web done and verified live; left: MISSED follow-up job; broker-profile form (T-028) and plan limits done, in `main`) |
 | 7 | Admin and subscriptions | 🟡 | 90% (payments backend T-027a/b, web checkout T-027c and follow-ups T-032 DONE, QA PASS, review APPROVE: payment status in responses, featured allowance left, featured-until dates, renew after a plan ends; Razorpay test mode, live keys pending) (admin cities, listing review queue, broker verification, user search: backend + web; plans REQ-005: table + seed + backend T-025 DONE (review APPROVE, QA PASS, fix round done; web T-026 DONE (QA PASS, review APPROVE, fix round done); known gap: REQ-005 r5 pause-on-lapse not built — after the launch offer ends, brokers over 5 listings keep them live and only new submits are blocked), web next, payments blocked on gateway) |
 | 8 | Mobile application | 🔴 | 0% |
-| 9 | Production deployment | 🟡 | 70% (T-033 deployment setup and T-034 R2 images DONE, QA + review APPROVE: Cloudflare Pages web, Cloudflare DNS/TLS/Access + Authenticated Origin Pulls, 4 GB VPS for API + MySQL, Cloudflare-only firewall, photos in R2 with media-only token, nightly DB + R2 photo backups to a separate bucket, `docs/deploy.md`; local run script `scripts/local.sh` (T-035). Left: first real deploy on the VPS + Cloudflare (live checks), per-hostname AOP before staging holds real data, runbook) |
+| 9 | Production deployment | 🟡 | 75% (deployment setup T-033, R2 adapter T-034 and no-card plan T-036 DONE, QA + review APPROVE. Launch plan, ADR-012 2026-12-11: Cloudflare free (DNS, TLS, Access, Pages), Hostinger KVM 1 for API + MySQL + photos on disk, encrypted Google Drive backups (DB nightly + incremental photo mirror); R2 switchable later. Local run script T-035. Left: first real deploy (Cloudflare account ready, VPS being bought), live checks, Drive setup + restore drill, per-hostname AOP, runbook) |
 | — | REQ-001 Service providers marketplace | ⚪ | Requirements recorded; 10 open questions |
 
 **Overall:** of the core workflow (**Listing → Moderation → Search → Enquiry → Broker CRM → Follow-up → Site Visit**), **Listing, Moderation, Search, Enquiry, Broker CRM, Follow-up and Site Visit** all run end to end on the real backend and web app (CRM verified live 2026-12-05). Contact reveal (T-019) is still mocked. API coverage: **31 of 55** contract operations implemented in the backend.
@@ -25,7 +25,7 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 
 **Run locally:** step-by-step guide in `docs/run-locally.md` (2026-12-07).
 
-**Git:** PRs #7–#22 merged to `main` (#19 plans + payments backend, #20 payments web + simulated payment, #21 Cloudflare deployment setup + R2 images, #22 R2 follow-ups + local run script); merged branches deleted. Branch `feature/payments-followups`: commit `642927d` = T-032 payment follow-ups + local run script guide; not pushed.
+**Git:** PRs #7–#22 merged to `main` (#19 plans + payments backend, #20 payments web + simulated payment, #21 Cloudflare deployment setup + R2 images, #22 R2 follow-ups + local run script); merged branches deleted. Branch `feature/payments-followups`: commit `642927d` = T-032 payment follow-ups + local run script guide; pushed, PR to `main` pending (user).
 
 Percentages are estimates by scope, not effort.
 
@@ -33,10 +33,10 @@ Percentages are estimates by scope, not effort.
 
 | Suite | Result | Notes |
 |---|---|---|
-| Frontend unit/component (Vitest) | ✅ 273 / 273 passed (2026-12-11, orchestrator run) | 37 test files |
+| Frontend unit/component (Vitest) | ✅ 274 / 274 passed (2026-12-11, orchestrator run) | 37 test files |
 | Frontend lint (oxlint) | ✅ Clean | |
 | Frontend build (tsc + Vite) | ✅ Builds | |
-| Backend (`mvnw verify`) | ✅ 1030 run, 0 failed, 0 skipped (2026-12-11, orchestrator run); 0 failed, 0 skipped | Spring Boot 4.2.0; Colima (Testcontainers MySQL), orchestrator run 2026-12-04; all migrations through `V202612042330` apply cleanly; counted by summing `tests=` in surefire XML |
+| Backend (`mvnw verify`) | ✅ 1031 run, 0 failed, 0 skipped (2026-12-11, orchestrator run); 0 failed, 0 skipped | Spring Boot 4.2.0; Colima (Testcontainers MySQL), orchestrator run 2026-12-04; all migrations through `V202612042330` apply cleanly; counted by summing `tests=` in surefire XML |
 | Live web on real backend (2026-12-04) | ✅ Scripted Playwright run | Owner uploads photos + submits → admin rejects in UI with reason → owner sees reason in My listings → resubmit → admin approves in UI → buyer finds it in search → saves → Saved page; sign-in survives reload (refresh cookie via proxy) |
 | Live API smoke (2026-12-04) | ✅ Manual | Local MySQL + backend: owner posts → submit → admin queue → approve (expires +90 days) → public search finds it → buyer shortlists; bad sort → 400 `VALIDATION_FAILED`; address hidden |
 | Playwright end-to-end | 🔴 Not set up as a suite | Manual scripted tour of all web pages passed on mock API |

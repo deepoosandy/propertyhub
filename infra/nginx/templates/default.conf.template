@@ -94,19 +94,20 @@ server {
         return 503 '{"type":"about:blank","title":"Service Unavailable","status":503,"code":"SERVICE_UNAVAILABLE","detail":"The service is restarting, try again shortly"}';
     }
 
-    # Fallback only (MEDIA_STORAGE=local): resized listing images from the media volume. With the
-    # default R2 storage the photos come from media.<domain> and this location stays unused.
+    # Listing photos from the media volume (MEDIA_STORAGE=local, the default). Static files only:
+    # GET/HEAD, image extensions only (no dotfiles, temp uploads or other types), no listing.
     # File names are unique per upload, so they can be cached for a long time.
     location /media/ {
-        alias /srv/media/;
+        root /srv;
         autoindex off;
-        try_files $uri =404;
-        include /etc/nginx/snippets/security-headers.conf;
-        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
-        add_header X-Content-Type-Options "nosniff" always;
-        add_header Cache-Control "public, max-age=31536000, immutable" always;
-        # The website (another origin) shows these images; no credentials involved.
-        add_header Cross-Origin-Resource-Policy "cross-origin" always;
+        # Never follow a symlink placed in the volume (only regular files are served).
+        disable_symlinks on;
+        location ~ ^/media/[0-9A-Za-z/_-]+\.(jpg|jpeg|png|webp)$ {
+            limit_except GET { deny all; }
+            try_files $uri =404;
+            include /etc/nginx/snippets/media-headers.conf;
+        }
+        return 404;
     }
 
     location / {

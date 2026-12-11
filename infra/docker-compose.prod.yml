@@ -56,13 +56,12 @@ services:
       JWT_SECRET: ${JWT_SECRET:?set in infra/.env.prod}
       # The website origins (Cloudflare Pages); same-site with API_DOMAIN, so the refresh cookie works.
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://${DOMAIN},https://www.${DOMAIN}}
-      # Photos: Cloudflare R2 (default), served from the bucket's custom domain media.<DOMAIN>.
-      # MEDIA_STORAGE=local = fallback to the media volume, served by Nginx at
-      # https://<API_DOMAIN>/media/ (set MEDIA_PUBLIC_BASE_URL to that then).
-      MEDIA_STORAGE: ${MEDIA_STORAGE:-r2}
-      MEDIA_PUBLIC_BASE_URL: ${MEDIA_PUBLIC_BASE_URL:-https://media.${DOMAIN}/}
+      # Photos (ADR-012 no-card start): the media volume, served by Nginx at https://<API_DOMAIN>/media/.
+      # Later, optional: MEDIA_STORAGE=r2 + MEDIA_PUBLIC_BASE_URL=https://media.<DOMAIN>/ + R2_*.
+      MEDIA_STORAGE: ${MEDIA_STORAGE:-local}
+      MEDIA_PUBLIC_BASE_URL: ${MEDIA_PUBLIC_BASE_URL:-https://${API_DOMAIN}/media/}
       MEDIA_STORAGE_ROOT: /app/data/media
-      # Media-only R2 token. Backup tokens stay in the host's rclone config, never here.
+      # Only with MEDIA_STORAGE=r2: media-only R2 token. Backup credentials never reach this container.
       R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
       R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
       R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
@@ -84,7 +83,7 @@ services:
       JAVA_OPTS: ${JAVA_OPTS:--Xms256m -Xmx1g -XX:+ExitOnOutOfMemoryError -Duser.timezone=UTC}
     # Heap -Xmx1g (JAVA_OPTS) + metaspace, threads and image processing buffers.
     mem_limit: 1600m
-    # Media volume: local-storage fallback, and the source of migrate-media-to-r2.sh.
+    # Media volume: the photos (MEDIA_STORAGE=local), included in the nightly backup archive.
     volumes:
       - media:/app/data/media
     # Port 8080 is not published; Nginx proxies /api/ only. Health (image HEALTHCHECK):
@@ -113,7 +112,7 @@ services:
       - ./nginx/cloudflare:/etc/nginx/cloudflare:ro
       # Cloudflare Origin CA certificate: origin.pem + origin.key (docs/deploy.md).
       - ./nginx/certs:/etc/nginx/certs:ro
-      # Serves /media/ only when MEDIA_STORAGE=local; empty and unused with R2.
+      # Serves the photos at https://<API_DOMAIN>/media/ (read-only).
       - media:/srv/media:ro
     logging: *logging
 
