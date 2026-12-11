@@ -14,7 +14,7 @@ import com.propertyhub.shared.web.ValidationFailedException;
 import com.propertyhub.subscription.api.FeaturedListingPort;
 import com.propertyhub.subscription.api.FeaturedListingPort.FeatureTarget;
 import com.propertyhub.subscription.application.PlanViews.CheckoutView;
-import com.propertyhub.subscription.application.PlanViews.SubscriptionView;
+import com.propertyhub.subscription.application.PlanViews.PaymentResultView;
 import com.propertyhub.subscription.domain.Payment;
 import com.propertyhub.subscription.domain.PaymentRepository;
 import com.propertyhub.subscription.domain.PaymentStatus;
@@ -87,6 +87,7 @@ public class CheckoutService {
   private final UserLock userLock;
   private final SubscriptionProperties props;
   private final TransactionTemplate tx;
+  private final TransactionTemplate readTx;
   private final Clock clock;
 
   public CheckoutService(
@@ -117,6 +118,8 @@ public class CheckoutService {
     this.gateway = gateway;
     this.planService = planService;
     this.tx = new TransactionTemplate(transactionManager);
+    this.readTx = new TransactionTemplate(transactionManager);
+    this.readTx.setReadOnly(true);
     this.clock = clock;
   }
 
@@ -193,9 +196,9 @@ public class CheckoutService {
 
   /**
    * Verifies the Razorpay Checkout result and activates the purchase; repeat calls change nothing.
-   * Returns the caller's effective plan.
+   * Returns the payment's outcome and the caller's effective plan.
    */
-  public SubscriptionView confirm(CurrentUser caller, String paymentId, Confirmation c) {
+  public PaymentResultView confirm(CurrentUser caller, String paymentId, Confirmation c) {
     long userId = userId(caller);
     withOwnPayment(
         userId,
@@ -210,7 +213,40 @@ public class CheckoutService {
           }
           activation.settle(payment, c.razorpayPaymentId(), clock.instant());
         });
-    return planService.subscriptionOf(userId);
+    return paymentResult(userId, paymentId);
+  }
+
+  /** The caller's own payment (read-only, e.g. the web polling for a webhook-settled payment). */
+  public PaymentResultView payment(CurrentUser caller, String paymentId) {
+    return paymentResult(userId(caller), paymentId);
+  }
+
+  /** Contract PaymentResult of the user's own payment; someone else's or unknown: 404. */
+  PaymentResultView paymentResult(long userId, String paymentId) {
+    record Found(String status, String planCode) {}
+    Found found =
+        readTx.execute(s -> {
+          Payment p =
+              payments
+                  .findByPublicId(paymentId)
+                  .filter(x -> x.getUserId() == userId)
+                  .orElseThrow(() ->
+                      new NotFoundException(
+                          SubscriptionErrors.PAYMENT_NOT_FOUND, "Payment not found"));
+          String planCode =
+              subscriptions
+                  .findById(p.getSubscriptionId())
+                  .map(sub -> sub.snapshot().code())
+                  .orElse(null);
+          return new Found(apiStatus(p.getStatus()), planCode);
+        });
+    return new PaymentResultView(
+        paymentId, found.status(), found.planCode(), planService.subscriptionOf(userId));
+  }
+
+  /** Contract PaymentResult.paymentStatus: CREATED is PENDING to clients. */
+  static String apiStatus(PaymentStatus status) {
+    return status == PaymentStatus.CREATED ? "PENDING" : status.name();
   }
 
   /**

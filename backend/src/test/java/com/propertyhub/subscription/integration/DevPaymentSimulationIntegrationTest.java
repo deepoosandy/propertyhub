@@ -80,8 +80,8 @@ class DevPaymentSimulationIntegrationTest extends SubscriptionFixtures {
 
     simulate(broker, co, "SUCCESS")
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.plan.code").value("BROKER_PRO"))
-        .andExpect(jsonPath("$.source").value("PAID"));
+        .andExpect(jsonPath("$.subscription.plan.code").value("BROKER_PRO"))
+        .andExpect(jsonPath("$.subscription.source").value("PAID"));
     assertThat(paymentStatus(co)).isEqualTo("PAID");
     assertThat(subscriptionStatus(co)).isEqualTo("ACTIVE");
     assertThat(column(co, "select gateway_payment_id from payments where public_id = ?"))
@@ -140,5 +140,28 @@ class DevPaymentSimulationIntegrationTest extends SubscriptionFixtures {
     // the fresh one still pays normally
     simulate(owner, fresh, "SUCCESS").andExpect(status().isOk());
     assertThat(paymentStatus(fresh)).isEqualTo("PAID");
+  }
+
+  // QA T-032: simulate answers the contract PaymentResult with the payment's own outcome.
+  @Test
+  void simulateAnswersThePaymentOutcome() throws Exception {
+    Caller owner = user(null, 0);
+    JsonNode co = checkout(owner, "{\"planCode\":\"OWNER_EXTRA_LISTING\"}");
+    String id = co.get("paymentId").asString();
+    simulate(owner, co, "FAILURE")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.paymentId").value(id))
+        .andExpect(jsonPath("$.paymentStatus").value("FAILED"))
+        .andExpect(jsonPath("$.planCode").value("OWNER_EXTRA_LISTING"))
+        .andExpect(jsonPath("$.subscription.source").value("FREE"))
+        .andExpect(jsonPath("$.subscription.usage.featuredThisMonth").value(0));
+    simulate(owner, co, "SUCCESS")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.paymentStatus").value("PAID"))
+        .andExpect(jsonPath("$.planCode").value("OWNER_EXTRA_LISTING"));
+    // a late failure leaves the settled payment PAID and says so
+    simulate(owner, co, "FAILURE")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.paymentStatus").value("PAID"));
   }
 }

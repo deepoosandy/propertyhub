@@ -1,15 +1,17 @@
 // Buying plans and add-ons (docs/design/screens/checkout.md): API calls, cache refresh and error copy.
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { http } from '@/shared/api/http'
-import type { Checkout, CheckoutConfirmation, CheckoutRequest, FeatureResult, PaymentSimulation, PropertySummaryPage, Subscription } from '@/shared/api/types'
+import type { Checkout, CheckoutConfirmation, CheckoutRequest, FeatureResult, PaymentResult, PaymentSimulation, PropertySummaryPage } from '@/shared/api/types'
 import { subscriptionKeys } from './api'
 
 export const purchaseApi = {
   checkout: (body: CheckoutRequest) => http<Checkout>('/subscriptions/checkout', { method: 'POST', body }),
   confirm: (paymentId: string, body: CheckoutConfirmation) =>
-    http<Subscription>(`/subscriptions/checkout/${encodeURIComponent(paymentId)}/confirm`, { method: 'POST', body }),
+    http<PaymentResult>(`/subscriptions/checkout/${encodeURIComponent(paymentId)}/confirm`, { method: 'POST', body }),
+  /** Read-only status of one of my payments (detects a payment settled by the webhook). */
+  payment: (paymentId: string, signal?: AbortSignal) => http<PaymentResult>(`/subscriptions/payments/${encodeURIComponent(paymentId)}`, { signal }),
   simulate: (paymentId: string, outcome: PaymentSimulation['outcome']) =>
-    http<Subscription>(`/dev/payments/${encodeURIComponent(paymentId)}/simulate`, { method: 'POST', body: { outcome } satisfies PaymentSimulation }),
+    http<PaymentResult>(`/dev/payments/${encodeURIComponent(paymentId)}/simulate`, { method: 'POST', body: { outcome } satisfies PaymentSimulation }),
   feature: (propertyId: string) => http<FeatureResult>(`/me/properties/${encodeURIComponent(propertyId)}/feature`, { method: 'POST' }),
 }
 

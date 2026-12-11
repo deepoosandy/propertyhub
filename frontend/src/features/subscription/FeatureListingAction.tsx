@@ -30,20 +30,32 @@ function BrokerFeature({ id, featured }: { id: string; featured: boolean }) {
       </p>
     )
   // Brokers are never offered the paid boost; no allowance → no action.
-  if (featured || allowance === 0) return null
+  if (featured || allowance === 0 || !sub.data) return null
+  // Display only: the server still decides (409 FEATURED_LIMIT_REACHED).
+  const left = Math.max(0, allowance - sub.data.usage.featuredThisMonth)
   const limitReached = feature.error instanceof ApiError && feature.error.code === 'FEATURED_LIMIT_REACHED'
+  const usedUp = (
+    <>
+      You've used this month's featured listings ({allowance}). Upgrade for more.{' '}
+      <Link to="/pricing?for=broker" className="inline-flex min-h-11 items-center font-semibold text-primary-600 underline sm:min-h-0">See plans</Link>
+    </>
+  )
+  const hintId = `feature-left-${id}`
+  const errorId = `feature-error-${id}`
   return (
     <>
-      <Button variant="secondary" className="h-11" loading={feature.isPending} onClick={() => feature.mutate(id)}>
+      <Button variant="secondary" className="h-11" loading={feature.isPending} disabled={left === 0} aria-describedby={feature.error ? errorId : hintId} onClick={() => feature.mutate(id)}>
         Feature (uses allowance)
       </Button>
+      {!feature.error && (
+        <p id={hintId} className="basis-full text-meta text-ink-500">
+          {left === 0 ? usedUp : `${left} of ${allowance} ${allowance === 1 ? 'featuring' : 'featurings'} left this month`}
+        </p>
+      )}
       {feature.error && (
-        <p role="alert" className="basis-full text-meta text-danger-600">
+        <p id={errorId} role="alert" className="basis-full text-meta text-danger-600">
           {limitReached ? (
-            <>
-              You've used this month's featured listings ({allowance}). Upgrade for more.{' '}
-              <Link to="/pricing?for=broker" className="inline-flex min-h-11 items-center font-semibold text-primary-600 underline sm:min-h-0">See plans</Link>
-            </>
+            usedUp
           ) : (
             errorMessage(feature.error, PURCHASE_ERRORS)
           )}
@@ -60,7 +72,7 @@ function OwnerBoost({ id, featured }: { id: string; featured: boolean }) {
   if (!boost) return null
   return (
     <>
-      {/* Already featured: the row shows the ★ Featured badge instead (PropertySummary has no featured end date).
+      {/* Already featured: the row shows the "★ Featured until …" badge instead.
           The sheet stays mounted so its Success survives the row turning featured. */}
       {!featured && <Button variant="secondary" className="h-11" onClick={() => setOpen(true)}>Feature</Button>}
       {open && <PurchaseSheet plan={boost} propertyId={id} open onClose={() => setOpen(false)} />}

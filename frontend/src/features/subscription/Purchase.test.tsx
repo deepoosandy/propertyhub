@@ -5,8 +5,9 @@ import { afterEach, expect, it } from 'vitest'
 import { properties } from '@/mocks/data'
 import { setMockOwner } from '@/mocks/listings'
 import { server } from '@/mocks/node'
-import { mockPlan, replaceMockPlan, setMockGatewayKey, setMockPaidPlan } from '@/mocks/plans'
-import type { Checkout, Subscription } from '@/shared/api/types'
+import { mockSettlePayment } from '@/mocks/subscription'
+import { mockPlan, replaceMockPlan, setMockGatewayKey, setMockLaunchOffer, setMockPaidPlan } from '@/mocks/plans'
+import type { Checkout, PaymentResult, Subscription } from '@/shared/api/types'
 import { APP_NAME } from '@/shared/config/brand'
 import { loginAs, loginNamed } from '@/test/login'
 import { renderRoute } from '@/test/render'
@@ -21,6 +22,7 @@ const scriptTag = () => document.querySelector(`script[src="${RAZORPAY_SCRIPT}"]
 
 afterEach(() => {
   delete window.Razorpay
+  server.events.removeAllListeners('request:start')
 })
 
 /** Stand-in for Razorpay Checkout: each open() runs the next scripted outcome. */
@@ -148,9 +150,9 @@ it('switches the plan on at once when credit covers the price and shows bonus da
   expect(scriptTag()).toBeNull()
 })
 
-it('tells the user a payment could not be applied when the quoted credit no longer holds', async () => {
+it('tells the user a payment could not be applied when the payment is REFUND_DUE', async () => {
   const { isActive: _a, sortOrder: _s, version: _v, ...pro } = mockPlan('BROKER_PRO')!
-  const unchanged: Subscription = { plan: pro, status: 'ACTIVE', source: 'LAUNCH_OFFER', usage: { activeListings: 0, openLeads: 0 } }
+  const unchanged: Subscription = { plan: pro, status: 'ACTIVE', source: 'LAUNCH_OFFER', usage: { activeListings: 0, openLeads: 0, featuredThisMonth: 0 } }
   server.use(
     http.post('*/subscriptions/checkout', () => {
       const body: Checkout = {
@@ -159,7 +161,10 @@ it('tells the user a payment could not be applied when the quoted credit no long
       }
       return HttpResponse.json(body, { status: 201 })
     }),
-    http.post('*/dev/payments/:id/simulate', () => HttpResponse.json(unchanged)),
+    http.post('*/dev/payments/:id/simulate', () => {
+      const body: PaymentResult = { paymentId: '01MOCKPAYREFUND', paymentStatus: 'REFUND_DUE', planCode: 'BROKER_BUSINESS', subscription: unchanged }
+      return HttpResponse.json(body)
+    }),
   )
   const user = await loginTo('/pricing?for=broker', BROKER)
   const dlg = await openBuy(user, 'Business')
@@ -223,7 +228,7 @@ it('starts an owner boost from My listings and shows the featured badge', async 
   await user.click(within(dlg).getByRole('button', { name: 'Pay' }))
   await within(dlg).findByText('Your listing is featured for 15 days.')
   await user.click(within(dlg).getByRole('button', { name: 'Done' }))
-  expect(await within((await screen.findByText(listing.title!)).closest('li')!).findByText('★ Featured')).toBeInTheDocument()
+  expect(await within((await screen.findByText(listing.title!)).closest('li')!).findByText(/^★ Featured until \d{1,2} \w{3}$/)).toBeInTheDocument()
 })
 
 it('features broker listings with the monthly allowance until it is used up', async () => {
@@ -236,10 +241,10 @@ it('features broker listings with the monthly allowance until it is used up', as
   await user.click(await within(rowA).findByRole('button', { name: 'Feature (uses allowance)' }))
   expect(await within(rowA).findByRole('status')).toHaveTextContent(/^Featured until .+\. 1 of 1 used this month\.$/)
   const rowB = (await screen.findByText(b!.title!)).closest('li')!
-  await user.click(await within(rowB).findByRole('button', { name: 'Feature (uses allowance)' }))
-  const alert = await within(rowB).findByRole('alert')
-  expect(alert).toHaveTextContent("You've used this month's featured listings (1). Upgrade for more.")
-  expect(within(alert).getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing?for=broker')
+  // None left: the action is disabled with the explanation (from usage.featuredThisMonth).
+  await waitFor(() => expect(within(rowB).getByRole('button', { name: 'Feature (uses allowance)' })).toBeDisabled())
+  const hint = within(rowB).getByText(/You've used this month's featured listings \(1\)\. Upgrade for more\./)
+  expect(within(hint).getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing?for=broker')
   // Brokers are never offered the paid boost.
   expect(screen.queryByRole('button', { name: 'Feature' })).not.toBeInTheDocument()
 })
@@ -287,13 +292,14 @@ it('retries only the confirmation when confirm fails after Razorpay took the pay
 
 it('shows success when the webhook settles the payment after a failed confirm', async () => {
   server.use(
-    http.post('*/subscriptions/checkout/:id/confirm', () => {
-      setMockPaidPlan(BROKER_PHONE, 'BROKER_BUSINESS', new Date(Date.now() + 30 * DAY).toISOString())
+    http.post('*/subscriptions/checkout/:id/confirm', ({ params }) => {
+      mockSettlePayment(params.id as string) // the webhook settles it meanwhile
       return confirmFails()
     }),
   )
   const { dlg, opened } = await payBusinessWithRazorpay()
   expect(await within(dlg).findByRole('button', { name: 'Retry confirmation' })).toBeInTheDocument()
+  expect(within(dlg).getByText('Payment received — confirming…')).toBeInTheDocument()
   expect(await within(dlg).findByText(/^You're on Business until/, {}, { timeout: 6000 })).toBeInTheDocument()
   expect(opened).toHaveLength(1)
 }, 15000)
@@ -340,4 +346,96 @@ it('shows the featured badge and no Feature action on an owner listing already f
   expect(within(row).getByText('★ Featured')).toBeInTheDocument()
   await screen.findAllByRole('button', { name: 'Pause' })
   expect(within(row).queryByRole('button', { name: 'Feature' })).not.toBeInTheDocument()
+})
+
+it('shows a broker how many featurings are left before using one', async () => {
+  const [a] = properties.filter((p) => p.status === 'ACTIVE' && !p.isFeatured)
+  setMockOwner(a!.id!, BROKER_PHONE)
+  await loginTo('/account/listings', BROKER)
+  const row = (await screen.findByText(a!.title!)).closest('li')!
+  const button = await within(row).findByRole('button', { name: 'Feature (uses allowance)' })
+  expect(button).toBeEnabled()
+  expect(button).toHaveAccessibleDescription('2 of 2 featurings left this month')
+})
+
+it('still explains FEATURED_LIMIT_REACHED when the server refuses', async () => {
+  const [a] = properties.filter((p) => p.status === 'ACTIVE' && !p.isFeatured)
+  setMockOwner(a!.id!, BROKER_PHONE)
+  server.use(
+    http.post('*/me/properties/:id/feature', () =>
+      HttpResponse.json({ type: 'about:blank', title: 'Used up', status: 409, code: 'FEATURED_LIMIT_REACHED' }, { status: 409 }),
+    ),
+  )
+  const user = await loginTo('/account/listings', BROKER)
+  const row = (await screen.findByText(a!.title!)).closest('li')!
+  await user.click(await within(row).findByRole('button', { name: 'Feature (uses allowance)' }))
+  expect(await within(row).findByRole('alert')).toHaveTextContent("You've used this month's featured listings (2). Upgrade for more.")
+})
+
+it('shows the featured end date on a featured listing row', async () => {
+  const listing = properties.find((p) => p.title === 'Independent house in Mahanagar colony')!
+  Object.assign(listing, { status: 'ACTIVE', isFeatured: true, featuredUntil: '2026-12-24T10:00:00Z' })
+  await loginTo('/account/listings')
+  const row = (await screen.findByText(listing.title!)).closest('li')!
+  expect(within(row).getByText('★ Featured until 24 Dec')).toBeInTheDocument()
+})
+
+it('detects a featured boost settled by the webhook through the payment status poll', async () => {
+  const listing = properties.find((p) => p.title === 'Independent house in Mahanagar colony')!
+  listing.status = 'ACTIVE'
+  setMockGatewayKey('rzp_test_live1')
+  const opened = stubRazorpay(['pay'])
+  const polled: string[] = []
+  server.use(
+    http.post('*/subscriptions/checkout/:id/confirm', ({ params }) => {
+      mockSettlePayment(params.id as string)
+      return confirmFails()
+    }),
+  )
+  server.events.on('request:start', ({ request }) => {
+    if (request.method === 'GET' && /\/subscriptions\/payments\//.test(request.url)) polled.push(request.url)
+  })
+  const user = await loginTo('/account/listings')
+  const row = (await screen.findByText(listing.title!)).closest('li')!
+  await user.click(await within(row).findByRole('button', { name: 'Feature' }))
+  const dlg = await sheet('Buy Featured boost')
+  await user.click(within(dlg).getByRole('button', { name: 'Continue' }))
+  await user.click(await within(dlg).findByRole('button', { name: 'Pay ₹199' }))
+  expect(await within(dlg).findByText('Your listing is featured for 15 days.', {}, { timeout: 6000 })).toBeInTheDocument()
+  expect(polled.length).toBeGreaterThan(0)
+  expect(opened).toHaveLength(1)
+}, 15000)
+
+it('keeps confirming while confirm answers PENDING and shows not completed when the payment then FAILS', async () => {
+  setMockGatewayKey('rzp_test_live1')
+  stubRazorpay(['pay'])
+  const { isActive: _a, sortOrder: _s, version: _v, ...pro } = mockPlan('BROKER_PRO')!
+  const sub: Subscription = { plan: pro, status: 'ACTIVE', source: 'LAUNCH_OFFER', usage: { activeListings: 0, openLeads: 0, featuredThisMonth: 0 } }
+  const result = (paymentStatus: PaymentResult['paymentStatus']) => ({ paymentId: 'x', paymentStatus, planCode: 'BROKER_BUSINESS', subscription: sub })
+  server.use(
+    http.post('*/subscriptions/checkout/:id/confirm', () => HttpResponse.json(result('PENDING'))),
+    http.get('*/subscriptions/payments/:id', () => HttpResponse.json(result('FAILED'))),
+  )
+  const user = await loginTo('/pricing?for=broker', BROKER)
+  const dlg = await openBuy(user, 'Business')
+  await user.click(within(dlg).getByRole('button', { name: 'Continue' }))
+  await user.click(await within(dlg).findByRole('button', { name: 'Pay ₹2,499' }))
+  expect(await within(dlg).findByText('Payment received — confirming…')).toBeInTheDocument()
+  expect(within(dlg).getByRole('button', { name: 'Retry confirmation' })).toBeInTheDocument()
+  expect(await within(dlg).findByText(/Payment not completed\./, {}, { timeout: 6000 })).toBeInTheDocument()
+}, 15000)
+
+it('offers Renew for a paid plan that ended recently', async () => {
+  setMockLaunchOffer(false)
+  setMockPaidPlan(BROKER_PHONE, 'BROKER_BUSINESS', new Date(Date.now() - 2 * DAY).toISOString())
+  const user = await loginTo('/account', BROKER)
+  const plan = await screen.findByRole('region', { name: 'My plan' })
+  expect(await within(plan).findByText(/^Your Business plan ended on \d{1,2} \w{3} \d{4}\.$/)).toBeInTheDocument()
+  await user.click(await within(plan).findByRole('button', { name: 'Renew Business' }))
+  const dlg = await sheet('Buy Business')
+  expect(within(dlg).getByRole('radio', { name: /^12 months/ })).toBeInTheDocument()
+  await user.click(within(dlg).getByRole('button', { name: 'Continue' }))
+  await user.click(await within(dlg).findByRole('button', { name: 'Pay ₹2,499' }))
+  await user.click(within(within(dlg).getByRole('region', { name: 'Test payment (local only)' })).getByRole('button', { name: 'Pay' }))
+  expect(await within(dlg).findByText(/^You're on Business until/)).toBeInTheDocument()
 })

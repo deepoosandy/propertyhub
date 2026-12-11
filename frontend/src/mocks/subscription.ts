@@ -3,7 +3,7 @@
 // POST /dev/payments/{paymentId}/simulate (local-profile-only dev endpoint; the mock acts as the simulated gateway).
 // The webhook is server-to-server (Razorpay -> backend), so it has no mock.
 import { delay, http, HttpResponse } from 'msw'
-import type { AdminPlan, Checkout, CheckoutConfirmation, CheckoutRequest, FeatureResult, PaymentSimulation, Plan, PlanUpdate, Subscription } from '@/shared/api/types'
+import type { AdminPlan, Checkout, CheckoutConfirmation, CheckoutRequest, FeatureResult, PaymentResult, PaymentSimulation, Plan, PlanUpdate, Subscription } from '@/shared/api/types'
 import { currentUser } from './auth'
 import { mockOpenLeadCount } from './crm'
 import { properties } from './data'
@@ -14,6 +14,7 @@ import {
   effectivePlan,
   mockGatewayKey,
   mockLaunchOfferEndsAt,
+  mockPaidPlanOf,
   mockPlan,
   mockPlans,
   replaceMockPlan,
@@ -53,9 +54,23 @@ function mySubscription(user: User): Subscription {
     usage: {
       activeListings: mockCountedListings(user.phone!),
       openLeads: plan.crmEnabled ? mockOpenLeadCount(user.phone!) : 0,
+      featuredThisMonth: featuredUses.get(monthKey(user.phone!))?.size ?? 0,
     },
+    ...lastPaidOf(user, source),
   }
 }
+
+/** lastPaid: the paid plan that ended within the last 30 days, only while no paid plan runs (contract Subscription.lastPaid). */
+function lastPaidOf(user: User, source: Subscription['source']): Pick<Subscription, 'lastPaid'> {
+  const paid = mockPaidPlanOf(user.phone!)
+  if (source === 'PAID' || !paid) return {}
+  const ended = new Date(paid.endsAt).getTime()
+  return ended <= Date.now() && Date.now() - ended <= 30 * DAY ? { lastPaid: { planCode: paid.code, endedAt: paid.endsAt } } : {}
+}
+
+// Calendar month in IST, like the backend's featured allowance (REQ-005 r4).
+const monthKey = (phone: string) =>
+  `${phone}|${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit' }).format(new Date())}`
 
 /** Mock price: monthly x months less the quarterly/yearly discount, rounded to the rupee (no upgrade credit in the mock). */
 function price(p: AdminPlan, months: number): number {
@@ -63,17 +78,15 @@ function price(p: AdminPlan, months: number): number {
   return Math.round((p.pricePaise * months * (100 - pct)) / 10000) * 100
 }
 
-/** Pending mock checkouts by paymentId. */
-const pending = new Map<string, { phone: string; planCode: string; billingMonths?: number; propertyId?: string; orderId: string }>()
-/** Settled (paid) payments -> owner phone, so a repeated simulate answers like confirm. */
-const settled = new Map<string, string>()
+type MockPayment = { phone: string; planCode: string; billingMonths?: number; propertyId?: string; orderId: string; status: PaymentResult['paymentStatus'] }
+/** Mock payments by paymentId (PENDING until settled; FAILED stays settleable, as on the backend). */
+const payments = new Map<string, MockPayment>()
 
-/** Switches a pending mock purchase on (confirm and simulated SUCCESS share it). */
-function settle(paymentId: string) {
-  const p = pending.get(paymentId)
-  if (!p) return
-  pending.delete(paymentId)
-  settled.set(paymentId, p.phone)
+/** Switches a mock purchase on (confirm, simulated SUCCESS and the "webhook" share it); settled payments do not change. */
+export function mockSettlePayment(paymentId: string) {
+  const p = payments.get(paymentId)
+  if (!p || p.status === 'PAID' || p.status === 'REFUND_DUE') return
+  p.status = 'PAID'
   const plan = mockPlan(p.planCode)!
   if (plan.kind === 'PLAN') setMockPaidPlan(p.phone, plan.code, new Date(Date.now() + p.billingMonths! * plan.durationDays * DAY).toISOString())
   else if (plan.code === 'OWNER_EXTRA_LISTING') addMockExtraListing(p.phone)
@@ -82,13 +95,28 @@ function settle(paymentId: string) {
 /** Broker featured allowance uses: phone|yyyy-mm -> listing ids. */
 const featuredUses = new Map<string, Set<string>>()
 let seq = 0
+/** Clears mock payments and allowance uses between tests. */
+export function resetMockSubscription() {
+  payments.clear()
+  featuredUses.clear()
+}
 const mockId = () => `01MOCKPAY${String(++seq).padStart(17, '0')}`
 
+/** Features a listing for `days` from now, or from its current featured end if later. */
 function featureListing(id: string, days: number): string {
   const p = properties.find((x) => x.id === id)!
-  const until = new Date(Date.now() + days * DAY).toISOString()
+  const from = Math.max(Date.now(), p.isFeatured && p.featuredUntil ? new Date(p.featuredUntil).getTime() : 0)
+  const until = new Date(from + days * DAY).toISOString()
   p.isFeatured = true
+  p.featuredUntil = until
   return until
+}
+
+const result = (id: string, p: MockPayment, user: User): PaymentResult => ({ paymentId: id, paymentStatus: p.status, planCode: p.planCode, subscription: mySubscription(user) })
+/** The caller's own payment, else the 404 Problem. */
+function ownPayment(id: string, user: User) {
+  const p = payments.get(id)
+  return p && p.phone === user.phone ? p : undefined
 }
 
 export const subscriptionHandlers = [
@@ -182,7 +210,7 @@ export const subscriptionHandlers = [
     const amountPaise = plan.kind === 'PLAN' ? price(plan, b.billingMonths!) : plan.pricePaise
     const paymentId = mockId()
     const orderId = `order_mock_${paymentId}`
-    pending.set(paymentId, { phone: user.phone!, planCode: plan.code, billingMonths: plan.kind === 'PLAN' ? b.billingMonths : undefined, propertyId: b.propertyId, orderId })
+    payments.set(paymentId, { phone: user.phone!, planCode: plan.code, billingMonths: plan.kind === 'PLAN' ? b.billingMonths : undefined, propertyId: b.propertyId, orderId, status: 'PENDING' })
     const body: Checkout = {
       result: 'PAYMENT_REQUIRED',
       planCode: plan.code,
@@ -210,11 +238,23 @@ export const subscriptionHandlers = [
       .filter((k) => typeof b[k] !== 'string' || !b[k])
       .map((k) => ({ field: k, code: 'NOT_BLANK', message: `${k} is required` }))
     if (errors.length) return problem(400, 'VALIDATION_FAILED', 'Validation failed', { errors })
-    const p = pending.get(params.paymentId as string)
-    if (!p || p.phone !== user.phone) return problem(404, 'PAYMENT_NOT_FOUND', 'Payment not found')
+    const id = params.paymentId as string
+    const p = ownPayment(id, user)
+    if (!p) return problem(404, 'PAYMENT_NOT_FOUND', 'Payment not found')
     if (b.razorpayOrderId !== p.orderId) return problem(400, 'PAYMENT_SIGNATURE_INVALID', 'The payment could not be verified')
-    settle(params.paymentId as string)
-    return HttpResponse.json(mySubscription(user))
+    mockSettlePayment(id)
+    return HttpResponse.json(result(id, p, user))
+  }),
+
+  // Read-only status poll (detects a payment settled by the webhook).
+  http.get(`${API}/subscriptions/payments/:paymentId`, async ({ params, request }) => {
+    await delay()
+    const user = currentUser(request)
+    if (!user) return problem(401, 'UNAUTHORIZED', 'Login required')
+    const id = params.paymentId as string
+    const p = ownPayment(id, user)
+    if (!p) return problem(404, 'PAYMENT_NOT_FOUND', 'Payment not found')
+    return HttpResponse.json(result(id, p, user))
   }),
 
   // Dev tag: local profile only on the backend. SUCCESS settles like confirm; FAILURE leaves it unpaid.
@@ -227,17 +267,13 @@ export const subscriptionHandlers = [
       return problem(400, 'VALIDATION_FAILED', 'Validation failed', { errors: [{ field: 'outcome', code: 'NOT_NULL', message: 'outcome is required' }] })
     if (b.outcome !== 'SUCCESS' && b.outcome !== 'FAILURE') return problem(400, 'MALFORMED_REQUEST', 'Request body is not readable')
     const id = params.paymentId as string
-    const p = pending.get(id)
-    if (p && p.phone !== user.phone) return problem(404, 'PAYMENT_NOT_FOUND', 'Payment not found')
-    if (!p) {
-      // Already settled or failed by an earlier call (idempotent like confirm) or unknown.
-      if (!settled.has(id) || settled.get(id) !== user.phone) return problem(404, 'PAYMENT_NOT_FOUND', 'Payment not found')
-      return HttpResponse.json(mySubscription(user))
-    }
-    // FAILURE marks the payment FAILED but keeps it unpaid: a later SUCCESS (or confirm) still settles it, as the
-    // backend settles anything not PAID/REFUND_DUE.
-    if (b.outcome === 'SUCCESS') settle(id)
-    return HttpResponse.json(mySubscription(user))
+    const p = ownPayment(id, user)
+    if (!p) return problem(404, 'PAYMENT_NOT_FOUND', 'Payment not found')
+    // FAILURE marks an unpaid payment FAILED; a later SUCCESS (or confirm) still settles it, as the backend settles
+    // anything not PAID/REFUND_DUE. A settled payment is not changed.
+    if (b.outcome === 'SUCCESS') mockSettlePayment(id)
+    else if (p.status === 'PENDING') p.status = 'FAILED'
+    return HttpResponse.json(result(id, p, user))
   }),
 
   http.post(`${API}/me/properties/:id/feature`, async ({ params, request }) => {
@@ -249,7 +285,7 @@ export const subscriptionHandlers = [
     if (!target || ownerOf(id) !== user.phone) return problem(404, 'LISTING_NOT_FOUND', 'Listing not found')
     if (target.status !== 'ACTIVE') return problem(409, 'LISTING_NOT_ACTIVE', 'Only an active listing can be featured')
     const allowance = effectivePlan(user).plan.featuredPerMonth
-    const key = `${user.phone}|${new Date().toISOString().slice(0, 7)}`
+    const key = monthKey(user.phone!)
     const used = featuredUses.get(key) ?? new Set<string>()
     if (used.has(id) && target.isFeatured) return problem(409, 'ALREADY_FEATURED', 'This listing is already featured')
     if (!used.has(id) && used.size >= allowance)

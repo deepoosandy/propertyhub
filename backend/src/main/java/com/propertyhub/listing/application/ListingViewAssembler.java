@@ -25,6 +25,7 @@ import com.propertyhub.location.api.LocationApi;
 import com.propertyhub.media.api.MediaApi;
 import com.propertyhub.media.api.MediaAssetRef;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -122,6 +123,8 @@ class ListingViewAssembler {
             c.attributes(),
             p.getVersion());
 
+    // One clock read, so isFeatured and featuredUntil always agree.
+    Instant now = clock.instant();
     return new PropertyDetailView(
         p.getPublicId(),
         p.getSlug(),
@@ -136,7 +139,8 @@ class ListingViewAssembler {
         localityView(locality),
         coverUrl(photos, assets),
         p.getPosterType(),
-        p.isFeaturedAt(clock.instant()),
+        p.isFeaturedAt(now),
+        p.isFeaturedAt(now) ? p.getFeaturedUntil() : null,
         p.getPublishedAt(),
         c.description(),
         images,
@@ -184,6 +188,8 @@ class ListingViewAssembler {
                 .map(PropertyPhoto::getMediaAssetId)
                 .distinct()
                 .toList());
+    // One clock read for the whole page, so isFeatured and featuredUntil always agree.
+    Instant now = clock.instant();
     return list.stream()
         .map(p ->
             new PropertySummaryView(
@@ -200,7 +206,8 @@ class ListingViewAssembler {
                 localityView(p.getLocalityId() == null ? null : localities.get(p.getLocalityId())),
                 coverUrl(p.getPhotos(), covers),
                 p.getPosterType().name(),
-                p.isFeaturedAt(clock.instant()),
+                p.isFeaturedAt(now),
+                p.isFeaturedAt(now) ? p.getFeaturedUntil() : null,
                 p.getPublishedAt(),
                 p.getVersion(),
                 viewerUserId == null ? null : saved.contains(p.getId())))

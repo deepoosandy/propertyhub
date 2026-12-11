@@ -84,6 +84,9 @@ const weekdayFmt = new Intl.DateTimeFormat('en-IN', { weekday: 'short', timeZone
 const dayMonthFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: IST })
 const dayKeyFmt = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: IST })
 
+/** "12 Nov" (Asia/Kolkata), for near dates such as a featured end. */
+export const formatDayMonth = (iso: string): string => dayMonthFmt.format(new Date(iso))
+
 /** "5:00 PM" (Asia/Kolkata). */
 export const formatTime = (iso: string): string => timeFmt.format(new Date(iso)).replace(/\s?(am|pm)$/i, (m) => ` ${m.trim().toUpperCase()}`)
 

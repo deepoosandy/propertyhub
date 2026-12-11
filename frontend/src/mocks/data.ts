@@ -91,6 +91,7 @@ function makeProperty(i: number): PropertyDetail {
     coverImageUrl: image(i + Math.floor(i / 6), title.slice(0, 22), 640, 360),
     posterType,
     isFeatured: i % 6 === 1,
+    ...(i % 6 === 1 ? { featuredUntil: new Date(NOW + 10 * DAY).toISOString() } : {}),
     publishedAt: new Date(NOW - (i % 12) * DAY).toISOString(),
     description:
       `Well-maintained ${headline} in ${locality.name}, ${city.name}. Close to schools, markets and main road. ` +

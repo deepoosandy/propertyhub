@@ -1,6 +1,6 @@
 # Screens: Buying plans and add-ons (REQ-005 r1, r3, r4, r7, r8; 360px first)
 
-Contract: `POST /subscriptions/checkout`, `POST /subscriptions/checkout/{paymentId}/confirm`, `POST /dev/payments/{paymentId}/simulate` (local only), `POST /me/properties/{id}/feature`, `GET /me/subscription`, `GET /me/properties?status=ACTIVE`. Tokens: `design-system.md`. No GST anywhere; the server's `Checkout.amountPaise` is the price of record.
+Contract: `POST /subscriptions/checkout`, `POST /subscriptions/checkout/{paymentId}/confirm`, `GET /subscriptions/payments/{paymentId}` (status poll), `POST /dev/payments/{paymentId}/simulate` (local only), `POST /me/properties/{id}/feature`, `GET /me/subscription`, `GET /me/properties?status=ACTIVE`. Confirm, simulate and the poll return `PaymentResult` (`paymentStatus` PENDING | PAID | REFUND_DUE | FAILED + `subscription`); the result screen follows `paymentStatus`. Tokens: `design-system.md`. No GST anywhere; the server's `Checkout.amountPaise` is the price of record.
 
 ## Flow
 1. **Entry points:** pricing card **Buy** · My plan **Renew** · My listings **Feature** (owners: buy boost; brokers: use allowance).
@@ -61,24 +61,25 @@ Razorpay options: `key`=gatewayKey, `order_id`=gatewayOrderId, `amount`=amountPa
 Sheet title on success: "Payment successful"; for `ACTIVATED` "Done, nothing to pay".
 | State | Copy | Actions |
 |---|---|---|
-| Success, plan now running | "You're on {plan} until {endsAt}." (+ "Includes {n} bonus days." when bonusDays > 0) | Done |
+| `PAID` → Success, plan now running | "You're on {plan} until {endsAt}." (+ "Includes {n} bonus days." when bonusDays > 0) | Done |
 | Success, lower plan bought (effective plan differs, no credit) | "{plan} is paid. It starts when your current plan ends on {endsAt}." | Done |
 | Success, extra listing | "Extra listing added. You can now have {maxActiveListings} active listings." | Done |
 | Success, featured boost | "Your listing is featured for {durationDays} days." | Done |
-| Paid, confirm failed | "Payment received — confirming…" + "We couldn't confirm it yet. Don't pay again: retry the confirmation, or check My plan in a few minutes." | **Retry confirmation** (confirm only; the paid order is never reopened) · Close. `/me/subscription` is checked every 2 s, 5 times; a plan change (code, end date or listing limit) shows Success |
-| Dismissed / failed | "Payment not completed. No money was taken; if it was, it comes back automatically." (role=alert) | **Try again** (reopens the same order) · Close |
-| Refund due (credit was quoted but the plan is not running after confirm) | "Your payment for {plan} couldn't be applied. We'll refund it within 7 days." (role=alert) | Close |
+| Confirm failed or `PENDING` | "Payment received — confirming…" + "We couldn't confirm it yet. Don't pay again: retry the confirmation, or check My plan in a few minutes." | **Retry confirmation** (confirm only, when the Razorpay result is at hand; the paid order is never reopened) · Close. `GET /subscriptions/payments/{paymentId}` is polled every 2 s, at most 5 times; stops on PAID / REFUND_DUE / FAILED (shown as here), on close or unmount. Works for boosts too |
+| Dismissed, or `FAILED` | "Payment not completed. No money was taken; if it was, it comes back automatically." (role=alert) | **Try again** (reopens the same order) · Close |
+| `REFUND_DUE` | "Your payment for {plan} couldn't be applied. We'll refund it within 7 days." (role=alert) | Close |
 | Error | Problem code → message below | Retry / Close |
 
 While a checkout, confirm or simulate call is running the sheet cannot be closed (Esc, ✕ and Close are ignored/disabled).
 
 ## Renew (My plan card)
-Shown when `source = PAID` and `endsAt` is at most 3 days away (REQ-005 r7 reminder window): **Renew** opens the purchase sheet for the same plan (same plan extends from its end, r8). After the plan has ended the user is back on the free plan; they buy again from `/pricing`.
+Shown when `source = PAID` and `endsAt` is at most 3 days away (REQ-005 r7 reminder window): **Renew** opens the purchase sheet for the same plan (same plan extends from its end, r8).
+After it ended (`source` not PAID and `lastPaid` present, i.e. ended within 30 days): accent-50 box "Your {plan name} plan ended on {endedAt}." + **Renew {plan}** → purchase sheet for `lastPaid.planCode` with the period picker. Plan not on offer any more (not in `GET /plans`) → "Your paid plan ended on {date}." without Renew.
 
 ## Feature a listing (My listings, ACTIVE rows)
 - **Owners:** **Feature** → purchase sheet for the Featured boost add-on with that listing preselected (configure step skipped).
-- **Verified brokers whose plan has `featuredPerMonth > 0`**, row not already featured: **Feature (uses allowance)** → `POST /me/properties/{id}/feature` → status line "Featured until {featuredUntil}. {usedThisMonth} of {featuredPerMonth} used this month." Brokers are never offered the paid boost.
-- Featured rows (owner or broker) show the `★ Featured` badge (Badge tone `featured`), as on listing cards, and no Feature action. "until {date}" is shown only where the API gives it (FeatureResult); PropertySummary has `isFeatured` only.
+- **Verified brokers whose plan has `featuredPerMonth > 0`**, row not already featured: **Feature (uses allowance)** with the hint "{left} of {featuredPerMonth} featurings left this month" (left = featuredPerMonth − `usage.featuredThisMonth`, display only). 0 left → button disabled, hint "You've used this month's featured listings ({n}). Upgrade for more." + **See plans**. Tap → `POST /me/properties/{id}/feature` → status line "Featured until {featuredUntil}. {usedThisMonth} of {featuredPerMonth} used this month." The server still decides (FEATURED_LIMIT_REACHED shows the same copy). Brokers are never offered the paid boost.
+- Featured rows (owner or broker) show "★ Featured until {d MMM}" (Badge tone `featured`, own line under the price, `featuredUntil` in Asia/Kolkata) and no Feature action. Search cards keep the plain `★ Featured` badge on the photo (the end date means nothing to buyers and would crowd the photo).
 
 ## Error codes → copy
 | Code | Copy |

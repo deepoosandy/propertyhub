@@ -15,8 +15,8 @@ public class DevPaymentTestBeans {
 
   @Bean
   DevPaymentSimulator devPaymentSimulator(
-      CheckoutService checkout, ActivationService activation, PlanService plans, Clock clock) {
-    return new DevPaymentSimulator(checkout, activation, plans, clock);
+      CheckoutService checkout, ActivationService activation, Clock clock) {
+    return new DevPaymentSimulator(checkout, activation, clock);
   }
 
   @Bean

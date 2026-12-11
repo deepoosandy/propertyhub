@@ -35,6 +35,8 @@ const extraListings = new Map<string, number>()
 export function addMockExtraListing(phone: string) {
   extraListings.set(phone, (extraListings.get(phone) ?? 0) + 1)
 }
+/** The paid plan bought in the mock (running or ended), for lastPaid. */
+export const mockPaidPlanOf = (phone: string) => paidPlans.get(phone)
 export const mockExtraListings = (phone: string) => extraListings.get(phone) ?? 0
 
 /** Razorpay key the mock checkout returns: the local fake gateway by default; tests set a real-looking key to exercise Razorpay Checkout. */

@@ -296,9 +296,9 @@ class PaymentEdgeCasesIntegrationTest extends SubscriptionFixtures {
     assertThat(second.get("amountPaise").asLong()).isEqualTo(99_900);
     confirm(broker, second, "pay_e2" + second.get("paymentId").asString())
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.plan.code").value("BROKER_PRO"))
-        .andExpect(jsonPath("$.source").value("PAID"))
-        .andExpect(jsonPath("$.endsAt").exists());
+        .andExpect(jsonPath("$.subscription.plan.code").value("BROKER_PRO"))
+        .andExpect(jsonPath("$.subscription.source").value("PAID"))
+        .andExpect(jsonPath("$.subscription.endsAt").exists());
     assertThat(col("status", second)).isEqualTo("SCHEDULED");
     assertThat(col("starts_at", second)).isEqualTo(col("ends_at", first));
 
@@ -308,7 +308,7 @@ class PaymentEdgeCasesIntegrationTest extends SubscriptionFixtures {
     assertThat(up.get("creditPaise").asLong()).isEqualTo(196_400);
     assertThat(up.get("amountPaise").asLong()).isEqualTo(53_500);
     confirm(broker, up, "pay_e3" + up.get("paymentId").asString())
-        .andExpect(jsonPath("$.plan.code").value("BROKER_BUSINESS"));
+        .andExpect(jsonPath("$.subscription.plan.code").value("BROKER_BUSINESS"));
     assertThat(col("status", first)).isEqualTo("EXPIRED");
     assertThat(col("status", second)).isEqualTo("CANCELLED");
   }
@@ -368,7 +368,7 @@ class PaymentEdgeCasesIntegrationTest extends SubscriptionFixtures {
     Caller owner = user(null, 0);
     JsonNode co = checkout(owner, "{\"planCode\":\"OWNER_EXTRA_LISTING\"}");
     confirm(owner, co, "pay_xl" + co.get("paymentId").asString())
-        .andExpect(jsonPath("$.plan.maxActiveListings").value(2));
+        .andExpect(jsonPath("$.subscription.plan.maxActiveListings").value(2));
     Integer days =
         jdbc.queryForObject(
             "select timestampdiff(DAY, s.starts_at, s.ends_at) from subscriptions s join payments p"

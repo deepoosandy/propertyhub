@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -109,6 +110,23 @@ class CheckoutControllerWebTest {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
     verifyNoInteractions(checkout);
+  }
+
+  @Test
+  void paymentPollNeedsLoginAndReturnsThePaymentResult() throws Exception {
+    mvc.perform(get("/api/v1/subscriptions/payments/01PAY")).andExpect(status().isUnauthorized());
+    verifyNoInteractions(checkout);
+    when(checkout.payment(any(), eq("01PAY")))
+        .thenReturn(
+            new com.propertyhub.subscription.application.PlanViews.PaymentResultView(
+                "01PAY", "PAID", "BROKER_PRO", null));
+    mvc.perform(get("/api/v1/subscriptions/payments/01PAY").with(as("USER")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.paymentId").value("01PAY"))
+        .andExpect(jsonPath("$.paymentStatus").value("PAID"))
+        .andExpect(jsonPath("$.planCode").value("BROKER_PRO"));
+    mvc.perform(get("/api/v1/subscriptions/payments/" + "X".repeat(27)).with(as("USER")))
+        .andExpect(status().isBadRequest());
   }
 
   @Test

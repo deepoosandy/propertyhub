@@ -929,7 +929,8 @@ paths:
         its limits are those frozen at purchase). Otherwise users without a VERIFIED broker profile are on
         OWNER_FREE (plus one active-listing slot per running OWNER_EXTRA_LISTING add-on); a VERIFIED broker is on
         BROKER_PRO while the launch offer runs (source LAUNCH_OFFER, endsAt = offer end, absent before public
-        launch), else on BROKER_STARTER (source FREE).
+        launch), else on BROKER_STARTER (source FREE). usage.featuredThisMonth counts this month's broker allowance
+        uses; lastPaid is set when a paid plan ended within the last 30 days and none is running.
       responses:
         '200':
           description: Subscription
@@ -986,7 +987,8 @@ paths:
       description: |
         The signature must equal HMAC-SHA256(razorpayOrderId + "|" + razorpayPaymentId, key secret) and the order must
         be this payment's order, else 400 PAYMENT_SIGNATURE_INVALID. Activates the purchase (see checkout) and returns
-        the caller's effective plan. Confirming an already paid payment changes nothing and answers the same way.
+        the payment's outcome (paymentStatus PAID, or REFUND_DUE when the credit no longer covers it) with the caller's
+        effective plan. Confirming an already settled payment changes nothing and answers the same way.
       parameters:
         - { name: paymentId, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -996,14 +998,31 @@ paths:
             schema: { $ref: '#/components/schemas/CheckoutConfirmation' }
       responses:
         '200':
-          description: Paid and activated; the caller's effective plan
+          description: Settled; the payment's outcome and the caller's effective plan
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Subscription' }
+              schema: { $ref: '#/components/schemas/PaymentResult' }
         '400': { description: 'VALIDATION_FAILED, PAYMENT_SIGNATURE_INVALID', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: 'PAYMENT_NOT_FOUND (unknown or not mine)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '409': { $ref: '#/components/responses/Conflict' }
+  /subscriptions/payments/{paymentId}:
+    get:
+      tags: [Subscriptions]
+      summary: One of my payments (read-only status poll)
+      description: |
+        Lets the web detect a payment settled by the gateway webhook (plans and add-ons, including featured boosts)
+        while it waits after Checkout. Read-only; changes nothing.
+      parameters:
+        - { name: paymentId, in: path, required: true, schema: { type: string, maxLength: 26 } }
+      responses:
+        '200':
+          description: The payment's outcome and the caller's effective plan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: 'PAYMENT_NOT_FOUND (unknown or not mine)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   /dev/payments/{paymentId}/simulate:
     post:
       tags: [Dev]
@@ -1013,7 +1032,7 @@ paths:
         For trying checkout without Razorpay when Checkout returned gatewayKey rzp_test_fake. SUCCESS settles the
         payment exactly like a verified captured payment (same activation and credit rules, including the
         refund-due outcome); FAILURE marks an unpaid payment FAILED like the payment.failed webhook (a settled payment
-        is not changed). Only the payment's owner may call it. Returns the caller's effective plan.
+        is not changed). Only the payment's owner may call it. Returns the payment's outcome and the caller's effective plan.
       parameters:
         - { name: paymentId, in: path, required: true, schema: { type: string, maxLength: 26 } }
       requestBody:
@@ -1023,10 +1042,10 @@ paths:
             schema: { $ref: '#/components/schemas/PaymentSimulation' }
       responses:
         '200':
-          description: Simulated; the caller's effective plan
+          description: Simulated; the payment's outcome and the caller's effective plan
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Subscription' }
+              schema: { $ref: '#/components/schemas/PaymentResult' }
         '400': { description: 'VALIDATION_FAILED (outcome missing), MALFORMED_REQUEST (unknown outcome)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: 'PAYMENT_NOT_FOUND (unknown or not mine); NOT_FOUND outside the local profile', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
@@ -1612,6 +1631,7 @@ components:
         coverImageUrl: { type: string, format: uri }
         posterType: { $ref: '#/components/schemas/PosterType' }
         isFeatured: { type: boolean, description: 'Featured now (paid boost or broker allowance, REQ-005): shown first in its city search' }
+        featuredUntil: { type: string, format: date-time, description: 'End of the featured period; present only while isFeatured' }
         isShortlisted: { type: boolean, description: 'Whether the caller shortlisted it; present only when authenticated' }
         publishedAt: { type: string, format: date-time }
         version: { type: integer, description: Optimistic-lock version (send it back as ModerationDecision.version) }
@@ -1963,10 +1983,30 @@ components:
         endsAt: { type: string, format: date-time, description: 'PAID: end of the running paid plan; LAUNCH_OFFER: offer end; absent when free or when the public launch date is not set yet' }
         usage:
           type: object
-          required: [activeListings, openLeads]
+          required: [activeListings, openLeads, featuredThisMonth]
           properties:
             activeListings: { type: integer, format: int64, description: Listings under review, active or paused }
             openLeads: { type: integer, format: int64, description: CRM leads not WON/LOST and not archived }
+            featuredThisMonth: { type: integer, format: int64, minimum: 0, description: 'Listings featured with the broker allowance this calendar month (IST); the same count as FeatureResult.usedThisMonth' }
+        lastPaid:
+          type: object
+          description: 'The most recent paid plan that ended within the last 30 days, present only while no paid plan is running (to offer Renew)'
+          required: [planCode, endedAt]
+          properties:
+            planCode: { type: string }
+            endedAt: { type: string, format: date-time }
+    PaymentResult:
+      type: object
+      description: Outcome of one of my payments and my effective plan after it
+      required: [paymentId, paymentStatus, planCode, subscription]
+      properties:
+        paymentId: { type: string }
+        paymentStatus:
+          type: string
+          enum: [PENDING, PAID, REFUND_DUE, FAILED]
+          description: 'PENDING: not settled yet (keep polling); PAID: applied; REFUND_DUE: captured but could not be applied, refunded by hand (REQ-005 r8); FAILED: the attempt failed or the checkout expired'
+        planCode: { type: string, description: The plan or add-on bought }
+        subscription: { $ref: '#/components/schemas/Subscription' }
     CheckoutRequest:
       type: object
       required: [planCode]

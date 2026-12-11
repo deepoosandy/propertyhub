@@ -2081,7 +2081,8 @@ export interface paths {
          *     its limits are those frozen at purchase). Otherwise users without a VERIFIED broker profile are on
          *     OWNER_FREE (plus one active-listing slot per running OWNER_EXTRA_LISTING add-on); a VERIFIED broker is on
          *     BROKER_PRO while the launch offer runs (source LAUNCH_OFFER, endsAt = offer end, absent before public
-         *     launch), else on BROKER_STARTER (source FREE).
+         *     launch), else on BROKER_STARTER (source FREE). usage.featuredThisMonth counts this month's broker allowance
+         *     uses; lastPaid is set when a paid plan ended within the last 30 days and none is running.
          */
         get: {
             parameters: {
@@ -2249,7 +2250,8 @@ export interface paths {
          * Confirm a payment with the Razorpay Checkout result (signature-verified, idempotent)
          * @description The signature must equal HMAC-SHA256(razorpayOrderId + "|" + razorpayPaymentId, key secret) and the order must
          *     be this payment's order, else 400 PAYMENT_SIGNATURE_INVALID. Activates the purchase (see checkout) and returns
-         *     the caller's effective plan. Confirming an already paid payment changes nothing and answers the same way.
+         *     the payment's outcome (paymentStatus PAID, or REFUND_DUE when the credit no longer covers it) with the caller's
+         *     effective plan. Confirming an already settled payment changes nothing and answers the same way.
          */
         post: {
             parameters: {
@@ -2266,13 +2268,13 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Paid and activated; the caller's effective plan */
+                /** @description Settled; the payment's outcome and the caller's effective plan */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Subscription"];
+                        "application/json": components["schemas"]["PaymentResult"];
                     };
                 };
                 /** @description VALIDATION_FAILED, PAYMENT_SIGNATURE_INVALID */
@@ -2303,6 +2305,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/subscriptions/payments/{paymentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One of my payments (read-only status poll)
+         * @description Lets the web detect a payment settled by the gateway webhook (plans and add-ons, including featured boosts)
+         *     while it waits after Checkout. Read-only; changes nothing.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    paymentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The payment's outcome and the caller's effective plan */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaymentResult"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description PAYMENT_NOT_FOUND (unknown or not mine) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dev/payments/{paymentId}/simulate": {
         parameters: {
             query?: never;
@@ -2318,7 +2372,7 @@ export interface paths {
          *     For trying checkout without Razorpay when Checkout returned gatewayKey rzp_test_fake. SUCCESS settles the
          *     payment exactly like a verified captured payment (same activation and credit rules, including the
          *     refund-due outcome); FAILURE marks an unpaid payment FAILED like the payment.failed webhook (a settled payment
-         *     is not changed). Only the payment's owner may call it. Returns the caller's effective plan.
+         *     is not changed). Only the payment's owner may call it. Returns the payment's outcome and the caller's effective plan.
          */
         post: {
             parameters: {
@@ -2335,13 +2389,13 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Simulated; the caller's effective plan */
+                /** @description Simulated; the payment's outcome and the caller's effective plan */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Subscription"];
+                        "application/json": components["schemas"]["PaymentResult"];
                     };
                 };
                 /** @description VALIDATION_FAILED (outcome missing), MALFORMED_REQUEST (unknown outcome) */
@@ -3256,6 +3310,11 @@ export interface components {
             posterType?: components["schemas"]["PosterType"];
             /** @description Featured now (paid boost or broker allowance, REQ-005): shown first in its city search */
             isFeatured?: boolean;
+            /**
+             * Format: date-time
+             * @description End of the featured period; present only while isFeatured
+             */
+            featuredUntil?: string;
             /** @description Whether the caller shortlisted it; present only when authenticated */
             isShortlisted?: boolean;
             /** Format: date-time */
@@ -3692,7 +3751,30 @@ export interface components {
                  * @description CRM leads not WON/LOST and not archived
                  */
                 openLeads: number;
+                /**
+                 * Format: int64
+                 * @description Listings featured with the broker allowance this calendar month (IST); the same count as FeatureResult.usedThisMonth
+                 */
+                featuredThisMonth: number;
             };
+            /** @description The most recent paid plan that ended within the last 30 days, present only while no paid plan is running (to offer Renew) */
+            lastPaid?: {
+                planCode: string;
+                /** Format: date-time */
+                endedAt: string;
+            };
+        };
+        /** @description Outcome of one of my payments and my effective plan after it */
+        PaymentResult: {
+            paymentId: string;
+            /**
+             * @description PENDING: not settled yet (keep polling); PAID: applied; REFUND_DUE: captured but could not be applied, refunded by hand (REQ-005 r8); FAILED: the attempt failed or the checkout expired
+             * @enum {string}
+             */
+            paymentStatus: "PENDING" | "PAID" | "REFUND_DUE" | "FAILED";
+            /** @description The plan or add-on bought */
+            planCode: string;
+            subscription: components["schemas"]["Subscription"];
         };
         CheckoutRequest: {
             planCode: string;

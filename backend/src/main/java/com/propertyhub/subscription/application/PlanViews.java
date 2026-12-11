@@ -80,7 +80,14 @@ public final class PlanViews {
     }
   }
 
-  public record UsageView(long activeListings, long openLeads) {}
+  public record UsageView(long activeListings, long openLeads, long featuredThisMonth) {}
+
+  /** Contract Subscription.lastPaid: the paid plan that ended recently (offer Renew). */
+  public record LastPaidView(String planCode, Instant endedAt) {}
+
+  /** Contract PaymentResult. */
+  public record PaymentResultView(
+      String paymentId, String paymentStatus, String planCode, SubscriptionView subscription) {}
 
   /** Contract Checkout; payment fields only when {@code result} is PAYMENT_REQUIRED. */
   public record CheckoutView(
@@ -101,7 +108,12 @@ public final class PlanViews {
       String propertyId, Instant featuredUntil, int usedThisMonth, int featuredPerMonth) {}
 
   public record SubscriptionView(
-      PlanView plan, String status, String source, Instant endsAt, UsageView usage) {}
+      PlanView plan,
+      String status,
+      String source,
+      Instant endsAt,
+      UsageView usage,
+      LastPaidView lastPaid) {}
 
   private PlanViews() {}
 }

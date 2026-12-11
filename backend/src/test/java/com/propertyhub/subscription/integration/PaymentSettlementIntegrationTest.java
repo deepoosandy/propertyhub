@@ -158,8 +158,10 @@ class PaymentSettlementIntegrationTest extends SubscriptionFixtures {
 
     confirm(broker, co, "pay_late" + co.get("paymentId").asString())
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.plan.code").value("BROKER_PRO"))
-        .andExpect(jsonPath("$.source").value("PAID"));
+        .andExpect(jsonPath("$.paymentStatus").value("PAID"))
+        .andExpect(jsonPath("$.planCode").value("BROKER_PRO"))
+        .andExpect(jsonPath("$.subscription.plan.code").value("BROKER_PRO"))
+        .andExpect(jsonPath("$.subscription.source").value("PAID"));
     assertThat(pay(co, "status")).isEqualTo("PAID");
     assertThat(sub(co, "status")).isEqualTo("ACTIVE");
     assertThat(channels(broker.id(), "PAYMENT_REFUND_DUE")).isEmpty();
@@ -178,7 +180,9 @@ class PaymentSettlementIntegrationTest extends SubscriptionFixtures {
 
     confirm(broker, up, payId)
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.plan.code").value("BROKER_PRO"));
+        .andExpect(jsonPath("$.paymentStatus").value("REFUND_DUE"))
+        .andExpect(jsonPath("$.planCode").value("BROKER_BUSINESS"))
+        .andExpect(jsonPath("$.subscription.plan.code").value("BROKER_PRO"));
     assertThat(pay(up, "status")).isEqualTo("REFUND_DUE");
     assertThat(sub(up, "status")).isEqualTo("CANCELLED");
     assertThat(sub(pro, "status")).isEqualTo("ACTIVE");
@@ -215,7 +219,7 @@ class PaymentSettlementIntegrationTest extends SubscriptionFixtures {
     JsonNode upIn = checkout(inside, "{\"planCode\":\"BROKER_BUSINESS\",\"billingMonths\":1}");
     leftHours(proOf(inside), 28 * 24 + 1);
     confirm(inside, upIn, "pay_t1" + upIn.get("paymentId").asString())
-        .andExpect(jsonPath("$.plan.code").value("BROKER_BUSINESS"));
+        .andExpect(jsonPath("$.subscription.plan.code").value("BROKER_BUSINESS"));
     assertThat(pay(upIn, "status")).isEqualTo("PAID");
     assertThat(sub(upIn, "status")).isEqualTo("ACTIVE");
     assertThat(channels(inside.id(), "PAYMENT_REFUND_DUE")).isEmpty();
@@ -224,7 +228,7 @@ class PaymentSettlementIntegrationTest extends SubscriptionFixtures {
     JsonNode upOut = checkout(outside, "{\"planCode\":\"BROKER_BUSINESS\",\"billingMonths\":1}");
     leftHours(proOf(outside), 27 * 24 + 1);
     confirm(outside, upOut, "pay_t3" + upOut.get("paymentId").asString())
-        .andExpect(jsonPath("$.plan.code").value("BROKER_PRO"));
+        .andExpect(jsonPath("$.subscription.plan.code").value("BROKER_PRO"));
     assertThat(pay(upOut, "status")).isEqualTo("REFUND_DUE");
     assertThat(channels(outside.id(), "PAYMENT_REFUND_DUE")).isEqualTo(List.of("IN_APP"));
   }
@@ -340,5 +344,122 @@ class PaymentSettlementIntegrationTest extends SubscriptionFixtures {
             count(
                 "select count(*) from payments where user_id = ? and status = 'PAID'", broker.id()))
         .isEqualTo(2);
+  }
+
+  // ---- T-032: payment status poll, featuredThisMonth, lastPaid, featuredUntil
+
+  @Test
+  void paymentPollShowsAWebhookSettledPaymentOnlyToItsOwner() throws Exception {
+    Object[] city = city();
+    Caller broker = user("VERIFIED", (Long) city[0]);
+    Caller other = user("VERIFIED", (Long) city[0]);
+    JsonNode co = checkout(broker, "{\"planCode\":\"BROKER_PRO\",\"billingMonths\":1}");
+    String path = "/api/v1/subscriptions/payments/" + co.get("paymentId").asString();
+    call(get(path), broker)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.paymentId").value(co.get("paymentId").asString()))
+        .andExpect(jsonPath("$.paymentStatus").value("PENDING"))
+        .andExpect(jsonPath("$.planCode").value("BROKER_PRO"))
+        .andExpect(jsonPath("$.subscription.source").value("LAUNCH_OFFER"));
+
+    String payId = "pay_poll" + co.get("paymentId").asString();
+    captured(co, payId, co.get("amountPaise").asLong(), "evt_poll" + co.get("paymentId").asString())
+        .andExpect(status().isOk());
+    call(get(path), broker)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.paymentStatus").value("PAID"))
+        .andExpect(jsonPath("$.subscription.plan.code").value("BROKER_PRO"))
+        .andExpect(jsonPath("$.subscription.source").value("PAID"));
+
+    call(get(path), other)
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("PAYMENT_NOT_FOUND"));
+    call(get("/api/v1/subscriptions/payments/01JZZZZZZZZZZZZZZZZZZZZZZZ"), broker)
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("PAYMENT_NOT_FOUND"));
+    assertThat(pay(co, "status")).isEqualTo("PAID");
+  }
+
+  @Test
+  void featuredThisMonthIsTheAllowanceCountAndFeaturedUntilShowsOnlyWhileFeatured()
+      throws Exception {
+    Object[] city = city();
+    Caller broker = user("VERIFIED", (Long) city[0]); // launch-offer Pro: 2 per month
+    String listing = draft(broker, (String) city[1]);
+    forceActive(listing);
+    long propertyId =
+        jdbc.queryForObject("select id from properties where public_id = ?", Long.class, listing);
+    jdbc.update(
+        "insert into featured_uses (user_id, property_id, month) values (?, ?, ?)",
+        broker.id(),
+        propertyId + 1_000_000,
+        "2020-01-01");
+    call(get("/api/v1/me/subscription"), broker)
+        .andExpect(jsonPath("$.usage.featuredThisMonth").value(0));
+    call(get("/api/v1/properties/" + listing), null)
+        .andExpect(jsonPath("$.isFeatured").value(false))
+        .andExpect(jsonPath("$.featuredUntil").doesNotExist());
+
+    JsonNode feature =
+        read(
+            call(post("/api/v1/me/properties/" + listing + "/feature"), broker)
+                .andExpect(status().isOk()));
+    call(get("/api/v1/me/subscription"), broker)
+        .andExpect(
+            jsonPath("$.usage.featuredThisMonth").value(feature.get("usedThisMonth").asLong()))
+        .andExpect(jsonPath("$.usage.featuredThisMonth").value(1));
+    JsonNode search = read(call(get("/api/v1/properties").param("city", (String) city[1]), null));
+    JsonNode item = search.get("items").get(0);
+    assertThat(item.get("id").asString()).isEqualTo(listing);
+    assertThat(Instant.parse(item.get("featuredUntil").asString()))
+        .isEqualTo(Instant.parse(feature.get("featuredUntil").asString()));
+    call(get("/api/v1/properties/" + listing), null)
+        .andExpect(jsonPath("$.isFeatured").value(true))
+        .andExpect(jsonPath("$.featuredUntil").exists());
+
+    jdbc.update(
+        "update properties set featured_until = now(6) - interval 1 second where id = ?",
+        propertyId);
+    JsonNode later = read(call(get("/api/v1/properties").param("city", (String) city[1]), null));
+    assertThat(later.get("items").get(0).has("featuredUntil")).isFalse();
+    call(get("/api/v1/properties/" + listing), null)
+        .andExpect(jsonPath("$.featuredUntil").doesNotExist());
+    // the use still counts for this month
+    call(get("/api/v1/me/subscription"), broker)
+        .andExpect(jsonPath("$.usage.featuredThisMonth").value(1));
+  }
+
+  @Test
+  void lastPaidOnlyForAPaidPlanThatEndedWithinThirtyDaysWhileNoneRuns() throws Exception {
+    Caller broker = proBroker("lp");
+    JsonNode pro = proOf(broker);
+    call(get("/api/v1/me/subscription"), broker)
+        .andExpect(jsonPath("$.source").value("PAID"))
+        .andExpect(jsonPath("$.lastPaid").doesNotExist());
+
+    leftHours(pro, -2 * 24); // ended two days ago (the lifecycle job has not run yet)
+    call(get("/api/v1/me/subscription"), broker)
+        .andExpect(jsonPath("$.source").value("LAUNCH_OFFER"))
+        .andExpect(jsonPath("$.lastPaid.planCode").value("BROKER_PRO"))
+        .andExpect(jsonPath("$.lastPaid.endedAt").exists());
+    jobs.runLifecycle();
+    assertThat(sub(pro, "status")).isEqualTo("EXPIRED");
+    call(get("/api/v1/me/subscription"), broker)
+        .andExpect(jsonPath("$.lastPaid.planCode").value("BROKER_PRO"));
+
+    // a new paid plan running hides it
+    JsonNode again = checkout(broker, "{\"planCode\":\"BROKER_BUSINESS\",\"billingMonths\":1}");
+    confirm(broker, again, "pay_lp2" + again.get("paymentId").asString())
+        .andExpect(jsonPath("$.paymentStatus").value("PAID"))
+        .andExpect(jsonPath("$.subscription.lastPaid").doesNotExist());
+    leftHours(again, -31 * 24); // both ended more than 30 days ago
+    jdbc.update(
+        "update subscriptions s join payments p on p.subscription_id = s.id"
+            + " set s.ends_at = now(6) - interval 40 day, s.starts_at = now(6) - interval 70 day"
+            + " where p.public_id = ?",
+        pro.get("paymentId").asString());
+    call(get("/api/v1/me/subscription"), broker)
+        .andExpect(jsonPath("$.source").value("LAUNCH_OFFER"))
+        .andExpect(jsonPath("$.lastPaid").doesNotExist());
   }
 }

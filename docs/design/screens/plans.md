@@ -55,6 +55,8 @@ Brokers tab:
 │ Pro                              │ text-title
 │ Free until 31 Mar 2027           │ only when endsAt present; PAID → "Paid until …"
 │ [ Renew ]                        │ PAID and ≤ 3 days to endsAt (checkout.md)
+│ Your Business plan ended on 9 Dec 2026. │ not PAID + lastPaid (ended ≤ 30 days): accent-50 box
+│ [ Renew Business ]               │ → purchase sheet with period picker (checkout.md)
 │ Active listings      3 / 25      │ bar: primary-600 fill on line-200 track
 │ ▓▓▓░░░░░░░░░░░░░░░░              │ ≥100% → danger-600 fill
 │ Open leads        12 · Unlimited │ unlimited → no bar, text "Unlimited"

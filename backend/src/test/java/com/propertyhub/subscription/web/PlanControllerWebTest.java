@@ -111,7 +111,15 @@ class PlanControllerWebTest {
   void mySubscriptionNeedsLogin() throws Exception {
     mvc.perform(get("/api/v1/me/subscription")).andExpect(status().isUnauthorized());
     when(plans.mySubscription(any()))
-        .thenReturn(new SubscriptionView(STARTER, "ACTIVE", "FREE", null, new UsageView(2, 7)));
+        .thenReturn(
+            new SubscriptionView(
+                STARTER,
+                "ACTIVE",
+                "FREE",
+                null,
+                new UsageView(2, 7, 1),
+                new com.propertyhub.subscription.application.PlanViews.LastPaidView(
+                    "BROKER_PRO", java.time.Instant.parse("2026-12-01T00:00:00Z"))));
     mvc.perform(get("/api/v1/me/subscription").with(as("BROKER")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.plan.code").value("BROKER_STARTER"))
@@ -119,7 +127,10 @@ class PlanControllerWebTest {
         .andExpect(jsonPath("$.source").value("FREE"))
         .andExpect(jsonPath("$.endsAt").doesNotExist())
         .andExpect(jsonPath("$.usage.activeListings").value(2))
-        .andExpect(jsonPath("$.usage.openLeads").value(7));
+        .andExpect(jsonPath("$.usage.openLeads").value(7))
+        .andExpect(jsonPath("$.usage.featuredThisMonth").value(1))
+        .andExpect(jsonPath("$.lastPaid.planCode").value("BROKER_PRO"))
+        .andExpect(jsonPath("$.lastPaid.endedAt").exists());
   }
 
   @Test
