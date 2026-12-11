@@ -9,7 +9,7 @@ Verdicts: QA = PASS / FAIL / NOT VERIFIED / not run · Review = APPROVE / CHANGE
 
 Plan agreed 2026-12-04: finish milestone 4 (property APIs), then milestone 6 (Broker CRM). Moderation approve/reject and broker verification are pulled forward from milestone 7 because REQ-002 makes listings and brokers unusable without them.
 
-**Now (2026-12-11):** `main` has everything through PR #22. Branch `feature/payments-followups` (uncommitted): T-032 DONE (QA PASS, review APPROVE). Next: milestone-6/7 leftovers (MISSED follow-up job, plan-lapse pause, reports); first real deploy waits on the VPS + Cloudflare account. Rules: REQ-003 (CRM), REQ-004 (notifications), REQ-005 (plans/payments), REQ-006 (brand).
+**Now (2026-12-11):** `main` has everything through PR #22. Branch `feature/payments-followups` (committed `642927d`, not pushed): T-032 DONE (QA PASS, review APPROVE). Next: milestone-6/7 leftovers (MISSED follow-up job, plan-lapse pause, reports); first real deploy waits on the VPS + Cloudflare account. Rules: REQ-003 (CRM), REQ-004 (notifications), REQ-005 (plans/payments), REQ-006 (brand).
 
 | ID | Task | Milestone | Agent | State | Started | Notes |
 |---|---|---|---|---|---|---|

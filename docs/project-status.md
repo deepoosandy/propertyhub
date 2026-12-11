@@ -25,7 +25,7 @@ Legend: ✅ Done · 🟡 Partly done · 🔴 Not started · ⚪ Blocked on a dec
 
 **Run locally:** step-by-step guide in `docs/run-locally.md` (2026-12-07).
 
-**Git:** PRs #7–#22 merged to `main` (#19 plans + payments backend, #20 payments web + simulated payment, #21 Cloudflare deployment setup + R2 images, #22 R2 follow-ups + local run script); merged branches deleted. On `main`, nothing open.
+**Git:** PRs #7–#22 merged to `main` (#19 plans + payments backend, #20 payments web + simulated payment, #21 Cloudflare deployment setup + R2 images, #22 R2 follow-ups + local run script); merged branches deleted. Branch `feature/payments-followups`: commit `642927d` = T-032 payment follow-ups + local run script guide; not pushed.
 
 Percentages are estimates by scope, not effort.
 
