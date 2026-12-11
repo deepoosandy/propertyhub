@@ -81,6 +81,7 @@ class PropertyControllerWebTest {
           false,
           null,
           null,
+          null,
           List.of(),
           List.of(),
           null,
@@ -278,7 +279,7 @@ class PropertyControllerWebTest {
     PropertySummaryView summary =
         new PropertySummaryView(
             ID, "s", "t", "RENT", "SHOP", "ACTIVE", 15000L, null, null, null, null, null, "BROKER",
-            true, null, 3, false);
+            true, null, null, 3, false);
     when(listings.myListings("01USER", PropertyStatus.ACTIVE, 1, 50))
         .thenReturn(new PageResponse<>(List.of(summary), 1, 50, 51, 2));
 

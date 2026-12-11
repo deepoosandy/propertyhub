@@ -246,9 +246,35 @@ class CheckoutServiceTest {
             code(() -> service.confirm(CALLER, "P1", new Confirmation("pay_1", "order_9", "good"))))
         .isEqualTo("PAYMENT_SIGNATURE_INVALID");
     verify(activation, never()).settle(any(), any(), any());
-    service.confirm(CALLER, "P1", new Confirmation("pay_1", "order_1", "good"));
+    when(payments.findByPublicId("P1")).thenReturn(Optional.of(mine));
+    var result = service.confirm(CALLER, "P1", new Confirmation("pay_1", "order_1", "good"));
     verify(activation).settle(mine, "pay_1", NOW);
     verify(planService).subscriptionOf(7L);
+    assertThat(result.paymentId()).isEqualTo("P1");
+    assertThat(result.paymentStatus()).isEqualTo("PENDING"); // the mock settle changed nothing
+  }
+
+  @Test
+  void paymentPollShowsMyPaymentsStatusOnly() {
+    Payment mine = Payment.draft(7L, 99_900, 0).attach(55L, "order_1");
+    Payment theirs = Payment.draft(8L, 99_900, 0).attach(56L, "order_2");
+    when(payments.findByPublicId("P1")).thenReturn(Optional.of(mine));
+    when(payments.findByPublicId("P2")).thenReturn(Optional.of(theirs));
+    Subscription sub = Subscription.pending(7L, pro, PlanSnapshot.of(pro, 99_900, 30), 1, null);
+    when(subscriptions.findById(55L)).thenReturn(Optional.of(sub));
+    assertThat(code(() -> service.payment(CALLER, "P2"))).isEqualTo("PAYMENT_NOT_FOUND");
+    assertThat(code(() -> service.payment(CALLER, "P9"))).isEqualTo("PAYMENT_NOT_FOUND");
+    var result = service.payment(CALLER, "P1");
+    assertThat(result.paymentStatus()).isEqualTo("PENDING");
+    assertThat(result.planCode()).isEqualTo("BROKER_PRO");
+    mine.markPaid("pay_1", NOW);
+    assertThat(service.payment(CALLER, "P1").paymentStatus()).isEqualTo("PAID");
+    mine.markRefundDue("pay_1", NOW);
+    assertThat(service.payment(CALLER, "P1").paymentStatus()).isEqualTo("REFUND_DUE");
+    Payment failed = Payment.draft(7L, 99_900, 0).attach(55L, "order_3");
+    failed.markFailed("pay_x", "BAD_REQUEST_ERROR");
+    when(payments.findByPublicId("P3")).thenReturn(Optional.of(failed));
+    assertThat(service.payment(CALLER, "P3").paymentStatus()).isEqualTo("FAILED");
   }
 
   @Test
@@ -259,6 +285,7 @@ class CheckoutServiceTest {
         .thenThrow(new org.springframework.dao.CannotAcquireLockException("deadlock"))
         .thenReturn(Optional.of(mine));
     when(gateway.isValidPaymentSignature("order_1", "pay_1", "good")).thenReturn(true);
+    when(payments.findByPublicId("P1")).thenReturn(Optional.of(mine));
     service.confirm(CALLER, "P1", new Confirmation("pay_1", "order_1", "good"));
     verify(payments, org.mockito.Mockito.times(2)).lockByPublicId("P1");
     verify(activation).settle(mine, "pay_1", NOW);

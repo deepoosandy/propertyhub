@@ -42,6 +42,7 @@ public final class ListingSummaryViews {
       String coverImageUrl,
       String posterType,
       @JsonProperty("isFeatured") boolean isFeatured,
+      Instant featuredUntil,
       Instant publishedAt,
       int version,
       @JsonProperty("isShortlisted") @JsonInclude(JsonInclude.Include.NON_NULL)

@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { FeatureListingAction, isPlanLimitError, PlanLimitMessage } from '@/features/subscription'
 import type { PropertyStatus, PropertySummary } from '@/shared/api/types'
 import { errorMessage } from '@/shared/lib/errors'
-import { formatDate, formatHeadline, formatPrice, propertyPath } from '@/shared/lib/format'
+import { formatDate, formatDayMonth, formatHeadline, formatPrice, propertyPath } from '@/shared/lib/format'
 import { useDocumentTitle } from '@/shared/lib/useDocumentTitle'
 import { Badge, Button, cx, EmptyState, ErrorState, PlusIcon, Skeleton, Tabs } from '@/shared/ui'
 import { useProperty } from '../api'
@@ -150,14 +150,16 @@ function ListingRow({ p, pending, onAction }: { p: PropertySummary; pending: boo
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-start justify-between gap-2">
           <p className="truncate text-body font-semibold text-ink-900">{p.title}</p>
-          <span className="flex shrink-0 gap-1">
-            {p.isFeatured && <Badge tone="featured">★ Featured</Badge>}
-            {st && <span className={cx('rounded-sm px-2 py-0.5 text-caption font-semibold', st.tone)}>{st.label}</span>}
-          </span>
+          {st && <span className={cx('shrink-0 rounded-sm px-2 py-0.5 text-caption font-semibold', st.tone)}>{st.label}</span>}
         </div>
         <p className="text-meta text-ink-500">
           {p.price !== undefined && formatPrice(p.price, p.transactionType)} · {formatHeadline(p)} · {p.locality?.name}
         </p>
+        {p.isFeatured && (
+          <p>
+            <Badge tone="featured">★ Featured{p.featuredUntil ? ` until ${formatDayMonth(p.featuredUntil)}` : ''}</Badge>
+          </p>
+        )}
         {expiresAt && (p.status === 'ACTIVE' || p.status === 'PAUSED') && (
           <p className="text-meta text-ink-500">Live until {formatDate(expiresAt)}</p>
         )}

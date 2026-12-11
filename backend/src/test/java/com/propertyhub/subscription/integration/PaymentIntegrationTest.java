@@ -147,10 +147,10 @@ class PaymentIntegrationTest extends SubscriptionFixtures {
     String pay = "pay_" + co.get("paymentId").asString();
     confirm(broker, co, pay)
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.plan.code").value("BROKER_BUSINESS"))
-        .andExpect(jsonPath("$.source").value("PAID"))
-        .andExpect(jsonPath("$.plan.maxActiveListings").value(75))
-        .andExpect(jsonPath("$.endsAt").exists());
+        .andExpect(jsonPath("$.subscription.plan.code").value("BROKER_BUSINESS"))
+        .andExpect(jsonPath("$.subscription.source").value("PAID"))
+        .andExpect(jsonPath("$.subscription.plan.maxActiveListings").value(75))
+        .andExpect(jsonPath("$.subscription.endsAt").exists());
     assertThat(paymentStatus(co)).isEqualTo("PAID");
     assertThat(subscriptionStatus(co)).isEqualTo("ACTIVE");
     Integer days =
@@ -267,9 +267,9 @@ class PaymentIntegrationTest extends SubscriptionFixtures {
     assertThat(co.has("billingMonths")).isFalse();
     confirm(owner, co, "pay_x" + co.get("paymentId").asString())
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.plan.code").value("OWNER_FREE"))
-        .andExpect(jsonPath("$.source").value("FREE"))
-        .andExpect(jsonPath("$.plan.maxActiveListings").value(2));
+        .andExpect(jsonPath("$.subscription.plan.code").value("OWNER_FREE"))
+        .andExpect(jsonPath("$.subscription.source").value("FREE"))
+        .andExpect(jsonPath("$.subscription.plan.maxActiveListings").value(2));
     call(post("/api/v1/properties/" + second + "/submit"), owner)
         .andExpect(status().is2xxSuccessful());
   }
@@ -371,14 +371,14 @@ class PaymentIntegrationTest extends SubscriptionFixtures {
     assertThat(business.get("creditPaise").asLong()).isEqualTo(96_500);
     assertThat(business.get("amountPaise").asLong()).isEqualTo(153_400);
     confirm(broker, business, "pay_q" + business.get("paymentId").asString())
-        .andExpect(jsonPath("$.plan.code").value("BROKER_BUSINESS"));
+        .andExpect(jsonPath("$.subscription.plan.code").value("BROKER_BUSINESS"));
     assertThat(subscriptionStatus(pro)).isEqualTo("EXPIRED");
 
     // lower plan: starts when Business ends
     JsonNode down = checkout(broker, "{\"planCode\":\"BROKER_PRO\",\"billingMonths\":1}");
     assertThat(down.get("creditPaise").asLong()).isZero();
     confirm(broker, down, "pay_r" + down.get("paymentId").asString())
-        .andExpect(jsonPath("$.plan.code").value("BROKER_BUSINESS"));
+        .andExpect(jsonPath("$.subscription.plan.code").value("BROKER_BUSINESS"));
     assertThat(subscriptionStatus(down)).isEqualTo("SCHEDULED");
 
     // nothing lined up after the scheduled Pro: only it would be reminded, and not yet
@@ -438,7 +438,7 @@ class PaymentIntegrationTest extends SubscriptionFixtures {
     // a's payment still arrives: the Pro credit is still owed, so it is applied
     confirm(broker, a, "pay_s1" + a.get("paymentId").asString())
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.plan.code").value("BROKER_BUSINESS"));
+        .andExpect(jsonPath("$.subscription.plan.code").value("BROKER_BUSINESS"));
     assertThat(paymentStatus(a)).isEqualTo("PAID");
     assertThat(subscriptionStatus(a)).isEqualTo("ACTIVE");
 
@@ -503,7 +503,7 @@ class PaymentIntegrationTest extends SubscriptionFixtures {
     assertThat(paymentReason(co)).isEqualTo("CHECKOUT_EXPIRED");
     confirm(owner, co, "pay_t" + co.get("paymentId").asString())
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.plan.maxActiveListings").value(2));
+        .andExpect(jsonPath("$.subscription.plan.maxActiveListings").value(2));
     assertThat(subscriptionStatus(co)).isEqualTo("ACTIVE");
     assertThat(paymentStatus(co)).isEqualTo("PAID");
     assertThat(city).isNotNull();
@@ -561,7 +561,7 @@ class PaymentIntegrationTest extends SubscriptionFixtures {
         pro.get("paymentId").asString());
     confirm(broker, up, "pay_db1" + up.get("paymentId").asString())
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.plan.code").value("BROKER_BUSINESS"));
+        .andExpect(jsonPath("$.subscription.plan.code").value("BROKER_BUSINESS"));
     assertThat(paymentStatus(up)).isEqualTo("PAID");
     assertThat(
             jdbc.queryForObject(

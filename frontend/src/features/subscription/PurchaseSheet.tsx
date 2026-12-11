@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/features/auth'
-import type { Checkout, Plan, Subscription } from '@/shared/api/types'
+import type { Checkout, PaymentResult, Plan, Subscription } from '@/shared/api/types'
 import { APP_NAME } from '@/shared/config/brand'
 import { errorMessage } from '@/shared/lib/errors'
 import { formatDate } from '@/shared/lib/format'
@@ -16,21 +16,20 @@ export type BillingMonths = 1 | 3 | 12
 const PERIODS: BillingMonths[] = [1, 3, 12]
 /** theme.color for Razorpay Checkout = token primary-600 (design-system.md). */
 const PRIMARY_600 = '#14305a'
-/** After a failed confirm the webhook still settles the payment: check /me/subscription a few times. */
+/** While a payment is not settled (confirm failed or answered PENDING) the webhook still settles it: poll its status a few times. */
 export const CONFIRM_POLL_MS = 2000
 const CONFIRM_POLL_TRIES = 5
-
-/** A visible change of the effective plan (plan, end date or listing limit) after the payment. */
-const planChanged = (before: Subscription | undefined, now: Subscription) =>
-  !!before && (now.plan.code !== before.plan.code || now.endsAt !== before.endsAt || now.plan.maxActiveListings !== before.plan.maxActiveListings)
 
 type Step =
   | { kind: 'configure' }
   | { kind: 'review'; checkout: Checkout }
   | { kind: 'testPay'; checkout: Checkout }
   | { kind: 'notCompleted'; checkout: Checkout }
-  /** Razorpay took the payment; confirm is running or failed. The paid order is never reopened, only confirm is retried. */
-  | { kind: 'confirming'; checkout: Checkout; response: RazorpaySuccess; before?: Subscription; failed: boolean }
+  /**
+   * Razorpay took the payment and it is not settled yet: confirm is running (`failed` false), or it failed / answered PENDING
+   * (`failed` true: poll the payment, offer "Retry confirmation" when the Razorpay result is at hand). The paid order is never reopened.
+   */
+  | { kind: 'confirming'; checkout: Checkout; response?: RazorpaySuccess; failed: boolean }
   | { kind: 'success'; checkout: Checkout; sub: Subscription }
   | { kind: 'refundDue' }
 
@@ -79,13 +78,23 @@ export function PurchaseSheet({ plan, open, onClose, propertyId: presetPropertyI
     }
   }
 
-  /** Paid (or simulated) result: a quoted credit that no longer applies means the payment is refunded by hand (REQ-005 r8 A). */
-  const settled = async (checkout: Checkout, sub: Subscription) => {
-    await refreshAfterPurchase(qc)
-    // Inference, not a contract field: confirm/simulate return only the Subscription, so REFUND_DUE is read from "credit was
-    // quoted but the plan did not switch" (upgrades with credit always start at once). Contract gap tracked as T-032.
-    if (isPlan && checkout.creditPaise > 0 && sub.plan.code !== plan.code) setStep({ kind: 'refundDue' })
-    else setStep({ kind: 'success', checkout, sub })
+  /** Shows a payment's outcome (confirm, simulate or the status poll). REFUND_DUE: paid but not applied, refunded by hand (REQ-005 r8 A). */
+  const applyResult = async (checkout: Checkout, r: PaymentResult, response?: RazorpaySuccess) => {
+    switch (r.paymentStatus) {
+      case 'PAID':
+        await refreshAfterPurchase(qc)
+        setStep({ kind: 'success', checkout, sub: r.subscription })
+        return
+      case 'REFUND_DUE':
+        await refreshAfterPurchase(qc)
+        setStep({ kind: 'refundDue' })
+        return
+      case 'FAILED':
+        setStep({ kind: 'notCompleted', checkout })
+        return
+      case 'PENDING':
+        setStep({ kind: 'confirming', checkout, response, failed: true })
+    }
   }
 
   const startCheckout = () =>
@@ -110,10 +119,6 @@ export function PurchaseSheet({ plan, open, onClose, propertyId: presetPropertyI
       return
     }
     return run(async () => {
-      // Snapshot of the plan before paying, so polling can tell when the webhook has switched the purchase on.
-      const before = await qc
-        .fetchQuery({ queryKey: subscriptionKeys.mine(), queryFn: ({ signal }) => fetchMySubscription(signal), staleTime: 30_000 })
-        .catch(() => undefined)
       let outcome
       try {
         outcome = await payWithRazorpay({
@@ -134,61 +139,58 @@ export function PurchaseSheet({ plan, open, onClose, propertyId: presetPropertyI
         setStep({ kind: 'notCompleted', checkout })
         return
       }
-      const confirming = { kind: 'confirming', checkout, response: outcome.response, before, failed: false } as const
+      const confirming = { kind: 'confirming', checkout, response: outcome.response, failed: false } as const
       setStep(confirming)
       await confirmPaid(confirming)
     })
   }
 
   /** Sends the Razorpay result to confirm (idempotent on the server); on failure keeps it for "Retry confirmation". */
-  const confirmPaid = async (c: Extract<Step, { kind: 'confirming' }>) => {
+  const confirmPaid = async (c: Extract<Step, { kind: 'confirming' }> & { response: RazorpaySuccess }) => {
     try {
       const r = c.response
-      const sub = await purchaseApi.confirm(c.checkout.paymentId!, {
+      const result = await purchaseApi.confirm(c.checkout.paymentId!, {
         razorpayPaymentId: r.razorpay_payment_id,
         razorpayOrderId: r.razorpay_order_id,
         razorpaySignature: r.razorpay_signature,
       })
-      await settled(c.checkout, sub)
+      await applyResult(c.checkout, result, r)
     } catch (e) {
       setStep({ ...c, failed: true })
       throw e
     }
   }
 
-  // Confirm failed: the webhook settles the payment anyway, so look for the plan change for a short while.
+  // Not settled yet: the webhook settles the payment anyway, so poll its status (plans and boosts alike) for a short while.
+  // Stops on PAID/REFUND_DUE/FAILED, after CONFIRM_POLL_TRIES, and on close or unmount (cleanup).
   const pollFor = step.kind === 'confirming' && step.failed ? step : undefined
   useEffect(() => {
     if (!pollFor) return
     let tries = 0
     let stopped = false
-    const timer = setInterval(() => {
-      if (++tries > CONFIRM_POLL_TRIES) return clearInterval(timer)
-      void fetchMySubscription()
-        .then((sub) => {
-          if (stopped || !planChanged(pollFor.before, sub)) return
-          stopped = true
-          clearInterval(timer)
-          setError(undefined)
-          return settled(pollFor.checkout, sub)
-        })
-        .catch(() => undefined)
-    }, CONFIRM_POLL_MS)
-    return () => {
+    const stop = () => {
       stopped = true
       clearInterval(timer)
     }
+    const timer = setInterval(() => {
+      if (++tries > CONFIRM_POLL_TRIES) return stop()
+      void purchaseApi
+        .payment(pollFor.checkout.paymentId!)
+        .then((r) => {
+          if (stopped || r.paymentStatus === 'PENDING') return
+          stop()
+          setError(undefined)
+          return applyResult(pollFor.checkout, r, pollFor.response)
+        })
+        .catch(() => undefined)
+    }, CONFIRM_POLL_MS)
+    return stop
     // eslint-disable-next-line react-hooks/exhaustive-deps -- restart only when a new failed confirm starts polling
   }, [pollFor])
 
   const simulate = (checkout: Checkout, outcome: 'SUCCESS' | 'FAILURE') =>
     run(async () => {
-      const sub = await purchaseApi.simulate(checkout.paymentId!, outcome)
-      if (outcome === 'FAILURE') {
-        setStep({ kind: 'notCompleted', checkout })
-        return
-      }
-      await settled(checkout, sub)
+      await applyResult(checkout, await purchaseApi.simulate(checkout.paymentId!, outcome))
     })
 
   const title =
@@ -208,14 +210,17 @@ export function PurchaseSheet({ plan, open, onClose, propertyId: presetPropertyI
         Pay {formatRupees(step.checkout.amountPaise)}
       </Button>
     )
-  else if (step.kind === 'confirming' && step.failed)
+  else if (step.kind === 'confirming' && step.failed) {
+    const response = step.response
     footer = (
       <div className="flex gap-2">
         <Button variant="secondary" block disabled={busy} onClick={close}>Close</Button>
-        <Button block loading={busy} onClick={() => void run(() => confirmPaid({ ...step, failed: false }))}>Retry confirmation</Button>
+        {response && (
+          <Button block loading={busy} onClick={() => void run(() => confirmPaid({ ...step, response, failed: false }))}>Retry confirmation</Button>
+        )}
       </div>
     )
-  else if (step.kind === 'notCompleted')
+  } else if (step.kind === 'notCompleted')
     footer = (
       <div className="flex gap-2">
         <Button variant="secondary" block disabled={busy} onClick={close}>Close</Button>
@@ -249,7 +254,11 @@ export function PurchaseSheet({ plan, open, onClose, propertyId: presetPropertyI
         {step.kind === 'confirming' && (
           <p role="status" className="rounded-md bg-primary-50 p-3 text-meta text-ink-900">
             <strong>Payment received — confirming…</strong>{' '}
-            {step.failed ? "We couldn't confirm it yet. Don't pay again: retry the confirmation, or check My plan in a few minutes." : 'Please keep this open.'}
+            {!step.failed
+              ? 'Please keep this open.'
+              : step.response
+                ? "We couldn't confirm it yet. Don't pay again: retry the confirmation, or check My plan in a few minutes."
+                : "We couldn't confirm it yet. Don't pay again: check My plan in a few minutes."}
           </p>
         )}
         {step.kind === 'notCompleted' && (

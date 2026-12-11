@@ -3,7 +3,7 @@ package com.propertyhub.subscription.web;
 import com.propertyhub.shared.security.CurrentUser;
 import com.propertyhub.shared.web.ApiPaths;
 import com.propertyhub.subscription.application.DevPaymentSimulator;
-import com.propertyhub.subscription.application.PlanViews.SubscriptionView;
+import com.propertyhub.subscription.application.PlanViews.PaymentResultView;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -38,7 +38,7 @@ public class DevPaymentController {
   }
 
   @PostMapping(ApiPaths.BASE + "/dev/payments/{paymentId}/simulate")
-  public SubscriptionView simulate(
+  public PaymentResultView simulate(
       CurrentUser user,
       @PathVariable @Size(max = 26) String paymentId,
       @Valid @RequestBody SimulationBody body) {

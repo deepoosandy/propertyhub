@@ -17,6 +17,9 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
   @Query("select p from Payment p where p.publicId = :publicId")
   Optional<Payment> lockByPublicId(@Param("publicId") String publicId);
 
+  /** A payment read without locking (status polls). */
+  Optional<Payment> findByPublicId(String publicId);
+
   /** Owner of a payment, read without locking (to take the user lock first). */
   @Query("select p.userId from Payment p where p.publicId = :publicId")
   Optional<Long> findUserIdByPublicId(@Param("publicId") String publicId);

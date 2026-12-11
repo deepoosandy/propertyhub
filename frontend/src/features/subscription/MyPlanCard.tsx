@@ -4,13 +4,30 @@ import type { Plan, Subscription } from '@/shared/api/types'
 import { errorMessage } from '@/shared/lib/errors'
 import { formatDate } from '@/shared/lib/format'
 import { ArrowRightIcon, Badge, Button, cx, Skeleton } from '@/shared/ui'
-import { useMySubscription } from './api'
+import { useMySubscription, usePlans } from './api'
 import { PurchaseSheet } from './PurchaseSheet'
 
 const SOURCE_LABEL: Record<Subscription['source'], string> = { FREE: 'Free', LAUNCH_OFFER: 'Launch offer', PAID: 'Paid' }
 /** Renew is offered in the last 3 days, matching the reminder 3 days before the end (REQ-005 r7). */
 const RENEW_WINDOW_MS = 3 * 24 * 60 * 60 * 1000
 const canRenew = (s: Subscription) => s.source === 'PAID' && !!s.endsAt && new Date(s.endsAt).getTime() - Date.now() <= RENEW_WINDOW_MS
+
+/** A paid plan that ended recently (Subscription.lastPaid): offer Renew with the period picker. */
+function LastPaid({ sub, lastPaid, onRenew }: { sub: Subscription; lastPaid: NonNullable<Subscription['lastPaid']>; onRenew: (p: Plan) => void }) {
+  const plans = usePlans(sub.plan.audience)
+  const plan = plans.data?.find((p) => p.code === lastPaid.planCode)
+  return (
+    <div className="flex flex-col gap-2 rounded-md bg-accent-50 p-3">
+      <p className="text-meta text-ink-900">
+        Your {plan ? `${plan.name} plan` : 'paid plan'} ended on {formatDate(lastPaid.endedAt)}.
+      </p>
+      {/* An inactive plan is not on offer any more (no Renew); the pricing link below still works. */}
+      {plan && plan.pricePaise > 0 && (
+        <Button className="self-start" onClick={() => onRenew(plan)}>Renew {plan.name}</Button>
+      )}
+    </div>
+  )
+}
 
 function UsageRow({ label, used, limit }: { label: string; used: number; limit: number | undefined }) {
   const full = limit !== undefined && used >= limit
@@ -69,6 +86,7 @@ export function MyPlanCard() {
           {canRenew(sub.data) && (
             <Button className="self-start" onClick={() => setRenewing(sub.data.plan)}>Renew {sub.data.plan.name}</Button>
           )}
+          {sub.data.source !== 'PAID' && sub.data.lastPaid && <LastPaid sub={sub.data} lastPaid={sub.data.lastPaid} onRenew={setRenewing} />}
         </>
       )}
       {renewing && <PurchaseSheet plan={renewing} open onClose={() => setRenewing(undefined)} />}

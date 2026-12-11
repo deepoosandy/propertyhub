@@ -10,6 +10,7 @@ import { resetMockEnquiries } from '@/mocks/enquiries'
 import { resetMockNotifications } from '@/mocks/notifications'
 import { resetMockPlans } from '@/mocks/plans'
 import { resetMockShortlist } from '@/mocks/shortlist'
+import { resetMockSubscription } from '@/mocks/subscription'
 import { server } from '@/mocks/node'
 
 // Lazy routes compile on first import in tests; allow for that.
@@ -37,6 +38,7 @@ afterEach(() => {
   resetMockCrm()
   resetMockEnquiries()
   resetMockPlans()
+  resetMockSubscription()
   sessionStorage.clear()
 })
 afterAll(() => server.close())

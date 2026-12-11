@@ -26,7 +26,7 @@ scripts/local.sh logs backend   # follow the backend log (or: logs web); Ctrl+C 
 scripts/local.sh stop      # stop everything (your data is kept)
 ```
 
-Logs are in `.local/logs/`. The manual steps below do the same thing one by one.
+Logs are in `.local/logs/`. Full guide to the script (calling it, every command, troubleshooting): [`local-run-script.md`](local-run-script.md). The manual steps below do the same thing one by one.
 
 ---
 

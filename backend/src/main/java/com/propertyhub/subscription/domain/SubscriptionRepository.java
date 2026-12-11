@@ -131,6 +131,28 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, Long
       nativeQuery = true)
   List<Long> lockFeaturedUses(@Param("userId") long userId, @Param("month") LocalDate month);
 
+  /** Listings featured with the allowance in {@code month} (same count the allowance uses). */
+  @Query(
+      value = "SELECT COUNT(*) FROM featured_uses WHERE user_id = :userId AND month = :month",
+      nativeQuery = true)
+  long countFeaturedUses(@Param("userId") long userId, @Param("month") LocalDate month);
+
+  /**
+   * The user's paid PLANs that ended in {@code (since, now]}, latest first (ACTIVE included: the
+   * lifecycle job may not have expired them yet). Served by (user_id, status, ends_at).
+   */
+  @Query(
+      "select s from Subscription s join fetch s.plan p where s.userId = :userId"
+          + " and p.kind = :plan and s.status in :statuses and s.endsAt > :since"
+          + " and s.endsAt <= :now order by s.endsAt desc, s.id desc")
+  List<Subscription> findEndedPlans(
+      @Param("userId") long userId,
+      @Param("plan") PlanKind plan,
+      @Param("statuses") Collection<SubscriptionStatus> statuses,
+      @Param("since") Instant since,
+      @Param("now") Instant now,
+      Pageable page);
+
   @Modifying
   @Query(
       value =

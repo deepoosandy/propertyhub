@@ -10,7 +10,7 @@ import com.propertyhub.subscription.application.FeaturedAllowanceService;
 import com.propertyhub.subscription.application.PaymentWebhookService;
 import com.propertyhub.subscription.application.PlanViews.CheckoutView;
 import com.propertyhub.subscription.application.PlanViews.FeatureResultView;
-import com.propertyhub.subscription.application.PlanViews.SubscriptionView;
+import com.propertyhub.subscription.application.PlanViews.PaymentResultView;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -18,6 +18,7 @@ import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -61,7 +62,7 @@ public class CheckoutController {
   }
 
   @PostMapping(ApiPaths.BASE + "/subscriptions/checkout/{paymentId}/confirm")
-  public SubscriptionView confirm(
+  public PaymentResultView confirm(
       CurrentUser user,
       @PathVariable @Size(max = 26) String paymentId,
       @Valid @RequestBody ConfirmationBody body) {
@@ -70,6 +71,12 @@ public class CheckoutController {
         paymentId,
         new Confirmation(
             body.razorpayPaymentId(), body.razorpayOrderId(), body.razorpaySignature()));
+  }
+
+  @GetMapping(ApiPaths.BASE + "/subscriptions/payments/{paymentId}")
+  public PaymentResultView payment(
+      CurrentUser user, @PathVariable @Size(max = 26) String paymentId) {
+    return checkout.payment(user, paymentId);
   }
 
   @PostMapping(ApiPaths.BASE + "/me/properties/{id}/feature")

@@ -28,9 +28,8 @@ class DevPaymentSimulatorTest {
 
   private final CheckoutService checkout = mock(CheckoutService.class);
   private final ActivationService activation = mock(ActivationService.class);
-  private final PlanService plans = mock(PlanService.class);
   private final DevPaymentSimulator simulator =
-      new DevPaymentSimulator(checkout, activation, plans, Clock.fixed(NOW, ZoneOffset.UTC));
+      new DevPaymentSimulator(checkout, activation, Clock.fixed(NOW, ZoneOffset.UTC));
   private final Payment payment = Payment.draft(7L, 99_900, 0).attach(1L, "order_1");
 
   @BeforeEach
@@ -49,7 +48,7 @@ class DevPaymentSimulatorTest {
   void successUsesTheSameSettlePathAsAVerifiedPayment() {
     simulator.simulate(CALLER, "P1", true);
     verify(activation).settle(payment, "pay_sim_P1", NOW);
-    verify(plans).subscriptionOf(7L);
+    verify(checkout).paymentResult(7L, "P1");
   }
 
   @Test

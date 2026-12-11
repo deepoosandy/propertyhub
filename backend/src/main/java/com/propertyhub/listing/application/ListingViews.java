@@ -55,6 +55,7 @@ public final class ListingViews {
       String coverImageUrl,
       PosterType posterType,
       @JsonProperty("isFeatured") boolean isFeatured,
+      Instant featuredUntil,
       Instant publishedAt,
       String description,
       List<ImageView> images,

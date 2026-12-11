@@ -64,7 +64,7 @@ public class FeaturedAllowanceService {
             .orElseThrow(UnauthorizedException::authenticationRequired);
     FeatureTarget target = checkout.target(userId, propertyPublicId);
     Instant now = clock.instant();
-    LocalDate month = now.atZone(props.zone()).toLocalDate().withDayOfMonth(1);
+    LocalDate month = monthOf(now, props.zone());
     int allowance = entitlements.effectivePlan(userId).featuredPerMonth();
     List<Long> used = subscriptions.lockFeaturedUses(userId, month);
     boolean again = used.contains(target.id());
@@ -93,6 +93,13 @@ public class FeaturedAllowanceService {
         usedNow,
         allowance);
     return new FeatureResultView(target.publicId(), until, usedNow, allowance);
+  }
+
+  /**
+   * First day of the calendar month of {@code now} in {@code zone} ({@code featured_uses.month}).
+   */
+  static LocalDate monthOf(Instant now, java.time.ZoneId zone) {
+    return now.atZone(zone).toLocalDate().withDayOfMonth(1);
   }
 
   private int featuredDays() {
