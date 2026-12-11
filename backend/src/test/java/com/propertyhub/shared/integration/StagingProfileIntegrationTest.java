@@ -6,7 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.propertyhub.identity.application.OtpSender;
-import com.propertyhub.media.application.R2Storage;
+import com.propertyhub.media.application.LocalFileStorage;
 import com.propertyhub.media.application.StoragePort;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,11 +35,6 @@ import tools.jackson.databind.ObjectMapper;
       "app.cors.allowed-origins=https://staging.example",
       "app.media.public-base-url=https://staging.example/media/",
       "app.media.storage-root=${java.io.tmpdir}/propertyhub-staging-test-media",
-      // staging defaults to R2; the client is built at startup but no upload happens here.
-      "app.media.r2.account-id=0123456789abcdef0123456789abcdef",
-      "app.media.r2.access-key-id=test-only-r2-key-id",
-      "app.media.r2.secret-access-key=test-only-r2-secret",
-      "app.media.r2.bucket=propertyhub-media-test",
       "app.identity.otp.dev-code=246810",
       "app.sms.msg91.auth-key=",
       "app.payment.razorpay.key-id=rzp_test_onlyfortests",
@@ -62,8 +57,8 @@ class StagingProfileIntegrationTest {
   @Autowired private StoragePort storage;
 
   @Test
-  void stagingStoresMediaInR2ByDefault() {
-    assertThat(storage).isInstanceOf(R2Storage.class);
+  void stagingStoresMediaOnLocalDiskByDefault() {
+    assertThat(storage).isInstanceOf(LocalFileStorage.class);
   }
 
   @Test

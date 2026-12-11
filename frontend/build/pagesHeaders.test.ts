@@ -36,6 +36,14 @@ describe('Pages _headers', () => {
     expect(rendered).toMatch(/img-src [^;]*https:\/\/media\.example\.in/)
   })
 
+  it('accepts photos on the API host (no-card default) without a duplicate CSP entry', () => {
+    const origin = mediaOriginFor('production', 'https://api.example.in/api/v1', 'https://api.example.in')
+    expect(origin).toBe('https://api.example.in')
+    expect(renderPagesHeaders("img-src 'self' __API_ORIGIN__ __MEDIA_ORIGIN__ data:", 'https://api.example.in/api/v1', origin)).toBe(
+      "img-src 'self' https://api.example.in data:",
+    )
+  })
+
   describe('VITE_MEDIA_ORIGIN guard', () => {
     const api = 'https://api.example.in/api/v1'
 

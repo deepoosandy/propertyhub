@@ -5,7 +5,10 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Comparator;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,6 +25,12 @@ public class LocalFileStorage implements StoragePort {
 
   private static final Logger log = LoggerFactory.getLogger(LocalFileStorage.class);
 
+  /**
+   * Temp files are created owner-only (0600); stored photos must be readable by Nginx (another
+   * user, serves /media/) and the photo backup, so they become 0644 before the atomic move.
+   */
+  static final Set<PosixFilePermission> PUBLIC_FILE = PosixFilePermissions.fromString("rw-r--r--");
+
   private final Path root;
 
   public LocalFileStorage(MediaProperties properties) {
@@ -36,6 +45,9 @@ public class LocalFileStorage implements StoragePort {
       Path temp = Files.createTempFile(target.getParent(), ".upload-", ".tmp");
       try {
         Files.write(temp, content);
+        if (Files.getFileStore(temp).supportsFileAttributeView("posix")) {
+          Files.setPosixFilePermissions(temp, PUBLIC_FILE);
+        }
         Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE);
       } finally {
         Files.deleteIfExists(temp);

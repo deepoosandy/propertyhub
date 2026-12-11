@@ -85,11 +85,13 @@ class R2StorageConfigTest {
   }
 
   @Test
-  void stagingAndProdDefaultToR2FromTheEnvironment() throws IOException {
+  void stagingAndProdDefaultToLocalWithR2Optional() throws IOException {
     for (String file : new String[] {"application-staging.yml", "application-prod.yml"}) {
       PropertySource<?> yaml =
           new YamlPropertySourceLoader().load(file, new ClassPathResource(file)).getFirst();
-      assertThat(yaml.getProperty("app.media.storage")).as(file).hasToString("${MEDIA_STORAGE:r2}");
+      assertThat(yaml.getProperty("app.media.storage"))
+          .as(file)
+          .hasToString("${MEDIA_STORAGE:local}");
       assertThat(yaml.getProperty("app.media.r2.secret-access-key"))
           .as(file)
           .hasToString("${R2_SECRET_ACCESS_KEY:}");

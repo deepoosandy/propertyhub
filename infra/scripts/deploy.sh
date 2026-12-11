@@ -36,7 +36,8 @@ fi
 
 if grep -qx mysql <<<"$(compose ps --status running --services 2>/dev/null)"; then
   log "Backup before deploy"
-  "$REPO_DIR/infra/scripts/backup.sh"
+  # A disk warning (exit 3) is logged by backup.sh and does not block the deploy.
+  "$REPO_DIR/infra/scripts/backup.sh" || [[ $? -eq $BACKUP_DISK_WARNING ]]
 else
   log "MySQL not running yet (first deploy): skipping the backup"
 fi

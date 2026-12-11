@@ -50,4 +50,14 @@ class LocalFileStorageTest {
     assertThatThrownBy(() -> storage().deleteAll(".."))
         .isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Test
+  void storedFilesAreReadableByOtherUsers() throws IOException {
+    org.junit.jupiter.api.Assumptions.assumeTrue(
+        Files.getFileStore(root).supportsFileAttributeView("posix"));
+    storage().write("2026/12/PERM/card.jpg", new byte[] {1});
+
+    assertThat(Files.getPosixFilePermissions(root.resolve("2026/12/PERM/card.jpg")))
+        .isEqualTo(java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
+  }
 }

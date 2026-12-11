@@ -55,3 +55,31 @@ MEDIA_REMOTE_VARS=(RCLONE_CONFIG_MEDIA_TYPE RCLONE_CONFIG_MEDIA_PROVIDER RCLONE_
 
 # Same headers as the backend's uploads (R2Storage).
 MEDIA_CACHE_CONTROL='Cache-Control: public, max-age=31536000, immutable'
+
+# rclone for the off-site backup remote with BACKUP_RCLONE_FLAGS (environment wins over .env.prod),
+# e.g. --drive-use-trash=false so deleted backups do not fill the Google Drive trash.
+backup_rclone() {
+  local flags=()
+  read -r -a flags <<<"${BACKUP_RCLONE_FLAGS-$(env_value BACKUP_RCLONE_FLAGS)}"
+  rclone "${flags[@]}" "$@"
+}
+
+# rclone image for jobs that need the media volume (photo backup/restore, R2 migration).
+RCLONE_IMAGE="rclone/rclone:1.76.1"
+
+# Docker volume holding the photos: compose project (COMPOSE_PROJECT_NAME, else `name:` in the
+# compose file) + volume "media", looked up by the labels Compose puts on it.
+media_volume() {
+  local project volume
+  project="${COMPOSE_PROJECT_NAME:-$(compose config 2>/dev/null | awk '$1 == "name:" { print $2; exit }')}"
+  volume="$(docker volume ls -q --filter "label=com.docker.compose.project=$project" \
+    --filter label=com.docker.compose.volume=media | head -n 1)"
+  if [[ -z "$volume" ]]; then
+    echo "No media volume found for compose project '$project' (has the stack run once?)." >&2
+    exit 1
+  fi
+  printf '%s' "$volume"
+}
+
+# Exit code of backup.sh when everything worked but a disk is fuller than DISK_WARN_PERCENT.
+BACKUP_DISK_WARNING=3

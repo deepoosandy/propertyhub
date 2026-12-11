@@ -46,5 +46,8 @@ export function renderPagesHeaders(
   apiBaseUrl: string | undefined,
   mediaOrigin?: string | undefined,
 ): string {
-  return fill(fill(template, API_ORIGIN_PLACEHOLDER, originOf(apiBaseUrl)), MEDIA_ORIGIN_PLACEHOLDER, originOf(mediaOrigin))
+  const api = originOf(apiBaseUrl)
+  const media = originOf(mediaOrigin)
+  // Photos on the API host (default: api.<domain>/media) need no second entry.
+  return fill(fill(template, API_ORIGIN_PLACEHOLDER, api), MEDIA_ORIGIN_PLACEHOLDER, media === api ? '' : media)
 }
